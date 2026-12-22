@@ -15,6 +15,12 @@ All chosen by the user on 2026-12-22.
 | D9 | History of the private files | A separate local git | A private GitHub repository; none |
 | D10 | Manual tests | Part of the project, they lie in the project | Tests or their scripts in the skill |
 | D11 | A new `shortcut:` in the code | Only with the user's consent, each one | Free, as ponytail has it; never |
+| D15 | How tightly the locks hold the model | Four gates: plan, commit, merge, installation and release. They ask for proof, not for an order | Trimming the 21 steps; only bans, as in FreeHand |
+| D16 | Which decisions go to the user | Five kinds (B9 in `requirements.md`); the others in a list the user approves | Every one; none |
+| D17 | Who writes code | The chat or an agent, each in ponytail ultra. For file tools the lock checks each of them (D5), for code written through the shell only that somebody has started it in this copy | Only the coding agent, only with file tools |
+| D18 | Who checks | An agent that did not write the code and runs the program, one round | A reviewer that can only read; nobody |
+
+D12 to D14 belong to the stopped branch `feat/no-stubs`.
 
 D2 and D9 were completed by the user the same day: everything lies in the folder `Projector`, which has its own git.
 

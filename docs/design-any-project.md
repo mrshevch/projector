@@ -1,6 +1,7 @@
 # Design: no stubs, any project
 
-Status: approved by the user on 2026-12-22 ("Утверждаю дизайн"). Nothing of it is built. Plan of part 1: `plan-no-stubs.md`.
+Status: approved by the user on 2026-12-22 ("Утверждаю дизайн"). Part 1 was stopped by the user and is replaced by `design-four-gates.md`; what was taken over stands there. Part 2 is not built.
+In its profile `topics` goes and the command of the trial build comes.
 **[user]** = the user said it. Everything else is what Claude proposed and the user approved with the whole.
 
 ## Why

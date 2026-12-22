@@ -6,11 +6,11 @@
 | `requirements.md` | What the user asked for | When the user asks for something else |
 | `decisions.md` | What the user chose, and what was rejected | A new choice is a new row |
 | `contract.md` | What the scripts check, and the formats they read | Together with the code |
-| `design-any-project.md` | What comes next: no stubs, any project. Not built | Until it is built, then `contract.md` is right |
+| `design-any-project.md` | What comes next: any project (part 2). Part 1 is replaced by the four gates | Until it is built, then `contract.md` is right |
 | `plan-no-stubs.md` | The plan of its part 1, stopped by the user on 2026-12-22 | No longer |
-| `design-four-gates.md` | Four gates instead of 21 steps. Approved, not built. Replaces part 1 above | Until it is built, then `contract.md` is right |
-| `plan-four-gates.md` | The plan of `design-four-gates.md`. Approved | Until it is built |
-| `plan.md` | How this was built | No longer: where it differs, `contract.md` is right |
+| `design-four-gates.md` | Why there are four gates instead of 21 steps, with the research | No longer: `contract.md` says what is built. Its "Measuring" is still to be done |
+| `plan-four-gates.md` | How they were built | No longer |
+| `plan.md` | How the 21 steps were built | No longer: where it differs, `contract.md` is right |
 
 - **[user]** and **[assumption]** in `requirements.md`, `*` in `workflow.md`: they say whose idea it was. Never present an assumption as the
   user's, and never relax what is the user's silently.

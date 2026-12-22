@@ -1,12 +1,15 @@
 # Workflow requirements
 
-Status: discussed and approved 2026-12-22; `workflow.md` is the result. Nothing is built yet.
+Status: discussed and approved 2026-12-22; `workflow.md` is the result.
+The same day the user approved four gates in place of the strict order of steps ("Утверждаю дизайн", `design-four-gates.md`). What that changed stands under each item as
+**Now**; the rest of the item is what was said before.
 **[user]** = the user said it. **[assumption]** = Claude proposed it and the user did not object; open to change.
 
 ## Goal
 
 A new chat takes one feature from the idea to the release in the same strict order every time: no misunderstanding, no
 invented facts, no skipped step. **[user]**
+**Now:** the same order of four gates every time; inside a gate the model chooses. It must not be held back, and the user keeps control. **[user]**
 
 ## General
 
@@ -14,7 +17,7 @@ invented facts, no skipped step. **[user]**
 - G2. The first message decides the kind of work: feature (all steps), bug (all steps, no search for rivals), question (just
   an answer). **[assumption]**
 - G3. Claude must follow the workflow strictly. Plain instructions may not be enough: it has to work like a skill. **[user]** Chosen form: a skill with locks
-  (hooks that refuse an action out of order), built only after the user has seen the whole workflow. **[user]**
+  (hooks that refuse an action out of order), built only after the user has seen the whole workflow. **[user]** **Now:** the locks hold the four gates, not the way between them.
 - G4. Every new bug = a new described manual test. **[user]**
 - G5. All work with GitHub goes through GitHub CLI (`gh`). **[user]**
 - G6. A feature lives in its own branch and reaches `main` through a pull request. **[user]**
@@ -22,6 +25,9 @@ invented facts, no skipped step. **[user]**
 - G8. Research is a step of the workflow, done in the feature's chat. No research on today's TrueStart is wanted now.
   **[user]**
 - G9. The plugin serves every project, not only TrueStart. **[user]** Said 2026-12-22, how is not decided yet.
+- G10. A folder that is created in the project gets an `AGENTS.md` and a `CLAUDE.md` that points to it. When the work is done and before the
+  commit, these files are brought in line with what the folder holds and what was done there. **[user]** Said 2026-12-22. The name is
+  `AGENTS.md` everywhere, also where a project says `AGENT.md` today. **[user]**
 
 ## Step 1. Brainstorm: the most important step, the quality of the code comes from it [user]
 
@@ -32,33 +38,35 @@ invented facts, no skipped step. **[user]**
 - B4. Questions one at a time, the most decisive first, until no important unknown is left. Claude goes through the
   neighbouring cases itself: again, past it, cancel, empty, very many, keyboard, touch. **[assumption]**
 - B5. Golden path: every screen the user meets, what they see, understand and do, and what happens on an error. The setup
-  is the bad example: it finishes so fast that nobody understands what happened. **[user]**
+  is the bad example: it finishes so fast that nobody understands what happened. **[user]** **Now:** these are the first rows of the table of scenarios.
 - B6. Whatever is visible is shown as a mockup first. **[assumption]**
 - B7. Research before any technical choice. The tools must give the least use of resources and the best speed, and this
   must be proven. **[user]** Lower bound, where the resources go now, at least three candidates (one of them "do without
-  it"), prototypes under equal conditions. "Within the limit" is no reason to stop looking. **[assumption]**
+  it"), prototypes under equal conditions. "Within the limit" is no reason to stop looking. **[assumption]** **Now:** held by the skill, not by a lock; the number of candidates is free.
 - B8. The user is offered a choice for: project structure, render pipeline, libraries, algorithms, best practices, popular
   solutions in similar projects. **[user]** Each choice is a card: options, what changes in the result, price and risk,
-  basis (measured, or a forecast), recommendation. **[assumption]**
+  basis (measured, or a forecast), recommendation. **[assumption]** **Now:** see B9, no topic is compulsory.
 - B9. Every technical decision goes to the user, without exception. **[user]** The big ones first, because they cancel many
-  small ones. **[assumption]**
+  small ones. **[assumption]** **Now:** to the user go decisions that can be seen or felt, are hard to undo, add a dependency, make something worse or go against their word. All others
+  stand in the plan as "Decided by Claude", and the user approves them with it.
 - B10. The work is split into tasks and the user approves the plan. **[user]** The plan says what will be, what will not,
-  what may get worse, all assumptions, the tasks and their tests. No code before the approval. **[assumption]**
+  what may get worse, all assumptions, the tasks and their tests. No code before the approval. **[assumption]** **Now:** the plan holds no tasks, they are the model's own notes. Prototypes may
+  be written before the approval, in copies of their own.
 
 ## Steps 2-8. Code, tests, bugs
 
 - C1. Only agents write code, one or several, always with ponytail ultra. **[user]** Several at once only on different
-  files. **[assumption]**
+  files. **[assumption]** **Now:** the chat may write code too. Ponytail ultra holds for everybody.
 - C2. New manual tests and new code tests (regression and so on). **[user]** At least one test per requirement.
-  **[assumption]**
+  **[assumption]** **Now:** every bug and at least one scenario of each change stays as a test, manual or code; the model chooses which others.
 - C3. Manual tests run for this feature only; the whole set only when the user asks. **[user]**
 - C4. A test that needs mouse or keyboard takes them without asking. **[user]** One line of warning before; a run the user
   disturbed is repeated. **[assumption]**
 - C5. "Passed" needs the output or a screenshot from this chat; otherwise "not checked" and why. **[assumption]**
 - C6. Bugs are collected in a list, each with its own manual test. **[user]** The test shows the bug before the fix.
-  **[assumption]**
+  **[assumption]** **Now:** a bug is a scenario that fails, a row in the same table.
 - C7. `ponytail-audit` runs, its findings join the bug list. **[user]** Scope: the feature's files and the code connected
-  to them; the rest is only shown. **[assumption]**
+  to them; the rest is only shown. **[assumption]** **Now:** the checker runs it. Not when the approved plan says `Checker: no`.
 - C8. Fixes, again only with ponytail ultra; then the bugs are checked by hand again, and what is left is fixed again.
   **[user]** Until the list is empty; after three failed attempts at one bug Claude stops and asks. **[assumption]**
 - C9. Descriptions and scripts of manual tests are public in the repository; plans stay in `specs/`. **[user]** They are part of the
