@@ -1,7 +1,7 @@
 # Projector: guide for coding agents
 
 The workflow of TrueStart (the folder `Opti-windows` beside this one) as a Claude Code plugin: a skill that says what a good result is and locks
-that ask for the proof at four gates. Private: it is never published and has no remote.
+that ask for the proof at four gates. Public since 2026-12-22 (D21 in `docs/decisions.md`): https://github.com/mrshevch/projector. Nothing personal in files or commits.
 
 | Path | What it is |
 |---|---|
@@ -13,7 +13,7 @@ that ask for the proof at four gates. Private: it is never published and has no 
 | `skills/feature/` | The skill in three chapters, and the templates of a feature's documents |
 | `agents/` | `coder` writes code, `checker` proposes awkward scenarios and runs them all |
 | `hooks/`, `locks/` | The locks, `node --test "locks/*.test.js"` |
-| `history.git/` | History of TrueStart's `specs/` and `TODOS.md`, written by `step.js`. Never delete it |
+| `history.git/` | History of TrueStart's `specs/` and `TODOS.md`, written by `step.js`. Never delete it, never publish it |
 
 - Every folder has its own `AGENTS.md` with what is easy to break there; `CLAUDE.md` beside it only loads it. A new folder gets both. Not
   `history.git/`: git alone writes there.

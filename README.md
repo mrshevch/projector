@@ -2,7 +2,7 @@
 
 A plugin for Claude Code that takes one change of [TrueStart](https://github.com/MrShevch/TrueStart) from an idea to a release. You decide what counts as done, Claude decides how to get there, and a lock asks for the proof.
 
-It is private and made for this one project. Everything in it is in English; Claude speaks Russian to you, and the phrases it waits for are Russian.
+It is made for this one project. Everything in it is in English; Claude speaks Russian to you, and the phrases it waits for are Russian.
 
 ## How it works
 
@@ -35,7 +35,7 @@ claude plugin marketplace add "../Projector" --scope local
 claude plugin install projector@projector --scope local
 ```
 
-**Always `--scope local`.** With `user` the locks would hold every project on this PC, and `project` would write this private plugin into TrueStart's public repository.
+**Always `--scope local`.** With `user` the locks would hold every project on this PC, and `project` would write this plugin into TrueStart's public repository.
 
 Then open a **new** chat in the folder of TrueStart and ask: "Что сейчас в работе?" Claude should name the skill `projector:feature` and say whether a feature is unfinished. If it does not, run `claude plugin list` in that folder: `projector@projector` has to be `enabled`.
 

@@ -12,5 +12,5 @@ What Claude Code reads first: it makes the folder Projector a plugin and a local
   2026-12-22). A new agent has to be added there.
 - `skills/` and `hooks/hooks.json` are found by their place, they need no line here.
 - After a change: `claude plugin validate .` in the root. It only reads. Its warnings about version, author, README and license are
-  about publishing, and this plugin is never published.
+  about publishing, and this plugin is in no marketplace.
 - Installing, switching on and switching off belong to the user.
