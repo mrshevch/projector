@@ -91,7 +91,10 @@ to finish a step: it checks the step's result and writes the state. What the use
 - [ ] **Needs the user's yes:** a GitHub rule for `main`: pull request and green CI required, no forced push. It holds even where
   the local locks do not.
 
-### 7. Tools for manual tests (same pull request)
+### 7. Tools for manual tests
+
+**Taken out on 2026-12-22** by the user: "Тесты принадлежат не скиллу, а проекту". The work done so far lies in TrueStart's local branch
+`chore/manual-tests`, unpublished; it goes on as TrueStart's own work.
 - [ ] The scripts from `specs/bug-hunt/scripts` and today's `r27`-`r30` go to `tests/manual/`: one command builds the isolated copy,
   one runs the tests of a named feature. Searched for personal data.
 - [ ] `docs/manual-checks.md`: every check gets an id and a feature; the open ends of the 19 known bugs become checks.

@@ -7,7 +7,7 @@ The files lie in `specs/features/<date>-<name>/`, made from templates. Replace e
 
 ## 1.1 Promised before -> `requirements.md`
 
-Look for everything the feature could break: `docs/architecture.md`, `docs/adr/`, `docs/manual-checks.md`, `tests/manual/scenarios.md`,
+Look for everything the feature could break: `docs/architecture.md`, `docs/adr/`, the project's manual tests,
 `CHANGELOG.md`, `specs/start-menu/requirements.md` (items tagged **[user]**), earlier folders in `specs/features/`, the tests and the
 code around it with its callers. Open branches and pull requests that touch the same files: name them.
 

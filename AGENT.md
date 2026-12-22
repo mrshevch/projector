@@ -18,5 +18,6 @@ that refuse what is out of order. Private: it is never published and has no remo
 - A format is written down three times: in `docs/contract.md`, in the template and in the check. Change all three.
 - The skill, not the lock, says what is good work. A lock only sees that a step was done.
 - A change takes effect in the next chat of TrueStart, no installation is needed.
+- The tests of TrueStart belong to TrueStart. Here are only the tests of the locks themselves.
 - Code is written by an agent in ponytail ultra. Files are in English, the user is spoken to in Russian.
 - Local settings of Claude Code are the user's: never install, switch on or switch off the plugin yourself.

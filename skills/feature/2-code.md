@@ -23,8 +23,8 @@ At least one test per requirement.
 
 - Logic: a code test that fails without the change. Let the agent show both: failing before, passing after.
 - Screen, mouse, keyboard, time: a manual test. "Manual" means on the real screen, not "by the user": you run it with a script.
-  It goes into `tests/manual/scenarios.md` with its script there, or, when only the installed copy can show it, into
-  `docs/manual-checks.md`. Ids are permanent and never used twice.
+  Tests belong to the project, not to this skill: where they lie, how they are written and how they are run is said in the
+  project's own guides (`AGENT.md`, `docs/AGENT.md`, `tests/`). Ids are permanent and never used twice.
 
 A manual test says: id, feature, what must be prepared, exact steps, the expected result with a number or a picture, who runs it.
 
@@ -38,8 +38,8 @@ Write one row per test into `results.md`, still without a result.
 
 1. `node "<step.js>" check`: code tests, clippy, release build, changes past the agent, personal data. A minute or two: run it in the
    background and go on with something else.
-2. The manual tests of this feature only: `python tests/manual/build.py`, then `python tests/manual/run.py <ids>`. They run on an
-   isolated trial copy. The whole set only when the user asks for it.
+2. The manual tests of this feature only, the way the project's guides say, on an isolated copy of the program. The whole set only
+   when the user asks for it.
 3. Mouse and keyboard are taken without a question. One line before it: what will move and for how long. Run it again if the user
    touched the mouse meanwhile. Never start or stop the installed `truestart.exe`.
 4. The installed copy ignores scripted input: what needs a real Win key or a click on Start is "not checked" until step 12.1.
