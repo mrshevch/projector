@@ -7,7 +7,9 @@
 | `decisions.md` | What the user chose, and what was rejected | A new choice is a new row |
 | `contract.md` | What the scripts check, and the formats they read | Together with the code |
 | `design-any-project.md` | What comes next: no stubs, any project. Not built | Until it is built, then `contract.md` is right |
-| `plan-no-stubs.md` | The plan of its part 1 | Until it is built |
+| `plan-no-stubs.md` | The plan of its part 1, stopped by the user on 2026-12-22 | No longer |
+| `design-four-gates.md` | Four gates instead of 21 steps. Approved, not built. Replaces part 1 above | Until it is built, then `contract.md` is right |
+| `plan-four-gates.md` | The plan of `design-four-gates.md`. Approved | Until it is built |
 | `plan.md` | How this was built | No longer: where it differs, `contract.md` is right |
 
 - **[user]** and **[assumption]** in `requirements.md`, `*` in `workflow.md`: they say whose idea it was. Never present an assumption as the
