@@ -142,3 +142,7 @@ Work on this folder in its own chat, never in a chat of TrueStart. Start with [A
 ```powershell
 node --test "locks/*.test.js"
 ```
+
+## License
+
+[MIT](LICENSE).
