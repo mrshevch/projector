@@ -1,0 +1,21 @@
+# Decisions about the skill and its locks
+
+All chosen by the user on 2026-12-22.
+
+| # | Question | Choice | Rejected |
+|---|---|---|---|
+| D1 | How to hold Claude to the workflow | A skill with locks (hooks) | Text in AGENT.md; a skill without locks |
+| D2 | Where it lives | Only on the user's PC, outside the public repository | Public text with private locks; all public |
+| D3 | Language of the locks | Node.js (29 ms a call, measured) | Python 39 ms; PowerShell 136-220 ms |
+| D4 | What counts as an approval | The whole message is the phrase | The phrase anywhere in a message |
+| D5 | Ponytail ultra | The lock checks that this very agent has started it | Rules copied into the agent; a request in the task |
+| D6 | Form of the skill | One skill, chapters read when their step begins | One big file; a skill per step |
+| D7 | A broken lock | Refuses and says so | Lets through with a warning |
+| D8 | Switching off | "Сними замки", typed by the user, for this chat; pushing to `main` and releasing stay locked | No way in the chat |
+| D9 | History of the private files | A separate local git | A private GitHub repository; none |
+
+D2 and D9 were completed by the user the same day: everything lies in the folder `Projector`, which has its own git.
+
+Facts behind them: a hook's refusal works in every permission mode, but `UserPromptSubmit` also fires on turns that Claude
+Code starts by itself (code.claude.com/docs/en/hooks-guide). Hook input must be read as UTF-8, or the Russian phrases arrive
+broken (tried 2026-12-22). In auto mode Claude may not write hooks into its own settings: the user switches the locks on.

@@ -1,0 +1,73 @@
+# Workflow requirements
+
+Status: discussed and approved 2026-12-22; `workflow.md` is the result. Nothing is built yet.
+**[user]** = the user said it. **[assumption]** = Claude proposed it and the user did not object; open to change.
+
+## Goal
+
+A new chat takes one feature from the idea to the release in the same strict order every time: no misunderstanding, no
+invented facts, no skipped step. **[user]**
+
+## General
+
+- G1. A new chat = a new feature. **[user]** A second feature in the same chat gets a new chat. **[assumption]**
+- G2. The first message decides the kind of work: feature (all steps), bug (all steps, no search for rivals), question (just
+  an answer). **[assumption]**
+- G3. Claude must follow the workflow strictly. Plain instructions may not be enough: it has to work like a skill. **[user]** Chosen form: a skill with locks
+  (hooks that refuse an action out of order), built only after the user has seen the whole workflow. **[user]**
+- G4. Every new bug = a new described manual test. **[user]**
+- G5. All work with GitHub goes through GitHub CLI (`gh`). **[user]**
+- G6. A feature lives in its own branch and reaches `main` through a pull request. **[user]**
+- G7. Everything the user says about behaviour goes into the requirements at once. **[assumption]**
+- G8. Research is a step of the workflow, done in the feature's chat. No research on today's TrueStart is wanted now.
+  **[user]**
+
+## Step 1. Brainstorm: the most important step, the quality of the code comes from it [user]
+
+- B1. What was promised before: collect the requirements and tests around the feature; they must not break. **[assumption]**
+- B2. Retell the goal and "was -> will be" as the user sees it; go on only after the user confirms. **[assumption]**
+- B3. Functional and non-functional requirements. **[user]** Each names an action and its result, with a number where one
+  is possible, and is marked as the user's decision or Claude's assumption. **[assumption]**
+- B4. Questions one at a time, the most decisive first, until no important unknown is left. Claude goes through the
+  neighbouring cases itself: again, past it, cancel, empty, very many, keyboard, touch. **[assumption]**
+- B5. Golden path: every screen the user meets, what they see, understand and do, and what happens on an error. The setup
+  is the bad example: it finishes so fast that nobody understands what happened. **[user]**
+- B6. Whatever is visible is shown as a mockup first. **[assumption]**
+- B7. Research before any technical choice. The tools must give the least use of resources and the best speed, and this
+  must be proven. **[user]** Lower bound, where the resources go now, at least three candidates (one of them "do without
+  it"), prototypes under equal conditions. "Within the limit" is no reason to stop looking. **[assumption]**
+- B8. The user is offered a choice for: project structure, render pipeline, libraries, algorithms, best practices, popular
+  solutions in similar projects. **[user]** Each choice is a card: options, what changes in the result, price and risk,
+  basis (measured, or a forecast), recommendation. **[assumption]**
+- B9. Every technical decision goes to the user, without exception. **[user]** The big ones first, because they cancel many
+  small ones. **[assumption]**
+- B10. The work is split into tasks and the user approves the plan. **[user]** The plan says what will be, what will not,
+  what may get worse, all assumptions, the tasks and their tests. No code before the approval. **[assumption]**
+
+## Steps 2-8. Code, tests, bugs
+
+- C1. Only agents write code, one or several, always with ponytail ultra. **[user]** Several at once only on different
+  files. **[assumption]**
+- C2. New manual tests and new code tests (regression and so on). **[user]** At least one test per requirement.
+  **[assumption]**
+- C3. Manual tests run for this feature only; the whole set only when the user asks. **[user]**
+- C4. A test that needs mouse or keyboard takes them without asking. **[user]** One line of warning before; a run the user
+  disturbed is repeated. **[assumption]**
+- C5. "Passed" needs the output or a screenshot from this chat; otherwise "not checked" and why. **[assumption]**
+- C6. Bugs are collected in a list, each with its own manual test. **[user]** The test shows the bug before the fix.
+  **[assumption]**
+- C7. `ponytail-audit` runs, its findings join the bug list. **[user]** Scope: the feature's files and the code connected
+  to them; the rest is only shown. **[assumption]**
+- C8. Fixes, again only with ponytail ultra; then the bugs are checked by hand again, and what is left is fixed again.
+  **[user]** Until the list is empty; after three failed attempts at one bug Claude stops and asks. **[assumption]**
+- C9. Descriptions and scripts of manual tests are public in the repository; plans stay in `specs/`. **[user]**
+
+## Steps 9-12. Documents, GitHub, release
+
+- D1. CHANGELOG.md, and other documents when needed: new features and better benchmark results in the READMEs. **[user]**
+  Also the site; a worse result is a bug. **[assumption]**
+- D2. Commit locally, then update the remote. **[user]** The approved plan is the permission to push and to merge after
+  green checks. The merge uses the noreply address. **[assumption]**
+- D3. A release is proposed and needs the user's approval. First number: only when the user says so; second: a new
+  feature; third: fixes. **[user]**
+- D4. Before the release question the new version is offered for installation on the user's PC. **[assumption]**
