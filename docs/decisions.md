@@ -22,6 +22,7 @@ All chosen by the user on 2026-12-22.
 | D19 | How manual tests lie in the project | One file for each part of the program, `docs/manual-checks/<part>.md`, so that an agent reads only what it touches. The old single file is still read until it is split | One file for all: read whole, and it grows with every feature |
 | D20 | Research | Obligatory for every plan: a recorded web search, and findings with links under `## Research` | At Claude's discretion; a line of links alone, which can be written from memory; `None: <reason>`, which would become the usual answer |
 | D21 | Where the plugin is published | In a public repository of its own, `mrshevch/projector`. Replaces the "only on the user's PC" of D2; `history.git/` stays on the PC | A private repository |
+| D22 | Where Apple's design guidelines go | In a second skill, `projector:apple-design`; `feature` stays one skill with chapters (D6). Proposed by Claude and accepted: in the panel Windows wins over Apple, speed goes before decoration, no lock checks design | A chapter in `feature` |
 
 D12 to D14 belong to the stopped branch `feat/no-stubs`.
 

@@ -1,6 +1,6 @@
 # Gate 1. The plan
 
-One page shows the user what they will get, and lets anybody check it afterwards.
+One page shows the user what they will get, and lets anybody check it.
 
 `plan.md` holds only what the user agrees to; any change of it needs a new approval. Notes and tasks are your own files beside it.
 
@@ -32,12 +32,12 @@ One row: what somebody does, what they then see, with a number where one is poss
 
 ## Research and prototypes
 
-Always search with `WebSearch`, for a bug too, before you ask or decide: documentation, similar projects, known faults. Read the pages. `Research` holds what bears on the plan, each with its link.
+Always search with `WebSearch`, for a bug too, before you ask or decide: documentation, similar projects, known faults. Read the pages. `Research` holds what bears on the plan, each with a link.
 "Do without it" is an option. Where resources matter, find the lower bound, then where the time goes today.
 
-For the hardest open question build two or three prototypes and measure them under equal conditions: `step.js work proto/<name>` gives each a copy without an approval. Thrown away then.
+For the hardest question build two or three prototypes, measured under equal conditions: `step.js work proto/<name>` gives each a copy without an approval. Thrown away then.
 
-Something visible changes: show two or three variants as pictures at real size, in `mockups/`. The user chooses, `Look:` names the file.
+The look changes: load `projector:apple-design`; show two or three variants as pictures at real size, in `mockups/`. The user chooses, `Look:` names the file.
 
 ## Show it
 

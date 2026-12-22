@@ -15,6 +15,8 @@ It is made for this one project. Everything in it is in English; Claude speaks R
 
 Between the gates Claude is free: it chooses the order, tries prototypes, writes code itself or with agents. The locks are hooks, so they hold even when Claude forgets a rule.
 
+A second skill, `projector:apple-design`, holds the design rules: Apple's guidelines translated to Windows, for the panel and the site. Claude loads it when the look changes; you can also ask for a review: "Проверь дизайн сайта". No lock checks design, you judge it.
+
 ## Installation
 
 You need, on Windows:
