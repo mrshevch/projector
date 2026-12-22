@@ -27,7 +27,7 @@ const EVENTS = {
 
   SubagentStop({ agent_type, last_assistant_message: text, stop_hook_active }, { chat, f }) {
     // Before the approval the checker proposes scenarios, that is no report.
-    if (!/(^|:)checker$/.test(agent_type) || !f || !core.approved(f) || !core.copyOf(f) || /^\s*\**(BLOCKED|NEEDS_CONTEXT)\**:/.test(text)) return;
+    if (!text || !/(^|:)checker$/.test(agent_type) || !f || !core.approved(f) || !core.copyOf(f) || /^\s*\**(BLOCKED|NEEDS_CONTEXT)\**:/.test(text)) return;
     const { lacks, failed, unseen } = core.report(f, text);
     if (lacks.length && (stop_hook_active || core.unlocked(chat))) return;
     if (lacks.length) throw Object.assign(Error(`Your report is not recorded, these scenarios of plan.md and "## Added" in proof.md have no verdict: ${lacks.join(', ')}. `

@@ -118,6 +118,16 @@ test('shell lines are taken apart', () => {
   assert.deepEqual(names("git commit -m @'\ngit push --force\n'@", false), ['git commit -m ']);
 });
 
+test('a command inside "$( )" is read with its own quotes and brackets', () => {
+  const names = (text, isBash = true) => core.commandsOf(text, isBash, 'C:/x').map(p => [p.name, ...p.args].join('|'));
+  assert.deepEqual(names('echo "$(git log -1 --format="%h (x)")" end').at(0), 'git|log|-1|--format=%h (x)');
+  assert.deepEqual(names('echo "a $(git status) b $(git diff "$(git tag)") c"; ls').map(n => n.split('|').slice(0, 2).join(' ')), ['git status', 'git tag', 'git diff', 'echo a $(git status) b $(git diff "$(git tag)") c', 'ls']);
+  assert.deepEqual(names(`echo "$(echo ')' '"' \\" \\))"; git push`).at(-1), 'git|push');
+  assert.deepEqual(names('echo "\\$(git push" "$((1+(2)))"; ls').filter(n => /^(git|ls)/.test(n)), ['ls']);
+  assert.deepEqual(names('echo "$(git push origin main').at(0), 'git|push|origin|main', 'without its end');
+  assert.deepEqual(names('Write-Host "$(git log "a b")"; git push', false).filter(n => n.startsWith('git')), ['git|log|a b', 'git|push']);
+});
+
 test('a variable set in the same line is put in, everything else stays as it is written', () => {
   const names = (text, isBash = true) => core.commandsOf(text, isBash, 'C:/x', new Map()).map(p => [p.name, ...p.args].join('|')), GH = 'C:/Program Files/GitHub CLI/gh.exe';
   for (const c of [`GH="${GH}"; "$GH" pr merge`, `export GH='${GH}' && "\${GH}" pr merge`, 'GH=/c/Program\\ Files/GitHub\\ CLI/gh.exe\n"${GH}" pr merge',
@@ -182,13 +192,14 @@ const NEVER = ['git push origin main', 'git push origin feat/x:main', 'git push 
   'cd src; git push -f origin v1.2.3', '"C:/Program Files/Git/cmd/git.exe" push origin main', 'bash -c "git push origin main"',
   'gh pr merge 5 --squash --admin', 'gh api -X POST repos/a/b', 'gh api --method=DELETE repos/a/b', 'gh api repos/a/b -f x=y', 'gh api repos/a/b --input f.json',
   'gh api graphql -F query=@x', 'GH="C:/Program Files/GitHub CLI/gh.exe"; "$GH" pr merge 5 --admin', 'A=--admin; gh pr merge 5 $A', 'B=main; git push origin "$B"', 'B=main; git push origin "HEAD:${B}"',
-  'B=feat/x; false && B=main; git push origin "$B"', 'export P="push origin main"; git $P', 'M=POST; gh api -X "$M" repos/a/b'];
+  'B=feat/x; false && B=main; git push origin "$B"', 'export P="push origin main"; git $P', 'M=POST; gh api -X "$M" repos/a/b',
+  'GH="C:/Program Files/GitHub CLI/gh.exe"; OUT="$("$GH" pr merge 5 --admin)"', 'OUT="$("C:/Program Files/GitHub CLI/gh.exe" pr merge 5 --admin)"', 'echo "$(echo "$(git push origin main)")"'];
 const ORDINARY = ['git log --grep commit', 'git status', 'git diff main', 'git log origin/main..HEAD', 'cargo test', 'grep -rn -- "--install" src', 'sha256sum TrueStart-Setup.exe',
   'gh run view 1 --log', 'gh pr view 5', 'gh pr create --title "git push --force" --body x', 'gh release view v1.2.3', 'gh release download v1.2.3 -p TrueStart-Setup.exe',
   'gh api repos/a/b', 'gh api -X GET search/issues -f q=x', 'git fetch origin main', 'git worktree list', 'git merge origin/main', 'git merge-base HEAD origin/main', 'git stash list',
   'echo "git push --force"', "cat > notes.md <<'EOF'\ngit push origin main\ntruestart.exe --install\nEOF", 'truestart.exe --status', 'git show HEAD^{tree}',
   'curl -LO https://example.org/TrueStart-Setup-0.1.0.exe', 'ls "C:/Program Files/TrueStart/unins000.exe"', 'python tests/manual/run.py MT-7', 'cargo run', 'rg "git commit" docs',
-  'for f in src/*.rs; do echo "$f"; done', 'PATH="$PATH:/c/Program Files/GitHub CLI" gh pr view 5', 'X=1 cargo test', 'GH="C:/Program Files/GitHub CLI/gh.exe"; "$GH" pr view 5 && "$GH" pr checks 5',
+  'echo "$(git log -1 --format="%h (x)")"', 'git log --grep "$(cat <<\'EOF\'\nit\'s "git push --force" (or not:) `git push origin main`\nEOF\n)"', 'for f in src/*.rs; do echo "$f"; done', 'PATH="$PATH:/c/Program Files/GitHub CLI" gh pr view 5', 'X=1 cargo test', 'GH="C:/Program Files/GitHub CLI/gh.exe"; "$GH" pr view 5 && "$GH" pr checks 5',
   'B=main; git fetch origin "$B" && git log "$B..HEAD"', 'M=\'say "git push --force"; git push origin main\'; echo "$M"', '$gh = "C:\\Program Files\\GitHub CLI\\gh.exe"; & $gh pr view 5'];
 
 test('3, 4. never, not even without locks', () => {
@@ -491,6 +502,7 @@ test('the report of the checker', () => {
   const { code, out, err, block } = stop('no table');
   fs.writeFileSync(log, good);
   assert.deepEqual([code, out, block], [1, '', undefined]); assert.match(err, /The lock is broken/);
+  assert.deepEqual(stop(undefined), { code: 0, out: '', err: '' }); assert.equal(events('review').length, 2);
   chat = 'without-feature';
   assert.deepEqual(stop('no table'), { code: 0, out: '', err: '' });
 });

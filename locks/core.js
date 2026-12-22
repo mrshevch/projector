@@ -245,6 +245,18 @@ function guides(copy, { from, tree } = changes(copy)) {
 
 // ---- The shell line
 
+// Where the quoted text or the bracket that begins before `i` ends, with everything nested in it; the end of the text if it does not.
+function closing(text, i, until, escape) {
+  for (; i < text.length && text[i] !== until; i++) {
+    const c = text[i];
+    if (c === escape) i++;
+    else if (c === '"') i = closing(text, i + 1, '"', escape);
+    else if (c === "'" && until === ')') i = (text.indexOf("'", i + 1) + 1 || text.length + 1) - 1;
+    else if (until === ')' ? c === '(' : text.startsWith('$(', i)) i = closing(text, text.indexOf('(', i) + 1, ')', escape);
+  }
+  return i;
+}
+
 // The commands of a shell line, each a list of words without quotes and redirections, and "(" and ")" where a subshell begins and ends.
 // `vars`: a Map that collects the variables the line sets to a plain text, and puts them in. Without it they stay as they are written.
 // shortcut: a text is read, not run: other variables, aliases, `cd -`, `popd`, `bash <<EOF` and scripts stay unseen, when Claude slips through that way
@@ -284,13 +296,18 @@ function split(text, bash, vars) {
     } else if (c === '"') {
       let quoted = '';
       for (i++; i < text.length && text[i] !== '"'; i++) {
+        if (text.startsWith('$(', i)) {
+          const end = closing(text, i + 2, ')', escape);
+          all.push(['('], ...split(text.slice(i + 2, end), bash, vars), [')']);
+          quoted += text.slice(i, end + 1);
+          i = end;
+          continue;
+        }
         const known = variable(i);
         if (text[i] === escape && (!bash || '"\\$`\n'.includes(text[i + 1]))) i++;
         quoted += known ? known.value : text[i] ?? '';
         i = known?.end ?? i;
       }
-      const inner = quoted.indexOf('$(');
-      if (inner >= 0) all.push(['('], ...split(quoted.slice(inner + 2, quoted.lastIndexOf(')')), bash, vars), [')']);
       word = (word ?? '') + quoted;
     } else if (c === escape) {
       i++;
