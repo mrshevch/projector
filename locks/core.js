@@ -10,7 +10,7 @@ const path = require('node:path');
 // ---- TrueStart
 
 const PRODUCT = /^((src|installer|tests|\.github|\.cargo)\/.+|build\.rs|cargo\.toml|cargo\.lock|truestart\.rc|app\.manifest)$/i;
-const TEXTS = /(^|\/)(agent|claude)\.md$/i;
+const TEXTS = /(^|\/)(agents?|claude)\.md$/i;
 const PROGRAM = 'truestart';
 const SETUP = /^(truestart-setup.*|unins000)$/;
 // An object, so that the tests can put something fast in its place.
@@ -49,6 +49,9 @@ function product(root, file) {
   const rel = inside(root, file)?.replace(/^\.claude\/worktrees\/[^/]+\//i, '');
   return rel && PRODUCT.test(rel) && !TEXTS.test(rel) ? rel : null;
 }
+
+// Cargo.lock is product code that cargo writes, not the coder.
+const written = (copy, name) => product(copy, path.join(copy, name)) && !/^cargo\.lock$/i.test(name);
 
 const sha = file => fs.existsSync(file) ? crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') : null;
 
@@ -140,6 +143,81 @@ function changes(copy) {
   const from = git(copy, ['merge-base', 'HEAD', 'origin/main']), tree = treeOf(copy);
   const files = git(copy, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=d', from, tree]).split('\0').filter(Boolean);
   return { from, tree, files };
+}
+
+// ---- What is unfinished
+
+// What the branch adds to the code and what it takes away, line by line.
+function added(copy, { from, tree } = changes(copy)) {
+  const lines = [], gone = [];
+  const diff = git(copy, ['-c', 'core.quotePath=false', 'diff', '--no-ext-diff', '--no-color', '--no-renames', '--no-prefix', '-U0', from, tree]);
+  // Every line of a file stands behind "+" or "-", so only git itself begins one with "diff" or "@@".
+  for (const part of diff.split('\ndiff --git ')) {
+    const [head, ...hunks] = part.split('\n@@ ');
+    const file = /^(?:---|\+\+\+) (?!\/dev\/null)(.+?)\t?$/m.exec(head)?.[1];
+    if (!file || !written(copy, file)) continue;
+    for (const hunk of hunks) {
+      let line = +/\+(\d+)/.exec(hunk)[1];
+      for (const text of hunk.split(/\r?\n/).slice(1)) {
+        if (text[0] === '+') lines.push({ file, line: line++, text: text.slice(1) });
+        else if (text[0] === '-') gone.push(text.slice(1));
+      }
+    }
+  }
+  return { lines, gone };
+}
+
+// Seen by the line alone: "//" in a string opens a comment too, and the text inside a block comment is only seen on its first line or behind "*".
+const comment = line => /(\/\/|\/\*|^\s*[*;]|#(?![[!])|-- |<!--).*/s.exec(line)?.[0] ?? '';
+const EMPTY_BODY = /\b(todo|unimplemented)![([{]|\b(raise|throw) (new )?(\w+\.)*NotImplemented(Error|Exception)\b|\bnot (yet )?implemented\b/i;
+const DISABLED = [/#\[(cfg_attr\(.*,\s*)?ignore\b/, /\bmark\.(skip(if)?|xfail)\b/, /@(unittest\.)?skip(If|Unless)?\b/, /\b(pytest\.skip|skipTest|t\.Skip(Now)?)\(/,
+  /@(Disabled|Ignore)\b/, /\[Ignore[\](]/, /\bskip:\s*true\b/, /\b(it|test|describe)\.(skip|only)\.each\b/,
+  /\b((it|test|describe)\.(skip|only|todo|fixme)|x(it|test|describe))\(\s*["'`]/];
+
+// `words`: what the user must have seen to leave it.
+function stub(line) {
+  const note = comment(line), words = line.trim(), limit = /\bshortcut:(.*)/s.exec(note);
+  if (/\b(TODO|FIXME|HACK|XXX|TBD)\b/.test(note)) return { kind: 'marker', words };
+  if (EMPTY_BODY.test(line)) return { kind: 'empty body', words };
+  if (DISABLED.some(r => r.test(line))) return { kind: 'disabled test', words };
+  if (limit) return { kind: 'shortcut', words: limit[1].trim() };
+}
+
+// `seen`: the changes of the copy, if the caller has them already.
+function unfinished(f, seen) {
+  const { lines, gone } = added(copyOf(f), seen);
+  const old = gone.flatMap(text => stub(text) ?? []).map(s => plain(s.words));
+  // The last word of the user on a line counts.
+  const leaves = said => plain(f.events.findLast(e => e.type === 'user' && e.q && plain(e.q).includes(said))?.text ?? '') === 'оставить';
+  return lines.flatMap(({ file, line, text }) => {
+    const { kind, words } = stub(text) ?? {};
+    if (!kind) return [];
+    const said = plain(words), at = old.indexOf(said), may = kind !== 'marker' && said.length >= 10;
+    if (at >= 0) old.splice(at, 1); // a line that is gone excuses one that is new, so a copy of a moved line asks
+    if (at >= 0 || (may && leaves(said))) return [];
+    return [`${file}:${line}, ${kind}: ${words} -> finish it${may ? ', or the user answers "Оставить" to a question that holds this line' : ''}`];
+  });
+}
+
+// ---- The guides
+
+// `bare`: new folders without AGENTS.md or a CLAUDE.md that loads it. `stale`: folders where a file has changed and the guide has not.
+function guides(copy, { from, tree } = changes(copy)) {
+  const { dirname, join } = path.posix;
+  const list = (...args) => git(copy, [...args, '--name-only', '-z']).split('\0').filter(Boolean);
+  const before = list('ls-tree', '-r', from), now = list('ls-tree', '-r', tree), changed = list('diff', '--no-renames', from, tree);
+  const folders = files => {
+    const found = new Set();
+    for (let dir of files) do found.add(dir = dirname(dir)); while (dir !== '.');
+    return found;
+  };
+  const loads = dir => now.includes(join(dir, 'CLAUDE.md')) && /^@AGENTS\.md\s*$/m.test(git(copy, ['show', `${tree}:${join(dir, 'CLAUDE.md')}`]));
+  const guide = dir => ['AGENTS.md', 'AGENT.md'].map(name => join(dir, name)).find(name => now.includes(name));
+  const touched = new Set(changed.filter(name => !TEXTS.test(name) && !/(^|\/)(changelog\.md|readme[^/]*\.md|cargo\.lock)$/i.test(name)).map(dirname));
+  return {
+    bare: [...folders(now).difference(folders(before))].filter(dir => !now.includes(join(dir, 'AGENTS.md')) || !loads(dir)).sort(),
+    stale: [...touched].filter(dir => guide(dir) && !changed.includes(guide(dir))),
+  };
 }
 
 // ---- The shell line
@@ -400,6 +478,10 @@ const section = (text, name) => (blocks(text).find(b => title(b).toLowerCase() =
 const field = (text, label) => (new RegExp(`^${label}:(.*(?:\\n(?!#|\\||[A-Z][\\w ]{0,30}:).*)*)`, 'm').exec(text)?.[1] ?? '').trim();
 const holes = text => [...text.matchAll(/(?<!\$)\{\{[^}]*\}\}/g)].map(m => `the placeholder ${m[0]} is still there`);
 const empty = (text, labels) => labels.filter(label => !field(text, label)).map(label => `"${label}:" is empty`);
+// Words where a decision should be. The first two only in capitals: a text may speak of a todo list.
+const HOLLOW = [/\bTBD\b|\bTODO:/g, /\b(to be (decided|determined|defined)|implement later|handle ((all|the) )*edge cases)\b/gi,
+  /\b(appropriate|proper|necessary) (error handling|validation)\b/gi];
+const hollow = text => [...new Set(HOLLOW.flatMap(r => text.replace(/\s+/g, ' ').match(r) ?? []))].map(words => `"${words}" decides nothing`);
 const named = (text, id) => new RegExp(`(?<![\\w-])${RegExp.escape(id)}(?![\\w-])`, 'i').test(text);
 const oneOf = (row, name, values) => values.includes(row[name].toLowerCase()) ? [] : [`${row.Id}: ${name} must be ${values.join(', ')}`];
 
@@ -600,5 +682,5 @@ function standing(f, plugin, chatId) {
   return `Feature ${f.name}, step ${step.id}: ${step.name}. Chapter: ${dir}/skills/feature/${step.chapter}.md. ${finish}: node "${dir}/locks/step.js" done ${step.id}${chatId ? ` --chat ${chatId}` : ''}`;
 }
 
-module.exports = { STEPS, TEXTS, approved, changes, chat, check, commandsOf, copyOf, current, decide, feature, features, featuresDir, findRoot, finished, gap, git, gitDir,
-  inside, lastWork, openBugs, phrase, planHash, product, programs, readEvents, record, recordChat, sha, slash, standing, stepOf, toPath, treeOf };
+module.exports = { STEPS, TEXTS, added, approved, changes, chat, check, commandsOf, copyOf, current, decide, feature, features, featuresDir, findRoot, finished, gap, git, gitDir,
+  guides, hollow, inside, lastWork, openBugs, phrase, planHash, product, programs, readEvents, record, recordChat, sha, slash, standing, stepOf, stub, toPath, treeOf, unfinished };

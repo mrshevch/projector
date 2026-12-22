@@ -34,7 +34,8 @@ before(() => {
   fs.cpSync(path.join(REAL_PLUGIN, 'skills', 'feature', 'templates'), path.join(plugin, 'skills', 'feature', 'templates'), { recursive: true });
   sh(base, 'init', '-q', '--bare', 'origin.git');
   sh(base, 'clone', '-q', 'origin.git', root);
-  for (const name of ['src/app.rs', 'src/AGENT.md', 'Cargo.toml', 'Cargo.lock', 'CHANGELOG.md', 'README.md', 'README.ru.md']) write(root, name, `${name}\n`);
+  for (const name of ['src/app.rs', 'src/AGENTS.md', 'old/AGENT.md', 'old/a.rs', 'old/b.rs', 'Cargo.toml', 'Cargo.lock', 'CHANGELOG.md', 'README.md', 'README.ru.md']) write(root, name, `${name}\n`);
+  write(root, 'src/old.rs', '// shortcut: one language, add more when asked\n// TODO: an old one\n');
   write(root, 'docs/manual-checks.md', '- MT-7. Rest on the list.\n');
   write(root, '.gitignore', '/specs/\n/TODOS.md\n/.claude/\n');
   write(root, 'TODOS.md', 'private\n');
@@ -128,7 +129,7 @@ test('paths: slashes, /c/, dots, letter case', () => {
   for (const p of [file, slash, `/${slash[0].toLowerCase()}${slash.slice(2)}`, slash.toUpperCase(), `${root}/docs/../src/app.rs`, 'src\\app.rs', './src/app.rs'])
     assert.equal(core.product(root, core.toPath(root, p))?.toLowerCase(), 'src/app.rs', p);
   assert.equal(core.product(root, path.join(root, '.claude/worktrees/x/Cargo.toml')), 'Cargo.toml');
-  for (const p of ['src/AGENT.md', 'docs/a.md', 'src', '../src/app.rs', '.claude/worktrees/x/docs/src/a.rs', 'target/build.rs'])
+  for (const p of ['src/AGENTS.md', 'src/AGENT.md', 'docs/a.md', 'src', '../src/app.rs', '.claude/worktrees/x/docs/src/a.rs', 'target/build.rs'])
     assert.equal(core.product(root, core.toPath(root, p)), null, p);
 });
 
@@ -240,7 +241,7 @@ test('7. product code: feature, plan, coder, ponytail, copy', () => {
   allowed(tool('NotebookEdit', { notebook_path: path.join(copy, 'tests/x.ipynb') }, CODER));
   refused(tool('NotebookEdit', { notebook_path: path.join(copy, 'tests/x.ipynb') }), /projector:coder/);
   refused(edit(path.join(root, 'src/app.rs'), CODER), /outside/);
-  allowed(edit(path.join(copy, 'src/AGENT.md')));
+  allowed(edit(path.join(copy, 'src/AGENTS.md')));
   allowed(edit(path.join(copy, 'CHANGELOG.md')));
   put('plan.md', 'another plan');
   refused(edit(file, CODER), /changed after/);
@@ -425,7 +426,7 @@ test('start, resume, order, skip, status, private history', () => {
   assert.equal(run(['start', 'feature', 'x', '--chat', '../x'], { cwd: root, plugin }).ok, false);
   open('bug');
   assert.equal(fs.readdirSync(f.dir).some(n => n.endsWith('.bug.md')), false);
-  assert.equal(fs.readdirSync(f.dir).some(n => /^(AGENT|CLAUDE)\.md$/.test(n)), false, 'the guides are no templates');
+  assert.equal(fs.readdirSync(f.dir).some(n => /^(AGENTS|CLAUDE)\.md$/.test(n)), false, 'the guides are no templates');
   assert.equal(fs.readFileSync(path.join(f.dir, 'research.md'), 'utf8'), fs.readFileSync(path.join(plugin, 'skills/feature/templates/research.bug.md'), 'utf8'));
   assert.match(go('done', '1.3').lines.join(), /step 1\.1/);
   put('requirements.md', '## Promised before\nNone: nothing near it\n');
@@ -513,6 +514,90 @@ test('review focus 3 and check: past the agent, failed command, personal data, t
   assert.equal(bad.lines.filter(l => /failed/.test(l)).length, 2);
   assert.match(moving.lines.join('\n'), /while the check ran/);
   assert.equal(events('check').length, before_);
+});
+
+// ---- What is unfinished
+
+test('what counts as a stub and what does not', () => {
+  const kinds = {
+    marker: ['// TODO: later', '    # FIXME', '/* HACK */', '<!-- XXX -->', '<!--TODO-->', '-- TBD', '; TODO: sign the setup', ' * TODO: b', 'todo!() // TODO'],
+    'empty body': ['todo!()', 'todo!{}', 'todo!["x"]', 'unimplemented!("x")', 'unimplemented!{}', 'raise NotImplementedError', 'throw new NotImplementedException();',
+      'throw new System.NotImplementedException();', "throw new NotImplementedError('x')", 'throw NotImplementedError()', "throw new Error('not implemented')", 'warn!("not yet implemented")'],
+    'disabled test': ['#[ignore]', '#[ignore = "slow"]', '#[cfg_attr(windows, ignore)]', '#[cfg_attr(not(feature = "x"), ignore = "slow")]',
+      '@pytest.mark.skip', '@pytest.mark.xfail', 'pytest.skip("x")', 'self.skipTest("x")', '@unittest.skip("x")', "it.skip('x', () => {", 'describe.only("x"', "test.todo('x')",
+      "test.fixme('x')", "xit('x'", 'xdescribe("x"', 'it.skip.each([1])("x"', 'describe.only.each`', "test('x', { skip: true }, () => {", 't.Skip()', 't.SkipNow()', '@Disabled', '@Ignore', '[Ignore]', '[Ignore("slow")]'],
+    shortcut: ['/// shortcut: only the default folder', '// dropped. shortcut: no scrolling'],
+    none: ['let todo = list.len();', 'open("TODOS.md")', '// see TODOS.md', 'shortcut: Option<Key>, // the key', '#[serde(default)] shortcut: String', '#![allow(unused)] // all', 'iter.skip(1)',
+      'it.skip(1)', 'return NotImplemented', 'except NotImplementedError:', 'catch (NotImplementedException) {', '#[cfg_attr(windows, allow(unused))] // ignore', 'skip: bool,', '// closes it for now', 'let XXX = 1;', 'process.exit(1)', '[Ignore, Keep]'],
+  };
+  for (const [kind, lines] of Object.entries(kinds)) for (const line of lines) assert.equal(core.stub(line)?.kind ?? 'none', kind, line);
+  assert.equal(core.stub('  // dropped. shortcut: no scrolling \r').words, 'no scrolling');
+  assert.equal(core.stub('\ttodo!() // soon\r').words, 'todo!() // soon');
+});
+
+test('what is unfinished stays out, until the user leaves it', () => {
+  open(); work();
+  const left = () => core.unfinished(reload()).map(l => l.split(' -> ')[0]);
+  const answer = (q, text) => add({ type: 'user', q, text });
+  const [body, marker, limit] = ['src/меню.rs:2, empty body: todo!()', 'src/меню.rs:4, marker: // TODO: b', 'src/меню.rs:5, shortcut: only ten rows fit,'];
+  assert.deepEqual(left(), []);
+  write(copy, 'src/меню.rs', 'fn a() {\r\n    todo!()\r\n}\r\n// TODO: b\r\n/// shortcut: only ten rows fit,\r\n/// scroll when somebody has more\r\n');
+  write(copy, 'docs/a.md', '// TODO\n');
+  assert.deepEqual(core.added(copy).lines[1], { file: 'src/меню.rs', line: 2, text: '    todo!()' });
+  assert.deepEqual(left(), [body, marker, limit]);
+
+  const question = 'In the menu:  `/// shortcut: only ten rows fit, scroll when somebody has more`. Leave it?';
+  answer(question, 'Доделать'); say('Оставить'); answer('shortcut: only two rows fit,', 'Оставить'); answer(question, 'Оставить всё');
+  assert.equal(left().length, 3);
+  answer(question, 'Оставить'); answer('// TODO: b, and todo!()', 'Оставить');
+  assert.deepEqual(left(), [body, marker]);
+  answer(question, 'Доделать');
+  assert.deepEqual(left(), [body, marker, limit], 'the last answer counts');
+  answer(question, 'Оставить');
+  assert.deepEqual(left(), [body, marker]);
+  write(copy, 'src/меню.rs', '#[ignore = "needs a real screen"]\n// shortcut: x\n');
+  answer('#[ignore = "needs a real screen"], // shortcut: x', 'оставить (Recommended)');
+  assert.deepEqual(left(), ['src/меню.rs:2, shortcut: x']);
+
+  fs.rmSync(path.join(copy, 'src/меню.rs'));
+  fs.renameSync(path.join(copy, 'src/old.rs'), path.join(copy, 'src/a new.rs'));
+  assert.deepEqual(left(), [], 'moved');
+  sh(copy, 'add', '-A'); sh(copy, 'commit', '-q', '-m', 'moved');
+  write(copy, 'src/b c.rs', '\n// shortcut: one language, add more when asked\n');
+  assert.deepEqual(left(), ['src/b c.rs:2, shortcut: one language, add more when asked']);
+  fs.rmSync(path.join(copy, 'src/b c.rs'));
+  assert.deepEqual(left(), []);
+});
+
+test('words that decide nothing', () => {
+  for (const words of ['TBD', 'TODO: ask', 'To be determined', 'to be defined', 'Implement later', 'handle all the edge cases', 'appropriate error handling', 'necessary validation'])
+    assert.deepEqual(core.hollow(`Undo: ${words}\n`), [`"${words.replace(' ask', '')}" decides nothing`]);
+  assert.deepEqual(core.hollow('TBD, then TBD, then handle\nedge cases').map(m => m.split('"')[1]), ['TBD', 'handle edge cases']);
+  for (const words of ['the list of TODO items comes back', 'the heading "todo: today" comes back']) assert.deepEqual(core.hollow(words), []);
+});
+
+// ---- The guides
+
+test('a new folder needs its guide, a touched one a true guide', () => {
+  open(); work();
+  const is = (bare, stale) => assert.deepEqual(core.guides(copy), { bare, stale });
+  is([], []);
+  for (const name of ['CHANGELOG.md', 'README.md', 'Cargo.lock']) { write(copy, name, 'new\n'); write(copy, `src/${name}`, 'new\n'); }
+  write(copy, 'src/CLAUDE.md', '@AGENTS.md\n'); is([], []);
+  write(copy, 'src/app.rs', 'new\n'); is([], ['src']);
+  write(copy, 'src/AGENTS.md', 'new\n'); is([], []);
+  write(copy, 'src/new/deep/a.rs', 'x\n'); is(['src/new', 'src/new/deep'], []);
+  for (const dir of ['src/new', 'src/new/deep']) { write(copy, `${dir}/AGENTS.md`, 'x\n'); write(copy, `${dir}/CLAUDE.md`, 'see there\n'); }
+  is(['src/new', 'src/new/deep'], []);
+  for (const dir of ['src/new', 'src/new/deep']) write(copy, `${dir}/CLAUDE.md`, '@AGENTS.md\n');
+  is([], []);
+  write(copy, 'specs/x/a.md', 'ignored by git\n'); is([], []);
+  fs.rmSync(path.join(copy, 'old/b.rs')); is([], ['old']); // its guide still has the old name
+
+  write(copy, 'AGENTS.md', 'the root\n');
+  const from = core.treeOf(copy);
+  write(copy, 'build.rs', 'x\n');
+  assert.deepEqual(core.guides(copy, { from, tree: core.treeOf(copy) }), { bare: [], stale: ['.'] });
 });
 
 // ---- The steps: what passes, and the same without a single thing
