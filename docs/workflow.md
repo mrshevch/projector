@@ -125,7 +125,7 @@ one way to fix it; the plan and its approval. 1.4-1.6 only if the fix changes th
 ## Where Claude stops and waits
 
 1.2 retelling, 1.3 each question, 1.4 golden path, 1.5 mockup, 1.7 each card, 1.9 plan, 12.1 installation, 12.2 release. And:
-leaving the plan, three failed attempts, what `AGENT.md` forbids without a yes. Nowhere else.
+leaving the plan, three failed attempts, what `AGENTS.md` forbids without a yes. Nowhere else.
 
 ## Locks (scripts, not promises)
 

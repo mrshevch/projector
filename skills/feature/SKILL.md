@@ -69,14 +69,14 @@ Finish a step with `node "<step.js>" done <step>`. It prints what is missing or 
 7. **Leaving the plan.** Something turns out different from the plan: stop, show a card, change `plan.md`, get "Утверждаю план" again.
    The lock notices a changed plan by itself.
 8. **Manual tests are part of the project, not of this skill.** Descriptions and scripts lie in the project's repository, in its
-   branch, by its rules (`AGENT.md` there says where). Nothing of them is kept in the skill's folder.
+   branch, by its rules (`AGENTS.md` there says where). Nothing of them is kept in the skill's folder.
 9. **Nothing extra.** Do not add or repair anything outside the plan. List what you find elsewhere for the user.
 10. **Results as they are.** "Passed" needs output or a screenshot from this chat. "Within the limit" is not "best". What only a person
    can check is "not checked", with the reason.
 
 ## Where to stop and wait
 
-Steps 1.2, 1.3, 1.4, 1.5, 1.7, 1.9, 12.1, 12.2. And: leaving the plan; three failed attempts at one bug; whatever `AGENT.md` of the
+Steps 1.2, 1.3, 1.4, 1.5, 1.7, 1.9, 12.1, 12.2. And: leaving the plan; three failed attempts at one bug; whatever `AGENTS.md` of the
 project forbids without a yes. Nowhere else: between the steps go on by yourself.
 
 An approval is the whole message or button "Утверждаю план", "Устанавливай" or "Выпускай". The hook records it, you never do.

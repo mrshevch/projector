@@ -10,7 +10,7 @@ in `workflow.md` and `decisions.md`.
 - **Feature folder**: `<root>/specs/features/<date>-<name>/`.
 - **Copy**: the feature's git worktree, `<root>/.claude/worktrees/<name>/`.
 - **Product code**: under the root or a copy, `src/`, `installer/`, `tests/`, `.github/`, `.cargo/`, `build.rs`, `Cargo.toml`,
-  `Cargo.lock`, `truestart.rc`, `app.manifest`. `AGENT.md` and `CLAUDE.md` inside them are texts, not code.
+  `Cargo.lock`, `truestart.rc`, `app.manifest`. `AGENTS.md` and `CLAUDE.md` inside them are texts, not code.
 - **Coder**: `agent_type` is `coder` or ends with `:coder`.
 - Paths are compared without regard to case and slash direction, after resolving `..`; shell commands may also hold `/c/Users/...`.
 
@@ -96,7 +96,7 @@ missing, one line each. `--chat <id>` is needed by `start` and `resume`.
 
 | Command | What it does |
 |---|---|
-| `start <feature\|bug> <name> --chat <id>` | Name: lower-case Latin letters, digits, `-`. Creates the folder with the templates of its kind (not the guides beside them, `AGENT.md` and `CLAUDE.md`), `events.jsonl`, links the chat |
+| `start <feature\|bug> <name> --chat <id>` | Name: lower-case Latin letters, digits, `-`. Creates the folder with the templates of its kind (not the guides beside them, `AGENTS.md` and `CLAUDE.md`), `events.jsonl`, links the chat |
 | `resume <folder name> --chat <id>` | Links the chat to an existing feature |
 | `work [branch]` | Needs an approved plan. Fetches `origin/main`, creates the copy with a new branch from it. Default `feat/<name>` or `fix/<name>`; a later branch (`release/0.2.0`) gets its own copy, `<name>-release-0.2.0` |
 | `check` | See below |

@@ -11,7 +11,7 @@ In the copy, in the same branch:
   spread between runs: update them in both READMEs and on the site. Worse: that is a bug, back to step 5, unless the approved plan
   allows exactly this. Not measured: say so, do not repeat the old number as if it were new.
 - `docs/architecture.md` when behaviour or structure changes. An ADR in `docs/adr/` for what is hard to reverse, with the options from
-  the card. `AGENT.md` of a folder when something new is easy to break there. Third-party notices for a new library.
+  the card. `AGENTS.md` of a folder when something new is easy to break there. Third-party notices for a new library.
 
 Public texts name nothing private: no account name, no paths of this PC, no link to `specs/`.
 

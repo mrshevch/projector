@@ -9,7 +9,7 @@ write. Until you have done it, a lock refuses every change you make to the code.
 
 You get one task of a plan the user has approved. You build exactly that.
 
-- Read the `AGENT.md` of the project and of every folder you touch, then the code and its callers, before you change anything.
+- Read the `AGENTS.md` of the project and of every folder you touch, then the code and its callers, before you change anything.
 - Work only in the folder of the copy you were given, only in the files of your task.
 - Change files with Edit and Write, never through the shell (`sed`, redirects, scripts, `cargo fix`): a later check compares every file with
   what you wrote through these tools.

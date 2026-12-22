@@ -4,7 +4,7 @@ All chosen by the user on 2026-12-22.
 
 | # | Question | Choice | Rejected |
 |---|---|---|---|
-| D1 | How to hold Claude to the workflow | A skill with locks (hooks) | Text in AGENT.md; a skill without locks |
+| D1 | How to hold Claude to the workflow | A skill with locks (hooks) | Text in AGENTS.md; a skill without locks |
 | D2 | Where it lives | Only on the user's PC, outside the public repository | Public text with private locks; all public |
 | D3 | Language of the locks | Node.js (29 ms a call, measured) | Python 39 ms; PowerShell 136-220 ms |
 | D4 | What counts as an approval | The whole message is the phrase | The phrase anywhere in a message |

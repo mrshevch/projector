@@ -1,6 +1,6 @@
 # skills: guide for coding agents
 
-Today it holds one skill, [feature/](feature/AGENT.md): the workflow itself.
+Today it holds one skill, [feature/](feature/AGENTS.md): the workflow itself.
 
 - Claude Code makes a skill of every folder here with a `SKILL.md`. The hook tells each new chat to load `projector:feature` by this
   name, so do not rename it.

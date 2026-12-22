@@ -6,7 +6,7 @@
    there. The first build in a new copy takes longer.
 2. Only the agent `projector:coder` writes code: the program, code tests, test scripts, build files. Not you, not even one line, and
    no other agent. The lock refuses, and `check` finds changes that went past it. Texts (`docs/`, `README*`, `CHANGELOG.md`,
-   `AGENT.md`, the site) are yours.
+   `AGENTS.md`, the site) are yours.
 3. Give each agent, in the task itself (it knows nothing of this chat): the folder of the copy, the task from `plan.md`, the
    requirements it closes word for word, the decisions that concern it, the promises of 1.1 it could break, its files, its tests.
    Never "see above".
@@ -24,7 +24,7 @@ At least one test per requirement.
 - Logic: a code test that fails without the change. Let the agent show both: failing before, passing after.
 - Screen, mouse, keyboard, time: a manual test. "Manual" means on the real screen, not "by the user": you run it with a script.
   It is part of the project, not of this skill: description and script go into the copy, where the project's own guides say
-  (`AGENT.md`, `docs/AGENT.md`, `tests/` if it exists). They also say how it is run. Ids are permanent and never used twice.
+  (`AGENTS.md`, `docs/AGENTS.md`, `tests/` if it exists). They also say how it is run. Ids are permanent and never used twice.
 
 A manual test says: id, feature, what must be prepared, exact steps, the expected result with a number or a picture, who runs it.
 

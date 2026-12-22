@@ -1,6 +1,6 @@
 # hooks: guide for coding agents
 
-`hooks.json` says when Claude Code calls `locks/lock.js`. What happens then is in [locks/](../locks/AGENT.md) and in
+`hooks.json` says when Claude Code calls `locks/lock.js`. What happens then is in [locks/](../locks/AGENTS.md) and in
 [docs/contract.md](../docs/contract.md).
 
 - Do not remove `|| exit 2` from PreToolUse: only the exit code 2 refuses. Without it a missing Node or a syntax error in the script

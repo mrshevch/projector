@@ -14,7 +14,7 @@ that refuse what is out of order. Private: it is never published and has no remo
 | `hooks/`, `locks/` | The locks, `node --test "locks/*.test.js"` |
 | `history.git/` | History of TrueStart's `specs/` and `TODOS.md`, written by `step.js`. Never delete it |
 
-- Every folder has its own `AGENT.md` with what is easy to break there; `CLAUDE.md` beside it only loads it. A new folder gets both. Not
+- Every folder has its own `AGENTS.md` with what is easy to break there; `CLAUDE.md` beside it only loads it. A new folder gets both. Not
   `history.git/`: git alone writes there.
 - Work on this folder in its own chat. In a TrueStart chat the locks refuse to change it.
 - A format is written down three times: in `docs/contract.md`, in the template and in the check. Change all three.
