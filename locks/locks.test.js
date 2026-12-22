@@ -858,7 +858,9 @@ test('check: product code needs ponytail and a test that stays, nothing else doe
   put('proof.md', old); refuses(/new test.*Kept as.*manual-checks/); // MT-7 was there before
   write(copy, checks, `${fs.readFileSync(path.join(copy, checks))}- MT-8. New.\n`); refuses(/new test/);
   put('proof.md', old.replace('MT-7', 'MT-8, MT-7')); passes();
-  sh(copy, 'checkout', '-q', checks); put('proof.md', `${PROOF}${guide}`); passes(); put('proof.md', none + guide);
+  sh(copy, 'checkout', '-q', checks);
+  for (const [name, text] of [['list.md', '- MT-8. New.\n'], ['AGENTS.md', 'x\n'], ['CLAUDE.md', '@AGENTS.md\n']]) write(copy, `docs/manual-checks/${name}`, text);
+  passes(); fs.rmSync(path.join(copy, 'docs/manual-checks'), { recursive: true }); put('proof.md', `${PROOF}${guide}`); passes(); put('proof.md', none + guide);
 
   sh(copy, 'checkout', '-q', 'src/app.rs'); write(copy, 'Cargo.lock', 'by cargo\n'); again(); passes();
   fs.rmSync(path.join(copy, 'src/old.rs')); refuses(/ponytail/, /Kept as/);
@@ -1140,6 +1142,7 @@ test('the proof lacks a single thing', () => {
   put('proof.md', PROOF);
   fs.rmSync(path.join(copy, 'docs/manual-checks.md')); assert.equal(proven().length, 2, 'MT-7 twice'); assert.match(proven()[0], /MT-7/);
   write(copy, 'tests/manual/list.md', 'MT-7\n'); assert.deepEqual(proven(), []);
+  fs.rmSync(path.join(copy, 'tests/manual/list.md')); write(copy, 'docs/manual-checks/list.md', 'MT-7\n'); assert.deepEqual(proven(), [], 'one file for each part');
   put('plan.md', `${GOOD}\n`);
   assert.equal(proven().length, 1); assert.match(proven()[0], /not approved/);
   put('plan.md', GOOD); assert.deepEqual(proven(), []);

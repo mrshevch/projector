@@ -8,24 +8,24 @@ agent that writes code does the same.
 ## Code
 
 You write it, or `projector:coder`, or both. An agent knows nothing of this chat. Give it the copy, the scenarios word for word, the decisions, the promises it could break. Several at once only on different
-files. Read what comes back; "done" is a claim. After `BLOCKED:` or `NEEDS_CONTEXT:` change the task, never send it again as it was.
+files. Read what comes back; "done" is a claim. After `BLOCKED:` or `NEEDS_CONTEXT:` change the task.
 
 ## See it work
 
-Use the trial build early and often: an isolated copy of the program with scripted input, pictures, state and times. The project's guide says how. If there is none
+Use the trial build early and often: a copy of the program with scripted input, pictures and times. The project's guide says how. If there is none
 and the change can be seen or timed, building it is your first task.
 
 - Mouse and keyboard are taken without a question, after one line: what will move, how long.
 - What only the installed program shows (the real Win key, a click on Start) is `not checked` until gate 4.
-- Numbers: several runs, median and worst, against the scenario and against the time before the change.
+- Numbers: several runs, median and worst, against the scenario and the time before.
 
 ## `proof.md`
 
-One row for each scenario: `Result`, `Evidence` (a file in the feature's folder; look at each picture yourself), `Kept as` (the test that stays in the project, or `-`). Keep what somebody could break later; at least one is new.
-Tests lie in the project, by its own rules, never here. The expected value comes from the scenario, not from the code.
+One row for each scenario: `Result`, `Evidence` (a file in the feature's folder; look at each picture), `Kept as` (the test that stays in the project, or `-`). Keep what somebody could break later; at least one is new.
+Tests lie in the project, by its own rules, never here. Manual ones: `docs/manual-checks/<part>.md`, one for each part of the program; read only what you touch. Expected values come from the scenario, not the code.
 
 - **The user says something new:** a row in `Added`, no new approval. It contradicts the plan: change the plan and ask again.
-- **A bug is a scenario that fails:** a row in `Added` with `bug`. See it fail, find the cause with proof, repair it, look for the same cause elsewhere. It always stays as a test.
+- **A bug is a scenario that fails:** a row in `Added` with `bug`. See it fail, find the cause with proof, repair it, look for the same cause elsewhere. It stays as a test.
 - **Two attempts failed:** a fresh agent and another approach. After the third stop and show the user what was tried and seen. Only the user leaves a bug open: a question with its id, answered exactly "Оставить".
 - **An unfinished line** (TODO, empty body, disabled test, `shortcut:`) does not pass. If one should stay, ask in the question dialog: the line letter for letter, whom it hits, what finishing costs; options exactly "Оставить"
   and "Доделать". A TODO never stays.

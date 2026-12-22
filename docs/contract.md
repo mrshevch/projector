@@ -133,7 +133,7 @@ In the copy of the feature, everything into `check.log`. It refuses, all in one 
 1. `cargo test --lib`, `cargo clippy --all-targets -- -D warnings`, `cargo build --release`, plus the unit tests in `tests/` if there are any the first command does not run. A command that fails is
    named with its own last 60 lines.
 2. What is missing from the **proof** (below).
-3. Product code has changed, deleted files too (`Cargo.lock` does not count), and no `ponytail` event is later than the last work, or no name in `Kept as` stands in a line the branch adds in `src`, `tests` or `docs/manual-checks.md` (not asked of a
+3. Product code has changed, deleted files too (`Cargo.lock` does not count), and no `ponytail` event is later than the last work, or no name in `Kept as` stands in a line the branch adds in `src`, `tests`, `docs/manual-checks/` or `docs/manual-checks.md` (not asked of a
    `release/` branch).
 4. Something **unfinished** (below).
 5. A new folder without its guide, a touched folder whose guide has not changed (below).
@@ -205,7 +205,7 @@ Refused with a placeholder anywhere, or with words that stand in place of a deci
 | `## Proof` | Table `Id \| Result \| Evidence \| Kept as`: a row for each scenario and for nothing else |
 | `Result` | `pass`, `not checked` or `left by user`. `fail` is refused |
 | `Evidence` | Filled; for `pass` a file in the feature folder. For `left by user` the last question with the id was answered exactly "Оставить" |
-| `Kept as` | `-`, or names divided by commas; of `a::b` the last part. Each is found as a word in `src`, `tests` or `docs/manual-checks.md` of the copy. `From: bug`, and `S1` of a bug, need one |
+| `Kept as` | `-`, or names divided by commas; of `a::b` the last part. Each is found as a word in `src`, `tests`, `docs/manual-checks/` or `docs/manual-checks.md` of the copy. `From: bug`, and `S1` of a bug, need one |
 | The checker | With `Checker: yes` there is a `review` event since the last work. A scenario it saw failing is `left by user`, or `pass` with evidence newer than the report |
 
 ### The report of the checker

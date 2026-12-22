@@ -1,6 +1,6 @@
 # Gate 1. The plan
 
-The quality of the result is decided here: one page shows the user what they will get, and lets anybody check afterwards whether they got it. Hardest open question first.
+The quality of the result is decided here: one page shows the user what they will get, and lets anybody check afterwards whether they got it. Hardest question first.
 
 `plan.md` holds only what the user agrees to; any change of it needs a new approval. Notes, tasks and research are your own files beside it.
 
@@ -24,7 +24,7 @@ Everything else you decide and list under `Decided by Claude`, with the reason a
 One row: what somebody does, what they then see, with a number where one is possible. "Fast" is no scenario; "its list is on the screen within 100 ms, worst of 20" is.
 
 - **The main path** first, from the first screen to the last: the texts word for word, how one knows what to do, what an error looks like, how to undo it. Bad example from this project: the setup. A page
-  flashed by, then "press Win". Nobody could tell what had changed and how to undo it.
+  flashed by, then "press Win". Nobody knew what had changed and how to undo it.
 - **Then the awkward ones.** Give goal, promises and main path to a new `projector:checker`, first job: you think of the paths you will build for. Drop what does not matter. For a small change do it yourself.
 - **Resources** too: time to the first frame, memory, size, against today's numbers.
 
@@ -35,9 +35,9 @@ One row: what somebody does, what they then see, with a number where one is poss
 As deep as the question needs. A number is measured or called a forecast. "Do without it" is always an option. Where resources matter, find the lower bound first, then see where the time goes today.
 Look into the code of similar projects.
 
-For the hardest open question build two or three prototypes and measure them under equal conditions: `step.js work proto/<name>` gives each a copy without an approval. Then thrown away.
+For the hardest open question build two or three prototypes and measure them under equal conditions: `step.js work proto/<name>` gives each a copy without an approval. Thrown away then.
 
-Something visible changes: show two or three variants as pictures at real size, in `mockups/`. The user chooses, `Look:` names the file. (This menu was redone several times: it had only been described.)
+Something visible changes: show two or three variants as pictures at real size, in `mockups/`. The user chooses, `Look:` names the file. (This menu was redone several times, as it was only described.)
 
 ## Show it
 

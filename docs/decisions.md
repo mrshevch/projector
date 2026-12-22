@@ -19,6 +19,7 @@ All chosen by the user on 2026-12-22.
 | D16 | Which decisions go to the user | Five kinds (B9 in `requirements.md`); the others in a list the user approves | Every one; none |
 | D17 | Who writes code | The chat or an agent, each in ponytail ultra. For file tools the lock checks each of them (D5), for code written through the shell only that somebody has started it in this copy | Only the coding agent, only with file tools |
 | D18 | Who checks | An agent that did not write the code and runs the program, one round | A reviewer that can only read; nobody |
+| D19 | How manual tests lie in the project | One file for each part of the program, `docs/manual-checks/<part>.md`, so that an agent reads only what it touches. The old single file is still read until it is split | One file for all: read whole, and it grows with every feature |
 
 D12 to D14 belong to the stopped branch `feat/no-stubs`.
 

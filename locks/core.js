@@ -720,7 +720,7 @@ function proven(f) {
   const text = read(f, 'proof.md'), all = scenarios(f), copy = copyOf(f), review = latest(f, 'review');
   const missing = [...malformed(section(text, 'Added'), ['user', 'bug', 'assumption'], true), ...twice(all)];
   const table = rows(section(text, 'Proof'), PROOF, missing, { filled: ['Evidence', 'Kept as'] });
-  const tests = copy && [...['src', 'tests'].flatMap(dir => filesIn(path.join(copy, dir))), path.join(copy, 'docs/manual-checks.md')]
+  const tests = copy && [...['src', 'tests', 'docs/manual-checks'].flatMap(dir => filesIn(path.join(copy, dir))), path.join(copy, 'docs/manual-checks.md')]
     .filter(file => fs.existsSync(file)).map(file => fs.readFileSync(file, 'utf8')).join('\n');
   for (const r of table) {
     const scenario = all.find(s => s.Id === r.Id), result = r.Result.toLowerCase(), file = ownFile(f, r.Evidence);
@@ -735,7 +735,7 @@ function proven(f) {
     if (review?.failed.includes(r.Id) && (result === 'not checked' || (result === 'pass' && file && modified(file) <= Date.parse(review.t))))
       missing.push(`${r.Id}: the checker saw it fail, it needs evidence newer than review.md`);
     if (scenario.From.toLowerCase() === 'bug' && r['Kept as'] && !kept(r).length) missing.push(`${r.Id} is a bug: "Kept as" needs the test that keeps it`);
-    if (copy) missing.push(...kept(r).filter(name => !named(tests, name)).map(name => `${r.Id}: ${name} is not found in src, tests or docs/manual-checks.md of the copy`));
+    if (copy) missing.push(...kept(r).filter(name => !named(tests, name)).map(name => `${r.Id}: ${name} is not found in src, tests, docs/manual-checks/ or docs/manual-checks.md of the copy`));
   }
   missing.push(...all.filter(s => !table.some(r => r.Id === s.Id)).map(s => `${s.Id} has no row in "## Proof"`));
   return [
@@ -754,13 +754,13 @@ function unready(f, seen) {
   const code = git(copy, ['diff', '--name-only', '-z', '--no-renames', seen.from, seen.tree]).split('\0').some(name => written(copy, name));
   // A release brings nothing new. Otherwise the lines in which a new test could stand.
   const news = code && !currentWork(f).branch.startsWith('release/')
-    && added(copy, seen, file => /^(src|tests)\/|^docs\/manual-checks\.md$/.test(file)).lines.map(l => l.text).join('\n');
+    && added(copy, seen, file => /^(src|tests)\/|^docs\/manual-checks(\/|\.md$)/.test(file)).lines.map(l => l.text).join('\n');
   const still = [...section(text, 'Guides').matchAll(/^- *`?(.+?)[`/]* *: *\S/gm)].map(m => m[1]);
   return [
     ...(code && !latest(f, 'ponytail')
       ? ['product code has changed, but ponytail ultra was not started since the last step.js work: call the Skill tool, skill "ponytail:ponytail", args "ultra", and go through the change with it'] : []),
     ...(news !== false && !rows(section(text, 'Proof'), PROOF).flatMap(kept).some(name => named(news, name))
-      ? ['proof.md: product code has changed, so this branch brings at least one new test: a name under "Kept as" stands in a line it adds in src, tests or docs/manual-checks.md'] : []),
+      ? ['proof.md: product code has changed, so this branch brings at least one new test: a name under "Kept as" stands in a line it adds in src, tests, docs/manual-checks/ or docs/manual-checks.md'] : []),
     ...unfinished(f, seen),
     ...bare.map(dir => `${dir}: a new folder needs an AGENTS.md, and a CLAUDE.md with the line "@AGENTS.md"`),
     ...stale.filter(dir => !still.includes(dir)).map(dir => `${dir}: files have changed here, the guide (AGENTS.md or AGENT.md) has not. Bring it in line, or write "- ${dir}: <reason>" under "## Guides" of proof.md`),
