@@ -114,11 +114,14 @@ const isOpen = f => f.events.findLast(e => e.type === 'close' || isWork(e))?.typ
 const since = f => f.events.findLastIndex(e => e.type === 'work' && !/^(proto|release)\//.test(e.branch));
 const latest = (f, type) => f.events.slice(since(f) + 1).findLast(e => e.type === type);
 const lastCheck = f => f.events.findLast(e => e.type === 'check')?.tree;
+// The last work whose copy still exists.
+const currentWork = f => f.events.findLast(e => isWork(e) && fs.existsSync(path.resolve(f.root, e.dir)));
 const copyOf = f => {
-  const work = lastWork(f);
-  const dir = work && path.resolve(f.root, work.dir);
-  return dir && fs.existsSync(dir) ? dir : undefined;
+  const work = currentWork(f);
+  return work && path.resolve(f.root, work.dir);
 };
+// Whether the user's last answer to a question that fits is exactly this word, given in small letters.
+const answered = (f, fits, word) => plain(f.events.findLast(e => e.type === 'user' && e.q && fits(e.q))?.text ?? '') === word;
 
 // ---- git
 
@@ -153,15 +156,15 @@ function changes(copy) {
 
 // ---- What is unfinished
 
-// What the branch adds to the code and what it takes away, line by line.
-function added(copy, { from, tree } = changes(copy)) {
+// What the branch adds to the code, or to the files that fit, and what it takes away, line by line.
+function added(copy, { from, tree } = changes(copy), fits = file => written(copy, file)) {
   const lines = [], gone = [];
   const diff = git(copy, ['-c', 'core.quotePath=false', 'diff', '--no-ext-diff', '--no-color', '--no-renames', '--no-prefix', '-U0', from, tree]);
   // Every line of a file stands behind "+" or "-", so only git itself begins one with "diff" or "@@".
   for (const part of diff.split('\ndiff --git ')) {
     const [head, ...hunks] = part.split('\n@@ ');
     const file = /^(?:---|\+\+\+) (?!\/dev\/null)(.+?)\t?$/m.exec(head)?.[1];
-    if (!file || !written(copy, file)) continue;
+    if (!file || !fits(file)) continue;
     for (const hunk of hunks) {
       let line = +/\+(\d+)/.exec(hunk)[1];
       for (const text of hunk.split(/\r?\n/).slice(1)) {
@@ -193,14 +196,12 @@ function stub(line) {
 function unfinished(f, seen) {
   const { lines, gone } = added(copyOf(f), seen);
   const old = gone.flatMap(text => stub(text) ?? []).map(s => plain(s.words));
-  // The last word of the user on a line counts.
-  const leaves = said => plain(f.events.findLast(e => e.type === 'user' && e.q && plain(e.q).includes(said))?.text ?? '') === 'оставить';
   return lines.flatMap(({ file, line, text }) => {
     const { kind, words } = stub(text) ?? {};
     if (!kind) return [];
     const said = plain(words), at = old.indexOf(said), may = kind !== 'marker' && said.length >= 10;
     if (at >= 0) old.splice(at, 1); // a line that is gone excuses one that is new, so a copy of a moved line asks
-    if (at >= 0 || (may && leaves(said))) return [];
+    if (at >= 0 || (may && answered(f, q => plain(q).includes(said), 'оставить'))) return [];
     return [`${file}:${line}, ${kind}: ${words} -> finish it${may ? ', or the user answers "Оставить" to a question that holds this line' : ''}`];
   });
 }
@@ -536,7 +537,7 @@ const read = (f, name) => {
 };
 const blocks = text => text.split(/^(?=## )/m).filter(b => b.startsWith('## '));
 const title = block => block.split('\n')[0].trim();
-const section = (text, name) => (blocks(text).find(b => title(b).toLowerCase() === `## ${name.toLowerCase()}`) ?? '').replace(/^.*/, '').trim();
+const section = (text, name) => blocks(text).filter(b => title(b).toLowerCase() === `## ${name.toLowerCase()}`).map(b => b.replace(/^.*/, '')).join('\n').trim();
 // `Label: value`; the value goes on until the next label, table or heading.
 const field = (text, label) => (new RegExp(`^${label}:(.*(?:\\n(?!#|\\||[A-Z][\\w ]{0,30}:).*)*)`, 'm').exec(text)?.[1] ?? '').trim();
 const holes = text => [...text.matchAll(/(?<!\$)\{\{[^}]*\}\}/g)].map(m => `the placeholder ${m[0]} is still there`);
@@ -548,15 +549,21 @@ const hollow = text => [...new Set(HOLLOW.flatMap(r => text.replace(/\s+/g, ' ')
 const named = (text, id) => new RegExp(`(?<![\\w-])${RegExp.escape(id)}(?![\\w-])`, 'i').test(text);
 const oneOf = (row, name, values) => values.includes(row[name].toLowerCase()) ? [] : [`${row.Id}: ${name} must be ${values.join(', ')}`];
 
-// The rows under a header line, as objects. What is wrong with their form goes to `missing`.
-function rows(text, header, missing = [], { id, filled = header.split('|') } = {}) {
-  const names = header.split('|'), lines = text.split('\n'), found = [];
+// The rows under a header line, as objects. What is wrong with their form goes to `missing`. `none`: there may be no row.
+function rows(text, header, missing = [], { id, filled = header.split('|'), none } = {}) {
+  const names = header.split('|'), lines = text.split('\n'), found = [], read = new Set(), bar = line => /^\s*\|/.test(line ?? '');
   const cells = line => line.trim().replace(/^\||(?<!\\)\|$/g, '').split(/(?<!\\)\|/).map(c => c.trim().replace(/\\\|/g, '|'));
   lines.forEach((line, i) => {
     if (cells(line).join('|').toLowerCase() !== header.toLowerCase()) return;
-    for (let j = i + 2; /^\s*\|/.test(lines[j] ?? ''); j++) found.push(cells(lines[j]));
+    read.add(i);
+    for (let j = i + 1; bar(lines[j]); j++) {
+      read.add(j);
+      if (j > i + 1 || !/^[\s|:-]+$/.test(lines[j])) found.push(cells(lines[j]));
+    }
   });
-  if (!found.length) missing.push(`no row in a table "${names.join(' | ')}"`);
+  const lost = lines.filter((line, i) => bar(line) && !read.has(i));
+  if (!found.length && !(none && (read.size || !lost.length))) missing.push(`no row in a table "${names.join(' | ')}"`);
+  if (read.size) missing.push(...lost.map(line => `this line belongs to no table, a table has no blank line or heading inside: ${line.trim()}`));
   return found.map((row, n) => {
     const who = row[0] || `row ${n + 1}`;
     if (row.length !== names.length) missing.push(`${who}: ${row.length} cells instead of ${names.length}`);
@@ -576,8 +583,8 @@ const RESULTS = ['pass', 'fail', 'not checked', 'left by user'];
 const twice = table => [...new Set(table.map(r => r.Id).filter((id, i, all) => all.indexOf(id) !== i))].map(id => `${id} is there twice`);
 
 // What is wrong with the form of a table of scenarios.
-function malformed(text, from) {
-  const wrong = [], table = rows(text, SCENARIOS, wrong, { id: 'S', filled: ['Do', 'See'] });
+function malformed(text, from, none) {
+  const wrong = [], table = rows(text, SCENARIOS, wrong, { id: 'S', filled: ['Do', 'See'], none });
   return wrong.length ? wrong : table.flatMap(s => oneOf(s, 'From', from));
 }
 
@@ -597,7 +604,7 @@ function planLacks(f) {
   const bare = (...names) => names.filter(name => !part(name)).map(name => `"## ${name}" is empty`);
   const orNone = (name, found, what) => found.length || /^None: *\S/m.test(part(name)) ? [] : [`"## ${name}" needs ${what}, or the line "None: <reason>"`];
   const promises = part('Promised before').split(/^(?=- )/m).filter(i => i.startsWith('- '));
-  const wrong = [], choices = rows(part('Your decisions'), DECISIONS, wrong);
+  const wrong = [], choices = rows(part('Your decisions'), DECISIONS, wrong, { none: true });
   const said = f.events.filter(e => e.type === 'user').map(e => plain(e.text));
   const unsaid = r => r.Chosen && !(plain(r.Chosen) && said.some(s => s.includes(plain(r.Chosen))));
   const look = label(f, 'Look');
@@ -608,7 +615,7 @@ function planLacks(f) {
     ...promises.filter(i => !/\(source: *[^\s)]/i.test(i)).map(i => `no "(source: ...)" in "${i.split('\n')[0]}"`),
     ...malformed(part('Scenarios'), ['user', 'assumption']), ...twice(rows(part('Scenarios'), SCENARIOS)),
     ...orNone('Your decisions', choices, `a row in a table "${DECISIONS.replaceAll('|', ' | ')}"`),
-    ...(choices.length ? wrong : []),
+    ...wrong,
     ...choices.filter(unsaid).map(r => `${r.Id}: the user has not said "${r.Chosen}" in this feature, Chosen repeats their answer letter for letter`),
     ...bare('Decided by Claude', 'May get worse', 'Will not be'),
     ...(/^unchanged$/i.test(look) || ownFile(f, look) ? [] : [`"Look: ${look}" must be "unchanged" or a file in the feature's folder`]),
@@ -634,12 +641,14 @@ function results(f) {
   });
 }
 
-// What the report of the checker says: `lacks` are the scenarios without a verdict that can be read, `failed` those it saw failing.
+// What the report of the checker says: `lacks` are the scenarios without a verdict that can be read, `failed` those it saw failing,
+// `unseen` those it could not try.
 function report(f, text) {
   const table = rows(text.replace(/[`*]/g, ''), 'Id|Verdict|Evidence|Note');
   const all = scenarios(f).map(({ Id }) => ({ Id, verdicts: table.filter(r => r.Id === Id).map(r => r.Verdict.toLowerCase()) }));
   const ids = test => all.filter(test).map(s => s.Id);
-  return { lacks: ids(s => !s.verdicts.length || s.verdicts.some(v => !['pass', 'fail', 'not seen'].includes(v))), failed: ids(s => s.verdicts.includes('fail')) };
+  return { lacks: ids(s => !s.verdicts.length || s.verdicts.some(v => !['pass', 'fail', 'not seen'].includes(v))), failed: ids(s => s.verdicts.includes('fail')),
+    unseen: ids(s => s.verdicts.includes('not seen')) };
 }
 
 const unreviewed = f => /^yes$/i.test(label(f, 'Checker')) && !latest(f, 'review');
@@ -649,10 +658,8 @@ const modified = file => fs.statSync(file).mtimeMs;
 
 // What keeps the plan from being proven. It runs in the hook, so it reads files and starts no program.
 function proven(f) {
-  const text = read(f, 'proof.md'), added = section(text, 'Added'), all = scenarios(f), copy = copyOf(f), review = latest(f, 'review');
-  // More than a header and its line: a table that cannot be read must not pass as an empty one.
-  const missing = added.match(/^ *\|/gm)?.length > 2 ? malformed(added, ['user', 'bug', 'assumption']) : [];
-  missing.push(...twice(all));
+  const text = read(f, 'proof.md'), all = scenarios(f), copy = copyOf(f), review = latest(f, 'review');
+  const missing = [...malformed(section(text, 'Added'), ['user', 'bug', 'assumption'], true), ...twice(all)];
   const table = rows(section(text, 'Proof'), PROOF, missing, { filled: ['Evidence', 'Kept as'] });
   const tests = copy && [...['src', 'tests'].flatMap(dir => filesIn(path.join(copy, dir))), path.join(copy, 'docs/manual-checks.md')]
     .filter(file => fs.existsSync(file)).map(file => fs.readFileSync(file, 'utf8')).join('\n');
@@ -665,7 +672,7 @@ function proven(f) {
     missing.push(...oneOf(r, 'Result', RESULTS));
     if (result === 'fail') missing.push(`${r.Id} fails: repair it and see it work`);
     if (result === 'pass' && r.Evidence && !file) missing.push(`${r.Id}: the evidence ${r.Evidence} is not a file in the feature's folder`);
-    if (result === 'left by user' && !f.events.some(e => e.type === 'user' && named(`${e.q ?? ''}\n${e.text}`, r.Id))) missing.push(`only the user leaves ${r.Id}: ask with its id`);
+    if (result === 'left by user' && !answered(f, q => named(q, r.Id), 'оставить')) missing.push(`only the user leaves ${r.Id}: ask in the question dialog with its id, the last answer is exactly "Оставить"`);
     if (review?.failed.includes(r.Id) && (result === 'not checked' || (result === 'pass' && file && modified(file) <= Date.parse(review.t))))
       missing.push(`${r.Id}: the checker saw it fail, it needs evidence newer than review.md`);
     if (scenario.From.toLowerCase() === 'bug' && r['Kept as'] && !kept(r).length) missing.push(`${r.Id} is a bug: "Kept as" needs the test that keeps it`);
@@ -676,7 +683,8 @@ function proven(f) {
     ...(approved(f) ? [] : ['the plan is not approved, or plan.md was changed since: the user says "Утверждаю план"']),
     ...missing.map(m => `proof.md: ${m}`),
     ...(copy ? [] : ['there is no copy: step.js work']),
-    ...(unreviewed(f) ? ['no checker has reported since the last step.js work: start a new projector:checker with its second job'] : []),
+    ...(unreviewed(f) ? ['no checker has reported since the last step.js work: start a new projector:checker with its second job, or ask the last one for its table (SendMessage). '
+      + 'If the trial build cannot start, its verdict on those scenarios is "not seen". Without a checker: "Checker: no, <reason>" in plan.md, and a new approval'] : []),
   ];
 }
 
@@ -685,12 +693,15 @@ function unready(f, seen) {
   const copy = copyOf(f), text = read(f, 'proof.md'), { bare, stale } = guides(copy, seen);
   // Deleted code counts too, `seen.files` leaves it out.
   const code = git(copy, ['diff', '--name-only', '-z', '--no-renames', seen.from, seen.tree]).split('\0').some(name => written(copy, name));
+  // A release brings nothing new. Otherwise the lines in which a new test could stand.
+  const news = code && !currentWork(f).branch.startsWith('release/')
+    && added(copy, seen, file => /^(src|tests)\/|^docs\/manual-checks\.md$/.test(file)).lines.map(l => l.text).join('\n');
   const still = [...section(text, 'Guides').matchAll(/^- *`?(.+?)[`/]* *: *\S/gm)].map(m => m[1]);
   return [
     ...(code && !latest(f, 'ponytail')
       ? ['product code has changed, but ponytail ultra was not started since the last step.js work: call the Skill tool, skill "ponytail:ponytail", args "ultra", and go through the change with it'] : []),
-    ...(code && !rows(section(text, 'Proof'), PROOF).some(r => kept(r).length)
-      ? ['proof.md: product code has changed, so at least one scenario stays in the project as a test: name it under "Kept as"'] : []),
+    ...(news !== false && !rows(section(text, 'Proof'), PROOF).flatMap(kept).some(name => named(news, name))
+      ? ['proof.md: product code has changed, so this branch brings at least one new test: a name under "Kept as" stands in a line it adds in src, tests or docs/manual-checks.md'] : []),
     ...unfinished(f, seen),
     ...bare.map(dir => `${dir}: a new folder needs an AGENTS.md, and a CLAUDE.md with the line "@AGENTS.md"`),
     ...stale.filter(dir => !still.includes(dir)).map(dir => `${dir}: files have changed here, the guide (AGENTS.md or AGENT.md) has not. Bring it in line, or write "- ${dir}: <reason>" under "## Guides" of proof.md`),
@@ -707,6 +718,7 @@ function tells(f, seen) {
   const readmes = f.kind === 'bug' ? [] : fs.readdirSync(copy).filter(name => /^readme.*\.md$/i.test(name) && !seen.files.includes(name));
   return [
     ['The evidence is older than the code', ids(old), 'Run them again, unless the last changes cannot touch them.'],
+    ['The checker has not seen', review?.unseen ?? [], 'Say so to the user and in the pull request.'],
     ['Changed since the report of the checker', review ? seen.files.filter(name => time(name) > Date.parse(review.t)) : [], 'It has not seen this.'],
     ['Not changed', readmes, 'Right only if a reader of them learns nothing new.'],
     ['Result "not checked"', ids(r => r.Result.toLowerCase() === 'not checked'), 'Say so to the user and in the pull request.'],
