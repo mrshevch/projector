@@ -844,8 +844,8 @@ test('check: product code needs ponytail and a test that stays, nothing else doe
   sh(copy, 'checkout', '-q', 'src/old.rs'); passes();
   put('proof.md', none.replace('| S1 | pass', '| S1 | fail') + guide); refuses(/S1/);
 
-  put('proof.md', none + guide); skill('ultra'); assert.ok(go('work', 'release/0.2.0').ok); copy = core.copyOf(reload());
-  write(copy, 'Cargo.toml', 'version 0.2.0\n'); write(copy, 'CHANGELOG.md', '0.2.0\n'); passes(); // a release brings nothing new
+  put('proof.md', none + guide); skill('ultra'); assert.ok(go('work', 'release/0.3.0').ok); copy = core.copyOf(reload());
+  write(copy, 'Cargo.toml', 'version 0.3.0\n'); write(copy, 'CHANGELOG.md', '0.3.0\n'); passes(); // a release brings nothing new
 });
 
 test('check: main has moved on and is being merged with a conflict', () => {
