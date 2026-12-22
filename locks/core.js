@@ -435,7 +435,7 @@ const phrase = text => PHRASES.get(text.trim().replace(/[.!]$/, '').trim().toLow
 const strings = value => typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : [];
 
 const LOCKS = 'The locks, their settings and records (Projector, .claude/settings*, events.jsonl, review.md, specs/features/chats) are changed only by step.js, the hook or the user. '
-  + 'Read them with the Read tool.';
+  + 'Reading is free: with the Read tool, or in a line whose commands all only read (cat, ls, head, tail, grep, sed -n 1,9p) and which writes no file.';
 
 function guarded(file, { root, plugin }) {
   const rel = inside(root, file) ?? '';
@@ -448,6 +448,21 @@ function mentionsLocks(text, { plugin }) {
     .replace(/\bnode(\.exe)?["']?\s+(["']?)[^"'\n;|&<>]*\/locks\/step\.js\2/g, '');
   const [parent, own] = slash(plugin).toLowerCase().split('/').slice(-2);
   return [`${parent}/${own}`, `../${own}`, '.claude/settings', 'events.jsonl', 'specs/features/chats'].some(name => flat.includes(name));
+}
+
+const READERS = /^(cat|ls|dir|head|tail|grep|rg|wc|echo|pwd|stat|cd|get-content|gc|type|get-childitem|gci|select-string|select-object|set-location)$/;
+
+// Whether a line only reads: every command does (step.js may stand among them), and nothing goes into a file.
+function onlyReads(text, commands, plugin) {
+  if (/>/.test(text.replace(/\d?>&\d|[\d&*]?>>? *(\/dev\/null|\$null)(?=[\s;|&)]|$)/g, ''))) return false;
+  return commands.every(({ name, args, dir }) => {
+    if (args.some(a => /^--(output|pre)\b/.test(a))) return false;
+    if (name === 'node') return inside(plugin, toPath(dir, args[0] ?? ''))?.toLowerCase() === 'locks/step.js';
+    if (name === 'sed') return args[0] === '-n' && /^\d+(,\d+)?p$/.test(args[1]) && !args.slice(2).some(a => a.startsWith('-'));
+    if (name !== 'git') return READERS.test(name);
+    const { sub, args: rest } = gitCall({ args, dir });
+    return /^(log|show|status|diff)$/.test(sub) || (sub === 'branch' && rest.every(a => /^(-[arv]+|--show-current)$/.test(a)));
+  });
 }
 
 // Whether a tool call starts step.js and nothing else. It reads the text itself: the parser drops what a line redirects.
@@ -490,7 +505,7 @@ function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, commands,
   const shell = typeof tool_input.command === 'string' && tool_input.command;
 
   if (fileTool && guarded(file, state)) return LOCKS;
-  if (shell && mentionsLocks(shell, state)) return `${LOCKS} The one command allowed: ${step} ...`;
+  if (shell && mentionsLocks(shell, state) && !onlyReads(shell, commands, plugin)) return `${LOCKS} The one command that changes them: ${step} ...`;
 
   const needs = (what, word, action) => {
     uses.push(what);
