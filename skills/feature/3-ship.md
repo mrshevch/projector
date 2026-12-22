@@ -14,11 +14,10 @@ Never: a push to `main`, a forced push, `--admin`, a check switched off, a comme
 ## Installation on the user's PC
 
 Offer it: what changes, how long the menu is away, how to go back, and what only a person can check (`not checked`). After "Устанавливай": build from `main`, `--install` once, then see that
-the installed file is the built one and that both processes run. One approval, one installation. A bug: `work fix/<name>`, a new row in `Added`.
+the installed file is the built one and that both processes run. A bug: `work fix/<name>`, a new row in `Added`.
 
 ## Release
 
 Propose the version, what is new, what was not checked. Second number: something new since the last release; third: only repairs; first: only on the user's word. "No": it waits under `Unreleased`.
 
-After "Выпускай": `work release/<version>`: version in `Cargo.toml` and `Cargo.lock`, `Unreleased` gets number and date, then as above up to the merge. The tag `v<version>` on the merged commit, `git push origin v<version>`: one approval, one
-tag. Then see that the setup downloads, its SHA-256 is in the notes and the site links to it. Do not run it.
+After "Выпускай": `work release/<version>`: version in `Cargo.toml` and `Cargo.lock`, `Unreleased` gets number and date, then as above up to the merge. The tag `v<version>` on the merged commit, `git push origin v<version>`. Then see that the setup downloads, its SHA-256 is in the notes and the site links to it. Do not run it.

@@ -163,6 +163,7 @@ function run(argv, { cwd, plugin }) {
   try {
     if (!Object.hasOwn(COMMANDS, name ?? '')) fail(...USAGE);
     const root = core.findRoot(process.env.CLAUDE_PROJECT_DIR || cwd);
+    if (name !== 'start' && !fs.existsSync(core.featuresDir(root))) fail(`no project with features at ${core.slash(root)}: run this in the project's folder`);
     const chat = at >= 0 && core.chat(root, id);
     const f = name === 'start' || name === 'resume' ? undefined : pick(root, chat, cwd, lost);
     return { ok: true, lines: [...COMMANDS[name]({ root, plugin, chat, f, lost, rest }), ...lost] };

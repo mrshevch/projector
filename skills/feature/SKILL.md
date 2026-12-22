@@ -5,7 +5,7 @@ description: The binding workflow of TrueStart, from idea to release through fou
 
 # One chat, one feature, four gates
 
-The user decides what counts as done. You decide how to get there. A lock asks for the proof.
+The user decides what counts as done. You decide how to get there, in what order, alone or with agents. A lock asks for the proof.
 
 | Gate | Opens with | Chapter |
 |---|---|---|
@@ -14,24 +14,22 @@ The user decides what counts as done. You decide how to get there. A lock asks f
 | 3. Merge | The pull request holds what `check` has seen | [3-ship.md](3-ship.md) |
 | 4. Installation, release | "Устанавливай", "Выпускай" | [3-ship.md](3-ship.md) |
 
-Between the gates there is no order of steps. Work the way that gives the best result, alone or with agents.
-
 This replaces the S/M/L tiers and the process skills of superpowers in this project. Ponytail governs the code, at level ultra.
 
 ## Start
 
-A question gets an answer and no feature. Everything else: `node "<step.js>" start <feature|bug> <short-name> --chat <id>`; path and id stand under each message of the user.
-A bug is something promised or obviously meant that does not happen. That line also names the chapter to read: read it whole, again after a compaction. A second feature gets a new chat. One that is given up: a question with its name, answered exactly "Закрыть", then `close`.
+A question gets no feature. Everything else: `node "<step.js>" start <feature|bug> <short-name> --chat <id>`; path and id stand under each message of the user.
+A bug is something promised or obviously meant that does not happen. That line names the chapter: read it whole, again after a compaction. A second feature gets a new chat. One that is given up: a question with its name, answered exactly "Закрыть", then `close`.
 
-`status` says what is missing. When a lock refuses, bring what it asks for, never a way around it. If you think it is wrong, tell the user.
+`status` says what is missing. When a lock refuses, bring what it asks for, never a way around it. Is it wrong? Tell the user.
 
 ## Always
 
 1. **A fact has a source**: file and line, a link, output from this chat. Otherwise write "not checked". Memory of how a library or Windows behaves is no source: read or try.
 2. **Whose idea was it?** Never call your own idea, limit or ban the user's. (It happened here: Claude's ban on DLL injection was called the user's.)
-3. **Write down at once what the user says about behaviour**, as a scenario, also when said in passing. (It happened here: the user said that a list must stay while the pointer heads
-   for it. Nobody wrote it down, and a later repair broke it with a pause of 400 ms.)
-4. **Results as they are.** "Passed" needs a picture or output from this chat. "Within the limit" is not "best": that sentence once ended the search for a faster menu before it had begun.
+3. **Write down at once what the user says about behaviour**, as a scenario, also when said in passing. (It happened here: a list must stay while the pointer heads for it. Nobody
+   wrote it down, and a later repair broke it.)
+4. **Results as they are.** "Passed" needs a picture or output from this chat. "Within the limit" is not "best": that once ended the search for a faster menu before it began.
 5. **Nothing outside the plan.** What you find elsewhere you list for the user.
 6. **After the approval ask only** at a gate, when the plan has to change, about an unfinished line somebody wants to keep, after three failed attempts at one bug, or where the project's `AGENTS.md`
    demands a yes. Otherwise go on.

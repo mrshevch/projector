@@ -1,6 +1,6 @@
 # Gate 1. The plan
 
-One page shows the user what they will get, and lets anybody check afterwards whether they got it. Hardest question first.
+One page shows the user what they will get, and lets anybody check it afterwards.
 
 `plan.md` holds only what the user agrees to; any change of it needs a new approval. Notes and tasks are your own files beside it.
 
@@ -9,7 +9,7 @@ One page shows the user what they will get, and lets anybody check afterwards wh
 - What was promised near this: the project's guides, documents, manual tests, changelog, code and callers, open branches on the same files. What must not break goes under `Promised before`, with its source.
 - Ask what would change the result and what neither the project nor the request answers: behaviour, errors, limits. One question at a time, the most decisive first, two to four options, what follows from
   each, your recommendation. Usually three to five.
-- A bug: make it happen first and keep the evidence. Then the cause, with proof: a likely one is a guess. It goes under `Cause`, and the bug itself is `S1`. One that does not
+- A bug: make it happen first and keep the evidence. Then the cause, with proof, not a likely one. It goes under `Cause`, and the bug itself is `S1`. One that does not
   show is not repaired: ask for more.
 
 ## Whose decision
@@ -24,16 +24,16 @@ Everything else you decide and list under `Decided by Claude`, with the reason a
 One row: what somebody does, what they then see, with a number where one is possible. "Fast" is no scenario; "its list is on the screen within 100 ms, worst of 20" is.
 
 - **The main path** first, from the first screen to the last: the texts word for word, how one knows what to do, what an error looks like, how to undo it. Bad example, the setup: a page
-  flashed by, then "press Win". Nobody knew what had changed and how to undo it.
-- **Then the awkward ones.** Give goal, promises and main path to a new `projector:checker`, first job: you think of the paths you will build for. Drop what does not matter. For a small change do it yourself.
+  flashed by, then "press Win". Nobody knew what had changed.
+- **Then the awkward ones.** Give goal, promises and main path to a new `projector:checker`, first job. Drop what does not matter. For a small change do it yourself.
 - **Resources** too: time to the first frame, memory, size, against today's numbers.
 
 `From` is `user` only if the user said it. `Checker: yes` unless the change is small; then `no, <reason>`: nobody else will run it, and there is no audit.
 
 ## Research and prototypes
 
-Always search with `WebSearch`, for a bug too, before you ask or decide: documentation, similar projects, known faults. Read the pages. `Research` holds what bears on the plan, each with its link. As deep as
-the question needs. A number is measured or called a forecast. "Do without it" is an option. Where resources matter, find the lower bound, then where the time goes today.
+Always search with `WebSearch`, for a bug too, before you ask or decide: documentation, similar projects, known faults. Read the pages. `Research` holds what bears on the plan, each with its link.
+"Do without it" is an option. Where resources matter, find the lower bound, then where the time goes today.
 
 For the hardest open question build two or three prototypes and measure them under equal conditions: `step.js work proto/<name>` gives each a copy without an approval. Thrown away then.
 
@@ -41,4 +41,4 @@ Something visible changes: show two or three variants as pictures at real size, 
 
 ## Show it
 
-Show the whole plan in Russian in the chat, `May get worse` never empty, and offer the button "Утверждаю план". It is also the permission to commit, push and merge this feature.
+Show the whole plan in the chat, `May get worse` never empty, and offer the button "Утверждаю план". It is also the permission to commit, push and merge this feature.

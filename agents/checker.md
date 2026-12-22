@@ -34,6 +34,9 @@ You get `plan.md`, `proof.md`, the copy, and how to start the trial build (the p
 
 1. Run every scenario of the plan and of `## Added` on the trial build, as a user would. Look at each picture yourself. Times: several runs, the worst one counts.
    Real input takes the mouse and keyboard: only one run at a time.
+   Before each key or click the one function that sends it checks that the window in front (for a click: under the pointer) belongs to the trial build or to the script itself,
+   else it stops with an error. A click "outside" goes to a window the script opened. Never a blind Esc to tidy up: it once hit Claude's own window and stopped the chat as if the user had.
+   Write each input and result to a log in `evidence/` at once, with its time, so that a stopped run keeps what it has shown.
 2. Then call the Skill tool with `ponytail:ponytail-audit`, for the files the branch changes and what calls them or is called by them.
 3. A finding is a concrete case: this input, this wrong result. Without a case it is no finding.
 

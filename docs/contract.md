@@ -120,7 +120,7 @@ missing. `--chat <id>` is needed by `start` and `resume`.
 | `status` | What the plan lacks; each scenario with its result; the copies that exist, prototypes too; where the feature stands |
 
 The feature is the one of the chat (`--chat`) or, without it, the one whose copy or folder contains the current folder, or else the
-only open one; with several, it asks for `--chat`.
+only open one; with several, it asks for `--chat`. Where there is no `specs/features/`, every command but `start` says that this is the wrong folder.
 
 **Where a feature stands**, one line: its name; "the plan is not approved", or "plan approved" with the number of scenarios by result (`open`: no row, or a result that cannot be read) and whether a checker's report is missing, or "merged and closed" or "closed"; the
 chapter to read: `1-plan.md` until the approval, `2-work.md` until a `check` has passed since the last work, then `3-ship.md`; the path of `step.js`. It never fails on a half-written file.

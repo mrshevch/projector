@@ -563,6 +563,15 @@ test('review focus 5: two chats, two features', () => {
   assert.notEqual(one, two);
 });
 
+test('a command in the wrong folder names the folder, not the feature', () => {
+  open(); const other = path.join(base, 'other'); sh(base, 'init', '-q', other);
+  for (const args of [['work', '--chat', chat], ['resume', folder, '--chat', chat], ['status']]) {
+    const r = run(args, { cwd: other, plugin });
+    assert.ok(!r.ok); assert.match(r.lines.join('\n'), /no project with features at .*other: run this in the project's folder/);
+  }
+  assert.ok(go('status').ok);
+});
+
 test('a broken line refuses and names file and line', () => {
   open();
   for (const line of ['{"t":"x","type":', 'null', '{"t":"x"}']) {

@@ -7,15 +7,18 @@ agent that writes code does the same.
 
 ## Code
 
-You write it, or `projector:coder`, or both. An agent knows nothing of this chat. Give it the copy, the scenarios word for word, the decisions, the promises it could break. Several at once only on different
+You or `projector:coder` write it. An agent knows nothing of this chat: give it the copy, the scenarios word for word, the decisions, the promises it could break. Several at once only on different
 files. Read what comes back; "done" is a claim. After `BLOCKED:` or `NEEDS_CONTEXT:` change the task.
 
 ## See it work
 
-Use the trial build early and often: a copy of the program with scripted input, pictures and times. The project's guide says how. If there is none
-and the change can be seen or timed, building it is your first task.
+Use the trial build early and often: a copy of the program with scripted input, pictures and times. The project's guide says how. None, and the
+change can be seen or timed? Build it first.
 
 - Mouse and keyboard are taken without a question, after one line: what will move, how long.
+- **Input only into your own windows.** The one function that sends it first checks the window in front, for a click the one under the pointer: the trial build's or the script's own, else it
+  stops with an error. "Outside" is a window the script opened. No blind Esc. (It happened here: one hit Claude's window and stopped the chat like the user.)
+- Log each input and result at once, with its time. After "interrupted by user" compare: if the script did it, say so and ask whether to go on.
 - What only the installed program shows (the real Win key, a click on Start) is `not checked` until gate 4.
 - Numbers: several runs, median and worst, against the scenario and the time before.
 
@@ -40,4 +43,4 @@ report. What it saw failing you repair and prove again. Each of its findings bec
 `CHANGELOG.md` always: what the user notices. READMEs and site for something new or a better number, measured as before. `docs/architecture.md`, an ADR for what is hard to reverse. The guide of each folder you touched, or a line under
 `Guides` why it stays true. A new folder gets `AGENTS.md` and a `CLAUDE.md` with `@AGENTS.md`.
 
-`node "<step.js>" check` runs everything, in the background. It refuses what is not proven and tells what it noticed: decide what follows. Any change needs it again.
+`node "<step.js>" check` runs everything, in the background. It refuses what is not proven and tells what it noticed: decide what follows.
