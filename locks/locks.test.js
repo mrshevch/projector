@@ -356,6 +356,18 @@ test('9. push and merge: what check has seen', () => {
   allowed(bash('git push origin feat/none')); allowed(bash(merge));
 });
 
+test('9. push: no personal data in a message', () => {
+  prove();
+  const own = `feat/${f.name}`, at = { cwd: copy }, push = `git push -u origin ${own}`, amend = message => sh(copy, 'commit', '-q', '--amend', '-m', message);
+  sh(copy, 'add', '-A'); sh(copy, 'commit', '-q', '-m', 'feat: x'); checked(); allowed(bash(push, at));
+  for (const secret of [os.userInfo().username.toUpperCase(), os.homedir(), os.homedir().replace(/\\/g, '/'), 'private@example.org']) {
+    amend(`feat: x\n\nTried in ${secret}/x`); refused(bash(push, at), /personal data.*Tried in.*git commit --amend/s); refused(bash(`git push origin HEAD:${own}`, at), /--amend/);
+  }
+  allowed(bash('git commit --amend -m "feat: x"', at)); // the files are the checked ones
+  sh(copy, 'commit', '-q', '--allow-empty', '-m', 'second'); refused(bash(push, at), /personal data/);
+  sh(copy, 'reset', '-q', '--hard', 'HEAD~1'); amend('feat: x'); allowed(bash(push, at));
+});
+
 test('4. a merge that GitHub makes later is refused, a command in Monitor is one like all others', () => {
   open();
   const auto = (enabled, who) => tool('mcp__ccd_pr__set_auto_merge', { enabled, url: 'x' }, who);

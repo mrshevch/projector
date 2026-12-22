@@ -157,6 +157,18 @@ function changes(copy) {
   return { from, tree, files };
 }
 
+// ---- Personal data
+
+const messages = (dir, from, to) => git(dir, ['log', '--format=%B', `${from}..${to}`]).split('\n');
+
+// The lines that would tell the world who the user is.
+function personal(dir, lines) {
+  const secrets = [['the account name', os.userInfo().username], ['the home folder', os.homedir()], ['the home folder', slash(os.homedir())],
+    ['the e-mail', git(dir, ['config', '--global', '--get', '--default', '', 'user.email'])]];
+  return secrets.filter(([, text]) => text)
+    .flatMap(([what, text]) => lines.filter(l => l.toLowerCase().includes(text.toLowerCase())).map(l => `personal data, ${what}: ${l.slice(0, 160)}`));
+}
+
 // ---- What is unfinished
 
 // What the branch adds to the code, or to the files that fit, and what it takes away, line by line.
@@ -505,6 +517,8 @@ function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, commands,
         const tree = treeAt(dir, src);
         if (!tree || !f.events.some(e => e.type === 'check' && e.tree === tree))
           return `No check has seen what ${src} holds. Run ${step} check --chat ${chat.id}, commit, then push in a command of its own from the copy.`;
+        const tells = personal(dir, messages(dir, 'origin/main', src));
+        if (tells.length) return `The messages of the commits would be public for ever:\n${tells.join('\n')}\nRewrite the last one with git commit --amend, an older one after git reset --soft to the commit before it. The files stay the same, so no new check is needed.`;
       }
       continue;
     }
@@ -744,5 +758,5 @@ function standing(f, plugin, chatId) {
 }
 
 module.exports = { TEXTS, added, answered, approved, changes, chat, commandsOf, copyOf, decide, feature, features, featuresDir, findRoot, git, gitDir, guides, hollow, inside, isOpen, isWork, lastWork,
-  named, phrase, planHash, planLacks, product, programs, proven, readEvents, record, recordChat, report, results, scenarios, sha, since, slash, standing, state, stub, tells, toPath, treeAt, treeOf, unfinished,
+  messages, named, personal, phrase, planHash, planLacks, product, programs, proven, readEvents, record, recordChat, report, results, scenarios, sha, since, slash, standing, state, stub, tells, toPath, treeAt, treeOf, unfinished,
   unlocked, unready };

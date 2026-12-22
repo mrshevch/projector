@@ -2,7 +2,6 @@
 // The command line of the coding agent. See docs/contract.md.
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
-const os = require('node:os');
 const path = require('node:path');
 const core = require('./core.js');
 
@@ -137,11 +136,7 @@ function unitTests(copy) {
 
 function personalData(copy, { from, tree }) {
   const added = core.git(copy, ['diff', '--no-ext-diff', '--no-color', '--no-renames', '-U0', from, tree]).split('\n').filter(l => l.startsWith('+'));
-  const lines = [...added, ...core.git(copy, ['log', '--format=%B', `${from}..HEAD`]).split('\n')];
-  const secrets = [['the account name', os.userInfo().username], ['the home folder', os.homedir()], ['the home folder', core.slash(os.homedir())],
-    ['the e-mail', core.git(copy, ['config', '--global', '--get', '--default', '', 'user.email'])]];
-  return secrets.filter(([, text]) => text)
-    .flatMap(([what, text]) => lines.filter(l => l.toLowerCase().includes(text.toLowerCase())).map(l => `personal data, ${what}: ${l.slice(0, 160)}`));
+  return core.personal(copy, [...added, ...core.messages(copy, from, 'HEAD')]);
 }
 
 function saveHistory(plugin, f, command) {
