@@ -19,7 +19,7 @@ const COMMANDS = {
     const folder = `${new Date().toLocaleDateString('sv')}-${name}`, dir = path.join(core.featuresDir(root), folder);
     if (fs.existsSync(dir)) fail(`${folder} exists: resume it, or take another name`);
     const templates = path.join(plugin, 'skills', 'feature', 'templates');
-    const files = fs.readdirSync(templates).filter(n => n.endsWith('.md') && !n.endsWith('.bug.md'));
+    const files = fs.readdirSync(templates).filter(n => n.endsWith('.md') && !n.endsWith('.bug.md') && !core.TEXTS.test(n));
     fs.mkdirSync(dir, { recursive: true });
     for (const file of files) {
       const own = path.join(templates, file.replace(/md$/, 'bug.md'));

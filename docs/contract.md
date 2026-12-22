@@ -96,7 +96,7 @@ missing, one line each. `--chat <id>` is needed by `start` and `resume`.
 
 | Command | What it does |
 |---|---|
-| `start <feature\|bug> <name> --chat <id>` | Name: lower-case Latin letters, digits, `-`. Creates the folder with the templates of its kind, `events.jsonl`, links the chat |
+| `start <feature\|bug> <name> --chat <id>` | Name: lower-case Latin letters, digits, `-`. Creates the folder with the templates of its kind (not the guides beside them, `AGENT.md` and `CLAUDE.md`), `events.jsonl`, links the chat |
 | `resume <folder name> --chat <id>` | Links the chat to an existing feature |
 | `work [branch]` | Needs an approved plan. Fetches `origin/main`, creates the copy with a new branch from it. Default `feat/<name>` or `fix/<name>`; a later branch (`release/0.2.0`) gets its own copy, `<name>-release-0.2.0` |
 | `check` | See below |

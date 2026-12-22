@@ -1,4 +1,5 @@
 {
   "name": "projector",
-  "description": "The workflow of TrueStart: one chat, one feature, twelve steps, and locks that refuse what is out of order"
+  "description": "The workflow of TrueStart: one chat, one feature, twelve steps, and locks that refuse what is out of order",
+  "agents": ["./agents/coder.md"]
 }

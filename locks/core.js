@@ -600,5 +600,5 @@ function standing(f, plugin, chatId) {
   return `Feature ${f.name}, step ${step.id}: ${step.name}. Chapter: ${dir}/skills/feature/${step.chapter}.md. ${finish}: node "${dir}/locks/step.js" done ${step.id}${chatId ? ` --chat ${chatId}` : ''}`;
 }
 
-module.exports = { STEPS, approved, changes, chat, check, commandsOf, copyOf, current, decide, feature, features, featuresDir, findRoot, finished, gap, git, gitDir,
+module.exports = { STEPS, TEXTS, approved, changes, chat, check, commandsOf, copyOf, current, decide, feature, features, featuresDir, findRoot, finished, gap, git, gitDir,
   inside, lastWork, openBugs, phrase, planHash, product, programs, readEvents, record, recordChat, sha, slash, standing, stepOf, toPath, treeOf };

@@ -425,6 +425,7 @@ test('start, resume, order, skip, status, private history', () => {
   assert.equal(run(['start', 'feature', 'x', '--chat', '../x'], { cwd: root, plugin }).ok, false);
   open('bug');
   assert.equal(fs.readdirSync(f.dir).some(n => n.endsWith('.bug.md')), false);
+  assert.equal(fs.readdirSync(f.dir).some(n => /^(AGENT|CLAUDE)\.md$/.test(n)), false, 'the guides are no templates');
   assert.equal(fs.readFileSync(path.join(f.dir, 'research.md'), 'utf8'), fs.readFileSync(path.join(plugin, 'skills/feature/templates/research.bug.md'), 'utf8'));
   assert.match(go('done', '1.3').lines.join(), /step 1\.1/);
   put('requirements.md', '## Promised before\nNone: nothing near it\n');
