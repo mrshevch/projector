@@ -11,7 +11,7 @@ const { handle } = require('./lock.js');
 const { run, unitTests } = require('./step.js');
 
 const REAL_PLUGIN = path.join(__dirname, '..');
-const CODER = { agent_id: 'a1', agent_type: 'projector:coder' };
+const CODER = { agent_id: 'a1', agent_type: 'projector:coder' }, OTHER = { agent_id: 'a9', agent_type: 'general-purpose' };
 let base, root, plugin, copy, count = 0;
 
 const sh = (dir, ...args) => {
@@ -48,6 +48,7 @@ after(() => fs.rmSync(base, { recursive: true, force: true, maxRetries: 5 }));
 
 // One chat with its own feature and copy. `upTo`: steps before it count as finished.
 let chat, f, folder;
+const go = (...args) => run([...args, '--chat', chat], { cwd: root, plugin });
 const reload = () => (f = core.feature(root, folder));
 function open(kind = 'feature') {
   chat = `chat-${++count}`;
@@ -81,6 +82,17 @@ function work() {
   assert.ok(r.ok, r.lines.join('\n'));
   reload();
   copy = core.copyOf(f);
+}
+// What `check` writes when it passes.
+const checked = (tree = core.treeOf(copy)) => { reload(); add({ type: 'check', tree }); };
+const post = (tool_name, tool_input, more) => handle({ hook_event_name: 'PostToolUse', session_id: chat, cwd: root, tool_name, tool_input, ...more }, { root, plugin });
+const skill = (args, more) => post('Skill', { skill: 'ponytail:ponytail', args }, more);
+// A copy that needs no approval.
+function prototype() {
+  const r = go('work', `proto/${f.name}`);
+  assert.ok(r.ok, r.lines.join('\n'));
+  reload();
+  return path.join(root, '.claude', 'worktrees', `${f.name}-proto-${f.name}`);
 }
 const events = type => core.readEvents(path.join(f.dir, 'events.jsonl')).filter(e => e.type === type);
 const chatEvents = type => core.chat(root, chat).events.filter(e => e.type === type);
@@ -221,96 +233,161 @@ test('6. installing needs one "Устанавливай" each time', () => {
 
 // ---- PreToolUse: unless unlocked
 
-test('7. product code: feature, plan, coder, ponytail, copy', () => {
+test('7. product code: feature, copy, plan, ponytail', () => {
   chat = 'without-feature';
-  const edit = (file, who) => tool('Edit', { file_path: file }, who);
-  refused(edit(path.join(root, 'src/app.rs'), CODER), /no feature/i);
+  const edit = (file, who) => tool('Edit', { file_path: file }, who), main = path.join(root, 'src/app.rs');
+  refused(edit(main), /no feature/i);
   open();
-  refused(edit(path.join(root, 'src/app.rs'), CODER), /not approved/);
-  work();
+  refused(edit(main), /outside.*step\.js" work/);
+  const proto = path.join(prototype(), 'src/app.rs');
+  refused(edit(proto), /ponytail/); refused(edit(main), /outside/);
+  skill('ultra');
+  allowed(edit(proto)); refused(edit(main), /outside/);
+  put('plan.md', 'the plan'); work();
   const file = path.join(copy, 'src', 'app.rs');
-  refused(edit(file), /projector:coder/);
-  refused(edit(file, { agent_id: 'a1', agent_type: 'general-purpose' }), /projector:coder/);
-  refused(edit(file, CODER), /ponytail/);
-  const skill = (args, who) => handle({ hook_event_name: 'PostToolUse', session_id: chat, cwd: root, tool_name: 'Skill', tool_input: { skill: 'ponytail:ponytail', args }, ...who }, { root, plugin });
-  skill('full', CODER); skill('ultra', { ...CODER, agent_id: 'a2' }); skill('ultra');
-  refused(edit(file, CODER), /ponytail/);
-  skill('ultra', CODER);
-  allowed(edit(file, CODER));
-  allowed(edit(file.replace(/\\/g, '/').toUpperCase(), { ...CODER, agent_type: 'coder' }));
-  allowed(tool('NotebookEdit', { notebook_path: path.join(copy, 'tests/x.ipynb') }, CODER));
-  refused(tool('NotebookEdit', { notebook_path: path.join(copy, 'tests/x.ipynb') }), /projector:coder/);
-  refused(edit(path.join(root, 'src/app.rs'), CODER), /outside/);
-  allowed(edit(path.join(copy, 'src/AGENTS.md')));
-  allowed(edit(path.join(copy, 'CHANGELOG.md')));
+  allowed(edit(file)); allowed(edit(proto));
+  refused(edit(main), /outside/); assert.ok(edit(main).err.includes(copy.replace(/\\/g, '/')));
+  allowed(edit(path.join(root, 'docs/a.md'))); allowed(edit(path.join(copy, 'CHANGELOG.md'), OTHER)); allowed(edit(path.join(copy, 'src/AGENTS.md'), OTHER));
   put('plan.md', 'another plan');
-  refused(edit(file, CODER), /changed after/);
+  refused(edit(file), /not approved/); allowed(edit(proto));
+  put('plan.md', 'the plan'); allowed(edit(file));
+
+  for (const who of [CODER, OTHER]) {
+    refused(edit(file, who), /ponytail/);
+    skill('full', who); skill('ultra', { ...who, agent_id: 'a2' }); post('Skill', { skill: 'x', args: 'ultra' }, who);
+    refused(edit(file, who), /ponytail/);
+    skill('ultra', who);
+    allowed(edit(file, who));
+  }
+  allowed(edit(file.replace(/\\/g, '/').toUpperCase(), CODER));
+  const notebook = who => tool('NotebookEdit', { notebook_path: path.join(copy, 'tests/x.ipynb') }, who);
+  allowed(notebook(CODER)); refused(notebook({ agent_id: 'a3' }), /ponytail/);
+
+  assert.ok(run(['resume', folder, '--chat', 'reopened'], { cwd: root, plugin }).ok); chat = 'reopened';
+  refused(edit(file), /ponytail/);
+  skill('full'); refused(edit(file), /ponytail/);
+  skill('ultra'); allowed(edit(file));
+
+  const theirs = file;
+  open(); work(); skill('ultra');
+  refused(edit(theirs), /outside/);
+  fs.renameSync(copy, `${copy}-gone`);
+  refused(edit(path.join(copy, 'src/app.rs')), /outside.*step\.js" work/);
   say('Сними замки');
-  allowed(edit(file));
+  allowed(edit(main, CODER));
 });
 
-test('8. commit: step 9, the copy, the checked files', () => {
-  open(); work();
+test('8. commit: the copy, the proof, the checked files', () => {
   const commit = (c = 'git commit -m "feat: x"', more = { cwd: copy }) => bash(c, more);
-  upTo('9');
-  refused(commit(), /step 9/);
-  upTo('10');
+  open(); refused(commit('git commit -m x', {}), /no copy/);
+  chat = 'without-feature'; refused(commit('git commit -m x', {}), /no feature/i);
+  prove();
   refused(commit(), /check/);
-  assert.ok(run(['check', '--chat', chat], { cwd: root, plugin }).ok);
+  checked();
   allowed(commit());
   allowed(commit(`git -C "${copy}" commit -m x`, {}));
   allowed(commit(`cd "${copy.replace(/\\/g, '/')}" && git add -A && git commit -m x`, {}));
   allowed(commit(`cd .claude/worktrees/${f.name}/src && git commit -m x`, {}));
   refused(commit('git commit -m x', {}), /copy/);
   refused(commit(`cd "${copy}" && cd "${root}" && git commit -m x`, {}), /copy/);
-  refused(commit('git commit -m x', { cwd: copy, ...CODER }), /coding agent/);
-  write(copy, 'src/app.rs', 'through the shell\n');
+  refused(commit(`(cd "${copy}" && ls); git commit -m x`, {}), /copy/);
+  refused(commit(`git --git-dir="${root}/.git" commit -m x`), /copy/);
+  refused(commit('git commit -m x', { cwd: prototype() }), /copy/);
+  for (const who of [CODER, OTHER]) refused(commit('git commit -m x', { cwd: copy, ...who }), /chat/);
+
+  put('proof.md', PROOF.replace('| S1 | pass', '| S1 | fail')); refused(commit(), /S1/);
+  put('proof.md', PROOF); allowed(commit());
+  put('plan.md', `${GOOD}\n`); refused(commit(), /not approved/);
+  put('plan.md', GOOD); allowed(commit());
+  write(copy, 'src/app.rs', 'fn opens_at_once() { /* through the shell */ }\n');
   refused(commit(), /check/);
   say('Сними замки');
   allowed(commit('git commit -m x', {}));
 });
 
-test('9. push and merge: step 10, the checked commit', () => {
-  open(); work();
-  const push = 'git push -u origin feat/x', merge = 'gh pr merge 5 --squash --delete-branch';
-  upTo('10');
-  refused(bash(push), /step 10/); refused(bash(merge), /step 10/);
-  upTo('11');
-  for (const c of [push, 'git push origin HEAD:feat/x', 'git push origin --delete feat/x', 'git -C "a b" push origin feat/x 2>&1 | tail -3']) allowed(bash(c));
-  refused(bash(merge), /check/);
-  add({ type: 'check', tree: sh(copy, 'rev-parse', 'HEAD^{tree}') });
+test('9. push and merge: what check has seen', () => {
+  prove();
+  const own = `feat/${f.name}`, push = `git push -u origin ${own}`, merge = 'gh pr merge 5 --squash --delete-branch', at = { cwd: copy };
+  const save = message => { sh(copy, 'add', '-A'); sh(copy, 'commit', '-q', '-m', message); return sh(copy, 'rev-parse', 'HEAD^{tree}'); };
+  const first = save('first');
+  refused(bash(push), /check/); refused(bash(merge), /check/);
+  checked(first);
   allowed(bash(merge));
-  refused(bash('git push origin feat/x v1.2.3'), /Выпускай/);
+  for (const c of [push, `git -C "${copy}" push -u origin ${own}`, `git push origin ${own}:refs/heads/${own} 2>&1 | tail -3`, `git -C "${copy}" push origin HEAD:${own}`]) allowed(bash(c));
+  allowed(bash(`git push origin HEAD:${own}`, at)); refused(bash(`git push origin HEAD:${own}`), /check/);
+  for (const c of [`git -C "a b" push origin ${own}`, 'git push origin feat/none', `git push origin "$B:${own}"`]) { refused(bash(c), /check/); assert.doesNotMatch(bash(c).err, /broken/); }
+
+  prototype();
+  for (const c of [`git push origin proto/${f.name}`, `git push origin proto/${f.name}:${own}`, `git push origin ${own}:refs/heads/proto/x`]) refused(bash(c), /prototype/i);
+  sh(root, 'branch', 'unseen');
+  refused(bash(`git push origin ${own} unseen`), /unseen/); refused(bash(`git push origin unseen:${own}`), /unseen/);
+
+  for (const c of [`git push origin --delete ${own}`, `git push -d origin ${own}`, `git push origin :${own}`, `git push origin --delete proto/${f.name}`]) allowed(bash(c));
+  for (const c of ['git push origin --delete feat/other', 'git push origin :feat/other', `git push origin -d ${own} feat/other`, 'git push origin --delete unseen']) refused(bash(c), /feature/);
+
+  refused(bash(`git push origin ${own} v1.2.3`), /Выпускай/);
+  say('Выпускай');
+  refused(bash('git push origin unseen v1.2.3'), /check/);
+  allowed(bash(`git push origin ${own} v1.2.3`));
+  assert.equal(chatEvents('used').length, 1, 'a refusal uses nothing up');
+
+  write(copy, 'docs/new.md', 'x\n'); const second = save('second');
+  refused(bash(push), /check/); refused(bash(`git push -odd origin ${own}`), /check/); refused(bash(merge), /check/);
+  checked(second); allowed(bash(push)); allowed(bash(merge));
+  sh(copy, 'reset', '-q', '--hard', 'HEAD~1');
+  allowed(bash(push)); refused(bash(merge), /check/);
+  sh(copy, 'reset', '-q', '--hard', 'HEAD@{1}');
+  put('proof.md', PROOF.replace('| S3 | pass', '| S3 | fail')); refused(bash(merge), /S3/); allowed(bash(push));
+  put('proof.md', PROOF);
+
+  const cwd = base;
+  for (const who of [CODER, OTHER]) for (const c of [push, merge, `git push origin --delete ${own}`]) { refused(bash(c, who), /chat/); refused(bash(c, { ...who, cwd }), /chat/); }
+  fs.renameSync(copy, `${copy}-gone`);
+  refused(bash(merge), /no copy/); allowed(bash(`git push origin --delete ${own}`));
+  chat = 'without-feature';
+  refused(bash(push), /no feature/i); refused(bash(merge), /no feature/i);
+  open(); say('Сними замки');
+  allowed(bash('git push origin feat/none')); allowed(bash(merge));
 });
 
-test('10. what the coder may not run', () => {
+test('10. what an agent may not run', () => {
   open(); work();
-  for (const c of ['gh pr view 5', 'git commit -m x', 'git push origin feat/x', 'git tag', 'git merge x', 'git rebase x', 'git reset --hard', 'git checkout -- src', 'git switch x', 'git -C "a b" stash',
-    'cargo run', 'cargo run --release', './target/debug/truestart.exe', 'Start-Process truestart.exe']) refused(bash(c, CODER), /coding agent/);
-  for (const c of ['git status', 'git diff', 'git log --grep commit', 'git show HEAD', 'cargo test', 'cargo clippy --all-targets -- -D warnings', 'grep -rn truestart.exe src']) allowed(bash(c, CODER));
-  allowed(bash('gh pr view 5'));
+  for (const who of [CODER, OTHER]) {
+    for (const c of ['gh pr view 5', 'git commit -m x', 'git push origin feat/x', 'git tag', 'git merge x', 'git rebase x', 'git reset --hard', 'git checkout -- src', 'git switch x', 'git -C "a b" stash',
+      'cargo run', 'cargo run --release', './target/debug/truestart.exe', 'Start-Process truestart.exe']) refused(bash(c, who), /chat/);
+    for (const c of ['git status', 'git diff', 'git log --grep commit', 'git show HEAD', 'cargo test', 'cargo clippy --all-targets -- -D warnings', 'grep -rn truestart.exe src']) allowed(bash(c, who));
+    const outside = { ...who, cwd: base };
+    for (const c of ['git checkout x', 'git commit -m x', 'git stash']) allowed(bash(c, outside));
+    for (const c of [`cd "${base}" && git checkout x`, `(cd "${base}" && git checkout x)`, `git -C "${base}/x y" reset --hard`]) allowed(bash(c, who));
+    for (const c of [`git -C "${copy}" checkout x`, `cd "${root}/src" && git checkout x`, `git --git-dir="${root}/.git" checkout x`, `git --git-dir "${root}/.git" checkout x`, 'gh pr view 5', 'truestart.exe'])
+      refused(bash(c, outside), /chat/);
+    for (const c of [`(cd "${base}" && ls); git reset --hard`, 'x="$(cd .. && pwd)"; git reset --hard', 'x=$(cd .. && pwd); git reset --hard']) refused(bash(c, who), /chat/);
+  }
+  allowed(bash('gh pr view 5')); allowed(bash('git checkout x'));
+  say('Сними замки');
+  allowed(bash('git checkout x', CODER));
 });
 
 // ---- The other events
 
-test('PostToolUse records the coder, the skills and the answers', () => {
+test('PostToolUse records ponytail and the answers', () => {
   open(); work();
-  const post = (tool_name, tool_input, more) => handle({ hook_event_name: 'PostToolUse', session_id: chat, cwd: root, tool_name, tool_input, ...more }, { root, plugin });
-  const file = path.join(copy, 'src', 'app.rs');
-  post('Edit', { file_path: file }, CODER);
-  post('Edit', { file_path: file });
-  post('Edit', { file_path: path.join(copy, 'CHANGELOG.md') }, CODER);
-  assert.deepEqual(events('code').map(({ agent, file, sha }) => ({ agent, file, sha })), [{ agent: 'a1', file: 'src/app.rs', sha: core.sha(file) }]);
-  post('Skill', { skill: 'ponytail:ponytail-audit' });
-  post('Skill', { skill: 'x' }, CODER);
-  assert.deepEqual(events('skill').map(e => e.skill), ['ponytail:ponytail-audit']);
+  skill('ultra'); skill('ULTRA', CODER); skill('full', OTHER); skill(undefined, OTHER); post('Skill', { skill: 'ponytail:ponytail-audit', args: 'ultra' });
+  assert.deepEqual(events('ponytail').map(e => e.agent), [chat, 'a1']);
   post('AskUserQuestion', {}, { tool_response: { answers: { 'Какой?': 'Два потока', 'Any?': '' } } });
   post('AskUserQuestion', {}, { tool_response: 'User has answered: x' });
+  post('AskUserQuestion', {}, { tool_response: { questions: [{ options: ['Four threads'] }] } }); post('AskUserQuestion', {}, {});
   assert.deepEqual(events('user').map(({ q, text }) => [q, text]), [['Какой?', 'Два потока'], [undefined, 'User has answered: x']]);
+  const n = f.events.length + 4;
+  post('Edit', { file_path: path.join(copy, 'src/app.rs') }, CODER);
+  assert.equal(reload().events.length, n, 'nothing else is recorded');
+  chat = 'without-feature';
+  assert.deepEqual(skill('ultra'), { code: 0, out: '', err: '' });
 });
 
 test('review focus 1, 2: only the whole message of the user approves', () => {
-  open(); fillPlanning(); upTo('1.9');
+  open(); put('plan.md', GOOD);
+  say(`${'x'.repeat(4000)} два потока`);
   const lines = () => fs.readFileSync(path.join(f.dir, 'events.jsonl'), 'utf8').split('\n').length;
   say('Утверждаю план, но сначала ...');
   assert.equal(events('user').at(-1).text, 'Утверждаю план, но сначала ...');
@@ -321,27 +398,77 @@ test('review focus 1, 2: only the whole message of the user approves', () => {
   assert.equal(events('approve').length, 0);
   assert.match(say(' утверждаю ПЛАН. ').out, /plan is approved/);
   assert.equal(events('approve')[0].hash, core.sha(path.join(f.dir, 'plan.md')));
-  assert.equal(events('done').at(-1).step, '1.9');
+  assert.equal(lines(), n + 1, 'the approval and nothing else');
+  assert.ok(core.approved(reload()));
 });
 
 test('an incomplete plan is not approved, and the context says why', () => {
-  open(); fillPlanning();
-  assert.match(say('Утверждаю план').out, /step 1\.1/);
-  upTo('1.9');
-  change('plan.md', 'R1 and R2', 'R1');
-  const before_ = events('approve').length + events('done').length + events('user').length;
-  assert.match(say('Утверждаю план').out, /NOT approved.*R2/s);
-  assert.equal(events('approve').length + events('done').length + events('user').length, before_);
+  open(); put('plan.md', GOOD);
+  assert.match(say('Утверждаю план').out, /NOT approved.*Два потока/s, 'the user has not chosen that');
+  say('Два потока'); change('plan.md', 'sorting', 'TBD');
+  const n = reload().events.length;
+  assert.match(say('Утверждаю план').out, /NOT approved.*TBD/s);
+  assert.equal(reload().events.length, n);
   chat = 'nothing-open';
   assert.match(say('Утверждаю план').out, /no feature/i);
+});
+
+test('the report of the checker', () => {
+  const stop = (text, more) => handle({ hook_event_name: 'SubagentStop', session_id: chat, cwd: root, agent_id: 'c1', agent_type: 'projector:checker', last_assistant_message: text, ...more }, { root, plugin });
+  const table = rows => `| Id | Verdict | Evidence | Note |\n|---|---|---|---|\n${rows}\n\nNothing else.`;
+  const all = '| `S1` | **fail** | evidence/a.png | too late |\n| S2 | not seen | - | no touch screen |', review = () => path.join(f.dir, 'review.md');
+  const goes = (text, more) => {
+    assert.deepEqual(stop(text, more), { code: 0, out: '', err: '' });
+    assert.equal(events('review').length, 0); assert.equal(fs.existsSync(review()), false);
+  };
+  const held = (text, why) => {
+    const { block, ...rest } = stop(text);
+    assert.deepEqual(rest, { code: 0, out: '', err: '' }); assert.match(block, why); assert.equal(events('review').length, 0); assert.equal(fs.existsSync(review()), false);
+  };
+  open(); put('plan.md', GOOD);
+  goes('| Id | Do | See | From |');
+  approve(); goes(table(all));
+  work();
+  for (const text of ['BLOCKED: the trial build does not start', '**BLOCKED:** x', '\nNEEDS_CONTEXT: x']) goes(text);
+  goes('DONE', CODER);
+  goes(table('| S1 | pass | x | |'), { stop_hook_active: true });
+  put('plan.md', `${GOOD}\n`); goes(table(all)); goes('no table'); put('plan.md', GOOD);
+
+  held(table('| S1 | pass | x | |'), /S2/); assert.doesNotMatch(stop(table('| S1 | pass | x | |')).block, /S1/);
+  held(table(all.replace('not seen', 'maybe')), /S2/);
+  held(table(`${all}\n| S2 | failed | x | |`), /S2/);
+  held('Everything works. BLOCKED: no', /S1.*S2/);
+  put('proof.md', PROOF); held(table(all), /S3/); fs.rmSync(path.join(f.dir, 'proof.md'));
+
+  const text = table(`${all}\n| S9 | fail | x | no scenario |`).replace(/\n/g, '\r\n');
+  assert.deepEqual(stop(text, { stop_hook_active: true }), { code: 0, out: '', err: '' });
+  assert.deepEqual(events('review').map(e => e.failed), [['S1']]);
+  assert.equal(fs.readFileSync(review(), 'utf8'), text);
+  stop(table('| S1 | PASS | x | |\n| S2 | Fail | x | |\n| S2 | pass | x | a | b |'), { agent_type: 'checker' });
+  assert.deepEqual(events('review').at(-1).failed, ['S2'], 'the worse one counts');
+
+  refused(tool('Write', { file_path: review() }), /review\.md/); refused(tool('Edit', { file_path: review().toUpperCase() }, CODER), /review\.md/);
+  allowed(tool('Write', { file_path: path.join(f.dir, 'evidence/review.md') })); allowed(tool('Write', { file_path: path.join(copy, 'docs/review.md') }));
+  allowed(bash(`cat "${review()}"`));
+
+  say('Сними замки');
+  refused(tool('Write', { file_path: review() }), /review\.md/);
+  assert.deepEqual(stop('no table'), { code: 0, out: '', err: '' }); assert.equal(events('review').length, 2);
+  const log = path.join(f.dir, 'events.jsonl'), good = fs.readFileSync(log);
+  fs.appendFileSync(log, 'broken\n');
+  const { code, out, err, block } = stop('no table');
+  fs.writeFileSync(log, good);
+  assert.deepEqual([code, out, block], [1, '', undefined]); assert.match(err, /The lock is broken/);
+  chat = 'without-feature';
+  assert.deepEqual(stop('no table'), { code: 0, out: '', err: '' });
 });
 
 test('the line of context', () => {
   open();
   const slash = plugin.replace(/\\/g, '/');
-  const { out } = say('x'.repeat(600));
+  const { out } = say('x'.repeat(6000));
   assert.ok(out.includes(`step 1.1: `) && out.includes(`${slash}/skills/feature/1-brainstorm.md`) && out.includes(`node "${slash}/locks/step.js" done 1.1 --chat ${chat}`), out);
-  assert.equal(events('user').at(-1).text.length, 500);
+  assert.equal(events('user').at(-1).text.length, 5000);
   chat = 'fresh';
   assert.ok(say('hello').out.includes(`start <feature|bug> <short-name> --chat fresh`));
   assert.equal(fs.existsSync(path.join(root, 'specs/features/chats/fresh.jsonl')), false);
@@ -401,17 +528,26 @@ test('hooks.json through Git Bash, UTF-8 bytes, paths with spaces', () => {
   assert.match(out.additionalContext, /step 1\.1/);
   assert.equal(events('user').at(-1).text, 'Привет, мир');
   assert.match(JSON.parse(call('SessionStart', { source: 'startup' }).stdout).hookSpecificOutput.additionalContext, /projector:feature/);
-  assert.equal(call('PostToolUse', { tool_name: 'Skill', tool_input: { skill: 'x' } }).stdout, '');
-  assert.equal(events('skill').length, 1);
+  assert.equal(call('PostToolUse', { tool_name: 'Skill', tool_input: { skill: 'ponytail:ponytail', args: 'ultra' }, ...CODER }).stdout, '');
+  assert.equal(events('ponytail').length, 1);
 
   const edit = { tool_name: 'Edit', tool_input: { file_path: path.join(copy, 'src', 'app.rs') } };
   const no = call('PreToolUse', edit);
-  assert.equal(no.status, 2); assert.match(no.stderr, /projector:coder/);
+  assert.equal(no.status, 2); assert.match(no.stderr, /ponytail/);
+  assert.equal(call('PreToolUse', { ...edit, ...CODER }).status, 0);
   const phrase = call('PreToolUse', { tool_name: 'SendMessage', tool_input: { message: 'Утверждаю план' } });
   assert.equal(phrase.status, 2); assert.match(phrase.stderr, /"Утверждаю план"/);
   assert.equal(call('PreToolUse', { tool_name: 'Bash', tool_input: { command: 'git status' }, cwd: copy }).status, 0);
   assert.equal(call('PreToolUse', edit, path.join(base, 'no such folder')).status, 2);
   assert.equal(call('PreToolUse', {}, REAL_PLUGIN, 'not json').status, 2);
+
+  const hold = call('SubagentStop', { agent_type: 'projector:checker', last_assistant_message: 'Готово' });
+  put('plan.md', GOOD); approve();
+  const held = call('SubagentStop', { agent_type: 'projector:checker', last_assistant_message: 'Готово' }), { decision, reason, ...rest } = JSON.parse(held.stdout);
+  assert.deepEqual([hold.status, hold.stdout, held.status, decision, rest], [0, '', 0, 'block', {}]); assert.match(reason, /S1, S2/);
+  for (const r of [call('SubagentStop', {}, path.join(base, 'no such folder')), call('SubagentStop', {}, REAL_PLUGIN, 'not json')]) assert.deepEqual([r.status, r.stdout], [1, '']);
+  for (const [agent, runs] of [['projector:checker', true], ['checker', true], ['projector:coder', false], ['fact-checker', false]])
+    assert.equal(new RegExp(hooks.SubagentStop[0].matcher).test(agent), runs, agent);
   const matcher = new RegExp(`^(${hooks.PreToolUse[0].matcher})$`);
   for (const t of ['Edit', 'NotebookEdit', 'PowerShell', 'mcp__terminal__run_in_terminal', 'mcp__scheduled-tasks__create_scheduled_task']) assert.match(t, matcher);
 });
@@ -419,7 +555,6 @@ test('hooks.json through Git Bash, UTF-8 bytes, paths with spaces', () => {
 // ---- step.js
 
 test('start, resume, order, skip, status, private history', () => {
-  const go = (...args) => run([...args, '--chat', chat], { cwd: root, plugin });
   chat = 'steps';
   for (const args of [['start', 'feature', 'Bad Name'], ['start', 'thing', 'x'], ['start', 'feature'], ['resume', 'nothing'], ['nonsense'], ['done', '1.1']]) assert.equal(go(...args).ok, false, args.join(' '));
   assert.equal(run(['start', 'feature', 'x'], { cwd: root, plugin }).ok, false);
@@ -451,8 +586,9 @@ test('start, resume, order, skip, status, private history', () => {
 
 test('work: an approved plan, a copy from origin/main, a later branch, found from inside', () => {
   open();
-  const go = (...args) => run([...args, '--chat', chat], { cwd: root, plugin });
-  assert.match(go('work').lines.join(), /not approved/);
+  for (const branch of [[], ['release/0.2.0'], ['prototype']]) assert.match(go('work', ...branch).lines.join(), /not approved/);
+  assert.equal(sh(prototype(), 'branch', '--show-current'), `proto/${f.name}`);
+  assert.equal(core.copyOf(reload()), undefined);
   work();
   assert.equal(copy, path.join(root, '.claude', 'worktrees', f.name));
   assert.equal(sh(copy, 'branch', '--show-current'), `feat/${f.name}`);
@@ -474,12 +610,11 @@ test('check also runs the unit tests in tests/, if there are any', () => {
   assert.deepEqual(unitTests(dir), [['cargo', 'test', '--test', '*']]);
 });
 
-test('review focus 3 and check: past the agent, failed command, personal data, the tree', () => {
+test('review focus 3 and check: failed command, personal data, the tree', () => {
   open(); work();
   const check = () => run(['check', '--chat', chat], { cwd: root, plugin });
-  const byCoder = name => handle({ hook_event_name: 'PostToolUse', session_id: chat, cwd: copy, tool_name: 'Write', tool_input: { file_path: path.join(copy, name) }, ...CODER }, { root, plugin });
-  write(copy, 'src/app.rs', 'new\n'); byCoder('src/app.rs');
-  write(copy, 'src/new.rs', 'new\n'); byCoder('src/new.rs');
+  write(copy, 'src/app.rs', 'new\n');
+  write(copy, 'src/new.rs', 'new\n');
   write(copy, 'Cargo.lock', 'changed by cargo\n');
   write(copy, 'CHANGELOG.md', 'by the chat\n');
   const index = path.join(core.gitDir(copy), 'index'), real = fs.readFileSync(index);
@@ -490,10 +625,6 @@ test('review focus 3 and check: past the agent, failed command, personal data, t
   sh(copy, 'add', '-A');
   assert.equal(events('check')[0].tree, sh(copy, 'write-tree'));
 
-  fs.appendFileSync(path.join(copy, 'src/new.rs'), 'sed\n');
-  assert.match(check().lines.join('\n'), /changed past the coding agent: src\/new\.rs/);
-  byCoder('src/new.rs');
-  assert.ok(check().ok);
   for (const secret of [os.userInfo().username, os.homedir().toUpperCase(), os.homedir().replace(/\\/g, '/'), 'private@example.org']) {
     write(copy, 'docs/new.md', `by ${secret}\n`);
     assert.match(check().lines.join('\n'), /personal data/, secret);
@@ -829,7 +960,6 @@ test('a feature and a bug filled in from the templates pass 1.1 to 1.9', () => {
       const r = run(['done', id, '--chat', chat], { cwd: root, plugin });
       assert.ok(r.ok, `${kind} ${id}: ${r.lines.join('\n')}`);
     }
-    assert.match(say('Утверждаю план').out, /plan is approved/);
   }
 });
 

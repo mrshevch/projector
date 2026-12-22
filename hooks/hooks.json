@@ -8,7 +8,13 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "Edit|Write|NotebookEdit|Skill|AskUserQuestion",
+        "matcher": "Skill|AskUserQuestion",
+        "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/locks/lock.js\"" }]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "(^|:)checker$",
         "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/locks/lock.js\"" }]
       }
     ],

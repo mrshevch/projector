@@ -38,9 +38,9 @@ const COMMANDS = {
   },
 
   work({ root, f, rest: [branch] }) {
-    if (!core.approved(f)) fail('the plan is not approved, or plan.md was changed since: the user says "Утверждаю план"');
     const own = `${f.kind === 'bug' ? 'fix' : 'feat'}/${f.name}`;
     branch ??= own;
+    if (!branch.startsWith('proto/') && !core.approved(f)) fail('the plan is not approved, or plan.md was changed since: the user says "Утверждаю план". Only proto/<name> goes before it');
     const dir = `.claude/worktrees/${f.name}${branch === own ? '' : `-${branch.replace(/\//g, '-')}`}`;
     core.git(root, ['fetch', '--quiet', 'origin', 'main']);
     // --no-track: the branch must not push to main by itself.
@@ -49,14 +49,13 @@ const COMMANDS = {
     return [`Branch ${branch}, copy: ${core.slash(path.join(root, dir))}`];
   },
 
-  check({ root, f }) {
+  check({ f }) {
     const copy = core.copyOf(f) ?? fail('there is no copy: step.js work');
     const log = path.join(f.dir, 'check.log');
     fs.writeFileSync(log, '');
     const fd = fs.openSync(log, 'a');
     try {
-      const { from, tree, files } = core.changes(copy);
-      const missing = [...pastTheAgent(root, f, copy, files)];
+      const { from, tree } = core.changes(copy), missing = [];
       for (const [program, ...args] of [...core.programs.checks, ...unitTests(copy)]) {
         const line = [program, ...args].join(' ');
         fs.writeSync(fd, `\n$ ${line}\n`);
@@ -111,12 +110,6 @@ function pick(root, chat, cwd) {
   const here = all.filter(holds), open = here.length ? here : all.filter(core.current);
   if (open.length !== 1) fail(open.length ? `several features, add --chat <id>: ${open.map(f => f.folder).join(', ')}` : 'no feature is unfinished: start one');
   return open[0];
-}
-
-function pastTheAgent(root, f, copy, files) {
-  return files.filter(name => core.product(root, path.join(copy, name)) && !/^cargo\.lock$/i.test(name))
-    .filter(name => f.events.findLast(e => e.type === 'code' && e.file.toLowerCase() === name.toLowerCase())?.sha !== core.sha(path.join(copy, name)))
-    .map(name => `changed past the coding agent: ${name}`);
 }
 
 // Cargo runs each tests/*.rs and tests/*/main.rs as a test of its own; `cargo test --lib` leaves them out.

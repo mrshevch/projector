@@ -1,5 +1,5 @@
 'use strict';
-// The hook: refuses what is out of order, records what the user says and what the coding agent writes. See docs/contract.md.
+// The hook: refuses what is out of order, records what the user says, who has started ponytail and what the checker reports. See docs/contract.md.
 const fs = require('node:fs');
 const path = require('node:path');
 const core = require('./core.js');
@@ -14,20 +14,28 @@ const EVENTS = {
     for (const what of uses) core.recordChat(state.chat, { type: 'used', what });
   },
 
-  PostToolUse({ tool_name, tool_input = {}, tool_response, cwd, agent_id, agent_type }, { root, f }) {
+  PostToolUse({ tool_name, tool_input = {}, tool_response, agent_id }, { chat, f }) {
     if (!f) return;
     if (tool_name === 'Skill') {
-      if (!agent_id) core.record(f, { type: 'skill', skill: tool_input.skill });
-      else if (tool_input.skill === 'ponytail:ponytail' && /\bultra\b/i.test(tool_input.args)) core.record(f, { type: 'ponytail', agent: agent_id });
+      if (tool_input.skill === 'ponytail:ponytail' && /\bultra\b/i.test(tool_input.args)) core.record(f, { type: 'ponytail', agent: agent_id || chat.id });
     } else if (tool_name === 'AskUserQuestion') {
       const answers = tool_response?.answers;
       if (answers) Object.entries(answers).filter(([, text]) => String(text)).forEach(([q, text]) => core.record(f, { type: 'user', q, text: String(text) }));
-      else core.record(f, { type: 'user', text: typeof tool_response === 'string' ? tool_response : JSON.stringify(tool_response ?? '') });
-    } else if (/(^|:)coder$/.test(agent_type ?? '')) {
-      const file = core.toPath(cwd, tool_input.file_path ?? tool_input.notebook_path);
-      const rel = core.product(root, file);
-      if (rel) core.record(f, { type: 'code', agent: agent_id, file: rel, sha: core.sha(file) });
+      // Any other object may hold options the user did not pick.
+      else if (typeof tool_response === 'string') core.record(f, { type: 'user', text: tool_response });
     }
+  },
+
+  SubagentStop({ agent_type, last_assistant_message: text, stop_hook_active }, { chat, f }) {
+    // Before the approval the checker proposes scenarios, that is no report.
+    if (!/(^|:)checker$/.test(agent_type) || !f || !core.approved(f) || !core.copyOf(f) || /^\s*\**(BLOCKED|NEEDS_CONTEXT)\**:/.test(text)) return;
+    const { lacks, failed } = core.report(f, text);
+    if (lacks.length && (stop_hook_active || core.unlocked(chat))) return;
+    if (lacks.length) throw Object.assign(Error(`Your report is not recorded, these scenarios of plan.md and "## Added" in proof.md have no verdict: ${lacks.join(', ')}. `
+      + `Send the whole report again, first the table "| Id | Verdict | Evidence | Note |" with a row for every scenario. `
+      + `Verdict is pass, fail or not seen. If you cannot do the job, begin with "BLOCKED:" and say why.`), { refusal: true });
+    fs.writeFileSync(path.join(f.dir, 'review.md'), text);
+    core.record(f, { type: 'review', failed });
   },
 
   UserPromptSubmit({ prompt }, state) {
@@ -38,7 +46,7 @@ const EVENTS = {
     if (said === 'unlock') core.recordChat(chat, { type: 'unlock' });
     else if (said) core.recordChat(chat, { type: 'approve', what: said });
     // "Устанавливай" and "Выпускай" are also the user's word that steps 12.1 and 12.2 wait for.
-    if (f && said !== 'unlock') core.record(f, { type: 'user', text: prompt.slice(0, 500) });
+    if (f && said !== 'unlock') core.record(f, { type: 'user', text: prompt.slice(0, 5000) });
     return standing(state);
   },
 
@@ -60,14 +68,13 @@ function standing({ plugin, chat, f }) {
 
 function approvePlan(f) {
   if (!f) return 'Nothing is approved: no feature is open in this chat.';
-  const missing = core.check(f, '1.9');
+  const missing = core.planLacks(f);
   if (missing.length) return `The plan is NOT approved, it is incomplete. Repair this, show the plan and ask again:\n${missing.join('\n')}`;
   core.record(f, { type: 'approve', what: 'plan', hash: core.planHash(f) });
-  core.record(f, { type: 'done', step: '1.9' });
   return 'The plan is approved.';
 }
 
-// The answer to one hook call: { code, out, err }.
+// The answer to one hook call: { code, out, err }, and `block` when the checker may not stop yet.
 function handle(input, { root, plugin }) {
   const event = input.hook_event_name;
   try {
@@ -77,6 +84,8 @@ function handle(input, { root, plugin }) {
     return { code: 0, out: EVENTS[event](input, { root, plugin, chat, f }) ?? '', err: '' };
   } catch (e) {
     const why = e.refusal ? e.message : `The lock is broken: ${e.message}. Repair it in a chat of the Projector folder.`;
+    // Context would keep the checker running, so a broken lock only prints an error.
+    if (event === 'SubagentStop') return e.refusal ? { code: 0, out: '', err: '', block: why } : { code: 1, out: '', err: why };
     return event === 'PreToolUse' ? { code: 2, out: '', err: why } : { code: 0, out: why, err: '' };
   }
 }
@@ -86,8 +95,9 @@ module.exports = { handle };
 if (require.main === module) {
   // An input that cannot be read throws, and hooks.json turns every failure into a refusal.
   const input = JSON.parse(fs.readFileSync(0, 'utf8'));
-  const { code, out, err } = handle(input, { plugin: path.join(__dirname, '..') });
+  const { code, out, err, block } = handle(input, { plugin: path.join(__dirname, '..') });
   if (out) console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: input.hook_event_name, additionalContext: out } }));
+  if (block) console.log(JSON.stringify({ decision: 'block', reason: block }));
   if (err) console.error(err);
   process.exitCode = code;
 }
