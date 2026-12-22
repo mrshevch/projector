@@ -216,6 +216,7 @@ test('5. publishing needs one "Выпускай" each time', () => {
   }
   refused(bash(publish[0]), /Выпускай/);
   assert.equal(chatEvents('used').length, publish.length);
+  say('Выпускай'); refused(bash('T=v1.2.3; git push origin "$T"'), /never/i); // refused as it is written, so a variable does not open it
 });
 
 test('6. installing needs one "Устанавливай" each time', () => {
