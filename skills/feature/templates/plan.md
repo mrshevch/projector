@@ -1,25 +1,41 @@
 # Plan
 
-## Will be
+Look: {{unchanged, or the mockup the user chose: mockups/<file>}}
+Checker: {{yes, or: no, <reason>}}
 
-{{what the user gets, in the words of the golden path}}
+## Goal
+
+Was: {{what the user meets today}}
+Will be: {{what the user will meet}}
+
+## Promised before
+
+- {{what must not break}} (source: {{file:line, link or output}})
+
+## Scenarios
+
+`From`: `user` = the user said it; `assumption` = Claude filled it in and the user has only seen it. The main path first, then the awkward ones.
+
+| Id | Do | See | From |
+|---|---|---|---|
+| S1 | {{what somebody does}} | {{what they then see, with a number where one is possible}} | {{user or assumption}} |
+
+## Your decisions
+
+`Chosen` repeats the user's answer letter for letter. Nothing to choose: replace the table by `None: <reason>`.
+
+| Id | Question | Chosen | Instead of |
+|---|---|---|---|
+| D1 | {{what had to be decided}} | {{the user's answer}} | {{what was rejected, and why}} |
+
+## Decided by Claude
+
+- {{what}}: {{why, and what was rejected}}
+
+## May get worse
+
+{{memory, time, size, habits: numbers, measured or forecast}}
 
 ## Will not be
 
 {{what one could expect and does not get}}
-
-## May get worse
-
-{{memory, time, size, habits: numbers and how sure they are; never empty}}
-
-## Assumptions
-
-{{every requirement marked "assumption" by its id, every fact marked "forecast", everything not checked}}
-
-## Tasks
-
-`After`: the tasks that must be finished first, or `-`. Tasks without a common file can run at the same time.
-
-| Id | Change | Files | Closes | Test | After |
-|---|---|---|---|---|---|
-| T1 | {{one change that can be judged alone}} | {{paths}} | {{R1, R2}} | {{test ids}} | - |

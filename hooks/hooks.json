@@ -2,13 +2,19 @@
   "hooks": {
     "PreToolUse": [
       {
-        "matcher": "Edit|Write|NotebookEdit|Bash|PowerShell|SendMessage|ScheduleWakeup|CronCreate|mcp__.*__(run_in_terminal|send_message|start_session|create_scheduled_task|update_scheduled_task)",
+        "matcher": "Edit|Write|NotebookEdit|Bash|PowerShell|Monitor|SendMessage|ScheduleWakeup|CronCreate|mcp__.*__(run_in_terminal|send_message|start_session|create_scheduled_task|update_scheduled_task|set_auto_merge)",
         "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/locks/lock.js\" || exit 2" }]
       }
     ],
     "PostToolUse": [
       {
-        "matcher": "Edit|Write|NotebookEdit|Skill|AskUserQuestion",
+        "matcher": "Skill|AskUserQuestion",
+        "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/locks/lock.js\"" }]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "matcher": "(^|:)checker$",
         "hooks": [{ "type": "command", "command": "node \"${CLAUDE_PLUGIN_ROOT}/locks/lock.js\"" }]
       }
     ],
