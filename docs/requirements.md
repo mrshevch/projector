@@ -42,7 +42,7 @@ invented facts, no skipped step. **[user]**
 - B6. Whatever is visible is shown as a mockup first. **[assumption]**
 - B7. Research before any technical choice. The tools must give the least use of resources and the best speed, and this
   must be proven. **[user]** Lower bound, where the resources go now, at least three candidates (one of them "do without
-  it"), prototypes under equal conditions. "Within the limit" is no reason to stop looking. **[assumption]** **Now:** held by the skill, not by a lock; the number of candidates is free.
+  it"), prototypes under equal conditions. "Within the limit" is no reason to stop looking. **[assumption]** **Now:** a search on the web is obligatory for every plan, a bug's too **[user]** (2026-12-22), and the lock looks for it; the rest is held by the skill, the number of candidates is free.
 - B8. The user is offered a choice for: project structure, render pipeline, libraries, algorithms, best practices, popular
   solutions in similar projects. **[user]** Each choice is a card: options, what changes in the result, price and risk,
   basis (measured, or a forecast), recommendation. **[assumption]** **Now:** see B9, no topic is compulsory.

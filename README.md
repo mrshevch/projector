@@ -8,7 +8,7 @@ It is private and made for this one project. Everything in it is in English; Cla
 
 | Gate | Opens with | What must be true |
 |---|---|---|
-| 1. Plan | You say **"Утверждаю план"** | The plan is complete: scenarios, your decisions, what may get worse |
+| 1. Plan | You say **"Утверждаю план"** | The plan is complete: web research with links, scenarios, your decisions, what may get worse |
 | 2. Commit | `step.js check` passes | Every scenario has a result with evidence; tests, linter and build pass; nothing is left unfinished |
 | 3. Merge | The pull request holds exactly what was checked | The same proof. Never a direct or forced push to `main` |
 | 4. Installation, release | You say **"Устанавливай"** or **"Выпускай"** | One approval for each installation and each release |

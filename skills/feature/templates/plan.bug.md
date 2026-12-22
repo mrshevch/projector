@@ -16,6 +16,10 @@ Will be: {{what happens instead}}
 
 - {{the promise this bug breaks, and what must not break with the repair}} (source: {{file:line, link or output}})
 
+## Research
+
+- {{what is known about this kind of bug, and what follows for the repair}} (source: {{the link that was read}})
+
 ## Scenarios
 
 `S1` is the bug itself: the steps that show it, and what should be seen. `From`: `user` = the user said it; `assumption` = Claude filled it in.

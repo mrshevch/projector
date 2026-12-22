@@ -662,7 +662,8 @@ function planLacks(f) {
   const part = name => section(text.replace(/^(Look|Checker):.*$/gm, ''), name);
   const bare = (...names) => names.filter(name => !part(name)).map(name => `"## ${name}" is empty`);
   const orNone = (name, found, what) => found.length || /^None: *\S/m.test(part(name)) ? [] : [`"## ${name}" needs ${what}, or the line "None: <reason>"`];
-  const promises = part('Promised before').split(/^(?=- )/m).filter(i => i.startsWith('- '));
+  const items = name => part(name).split(/^(?=- )/m).filter(i => i.startsWith('- '));
+  const promises = items('Promised before'), found = items('Research');
   const wrong = [], choices = rows(part('Your decisions'), DECISIONS, wrong, { none: true });
   const said = f.events.filter(e => e.type === 'user').map(e => plain(e.text));
   const unsaid = r => r.Chosen && !(plain(r.Chosen) && said.some(s => named(s, plain(r.Chosen))));
@@ -672,6 +673,9 @@ function planLacks(f) {
     ...(f.kind === 'bug' ? bare('Cause') : []),
     ...orNone('Promised before', promises, 'a "- " item'),
     ...promises.filter(i => !/\(source: *[^\s)]/i.test(i)).map(i => `no "(source: ...)" in "${i.split('\n')[0]}"`),
+    ...(found.length ? [] : ['"## Research" needs a "- " item: what was found on the web, and what follows from it']),
+    ...found.filter(i => !/\(source: *https?:\/\/[^\s)]/i.test(i)).map(i => `no "(source: https://...)" in "${i.split('\n')[0]}"`),
+    ...(f.events.some(e => e.type === 'search') ? [] : ['nobody has searched the web for this feature: use the WebSearch tool, then bring "## Research" in line with what it found']),
     ...malformed(part('Scenarios'), ['user', 'assumption']), ...twice(rows(part('Scenarios'), SCENARIOS)),
     ...orNone('Your decisions', choices, `a row in a table "${DECISIONS.replaceAll('|', ' | ')}"`),
     ...wrong,

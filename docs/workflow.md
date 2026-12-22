@@ -30,7 +30,7 @@ The gates come in this order. Inside a gate the model chooses the order, the dep
 - **Scenarios** say what somebody does and what they then see, with a number where one is possible.* The main path comes first: every screen, what the user understands, what happens on an error, how to undo it. Then the awkward cases,
   proposed by an agent that did not plan the feature.*
 - **The user decides** what can be seen or felt, is hard to undo, adds a dependency, makes something worse or goes against their word. Everything else Claude decides and lists with the reason; the user sees the list before approving.*
-- Research before a technical choice, for the least use of resources and the best speed, measured or called a forecast.* Prototypes in copies of their own, thrown away.*
+- Research with a search on the web before every plan, its sources in the plan. Before a technical choice also for the least use of resources and the best speed, measured or called a forecast.* Prototypes in copies of their own, thrown away.*
 - What changes the look is shown as pictures first; the user chooses.*
 - No code of the feature before the approval.* A changed plan is approved again.*
 

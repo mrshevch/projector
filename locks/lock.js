@@ -17,6 +17,8 @@ const EVENTS = {
   PostToolUse({ tool_name, tool_input = {}, tool_response, agent_id }, { chat, f }) {
     if (tool_name === 'Skill') {
       if (f && tool_input.skill === 'ponytail:ponytail' && /\bultra\b/i.test(tool_input.args)) core.record(f, { type: 'ponytail', agent: agent_id || chat.id });
+    } else if (tool_name === 'WebSearch') {
+      if (f) core.record(f, { type: 'search', query: tool_input.query });
     } else if (tool_name === 'AskUserQuestion') {
       const answers = tool_response?.answers;
       if (answers) Object.entries(answers).filter(([, text]) => String(text)).forEach(([q, text]) => hear(chat, f, { q, text: String(text) }));

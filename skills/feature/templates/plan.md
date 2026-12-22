@@ -12,6 +12,10 @@ Will be: {{what the user will meet}}
 
 - {{what must not break}} (source: {{file:line, link or output}})
 
+## Research
+
+- {{what others do or the documentation says, and what follows for this plan}} (source: {{the link that was read}})
+
 ## Scenarios
 
 `From`: `user` = the user said it; `assumption` = Claude filled it in and the user has only seen it. The main path first, then the awkward ones.

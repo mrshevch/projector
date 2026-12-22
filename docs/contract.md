@@ -76,10 +76,11 @@ line runs, so what the same line commits before it pushes is not seen. The merge
 
 ### PostToolUse
 
-Matcher: `Skill|AskUserQuestion`.
+Matcher: `Skill|AskUserQuestion|WebSearch`.
 - Skill `ponytail:ponytail` with `ultra` in its arguments: `ponytail {agent}`. A `/ponytail` the user types does not come through this tool and is not seen.
 - AskUserQuestion: one `user {q, text}` for each answered question. The answers are in `tool_response.answers` (question ->
   answer). Without it a plain text is recorded as it is; any other form is not, because it may hold options the user did not pick.
+- WebSearch, by the chat or an agent of it: `search {query}`. A search before `start`, and one through another tool, is not seen.
 
 ### SubagentStop
 
@@ -192,6 +193,7 @@ Refused with a placeholder anywhere, or with words that stand in place of a deci
 | `## Goal` | `Was:` and `Will be:` filled |
 | `## Cause` | Filled. Only a bug has it |
 | `## Promised before` | `- ` items, each with `(source: ...)`; or the line `None: <reason>` |
+| `## Research` | `- ` items, each with `(source: https://...)`; no `None`. The feature also needs a `search` event. Whether the links fit the search is not looked at |
 | `## Scenarios` | Table `Id \| Do \| See \| From`: at least one row, ids `S<n>`, unique, all cells filled, `From` is `user` or `assumption` |
 | `## Your decisions` | Table `Id \| Question \| Chosen \| Instead of`, all cells filled, each `Chosen` was said; or `None: <reason>` |
 | `## Decided by Claude`, `## May get worse`, `## Will not be` | Filled |

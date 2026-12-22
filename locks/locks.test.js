@@ -58,6 +58,7 @@ function open(kind = 'feature') {
   assert.ok(r.ok, r.lines.join('\n'));
   folder = core.chat(root, chat).feature.dir;
   reload();
+  add({ type: 'search', query: 'x' });
 }
 const add = (...events) => events.forEach(e => core.record(f, e));
 const say = (text, more) => handle({ hook_event_name: 'UserPromptSubmit', session_id: chat, cwd: root, prompt: text, ...more }, { root, plugin });
@@ -92,7 +93,7 @@ const chatEvents = type => core.chat(root, chat).events.filter(e => e.type === t
 
 // Fills in a document from the real template.
 const complete = name => {
-  const file = path.join(f.dir, name), values = { 'unchanged, or': 'unchanged', 'yes, or': 'no, small', 'user or': 'user', "the user's": 'Два потока' };
+  const file = path.join(f.dir, name), values = { 'unchanged, or': 'unchanged', 'yes, or': 'no, small', 'user or': 'user', 'the link': 'https://example.org/a', "the user's": 'Два потока' };
   const value = hole => Object.entries(values).find(([start]) => hole.startsWith(start))?.[1] ?? 'filled 1';
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/\{\{([^}]*)\}\}/g, (_, hole) => value(hole)));
 };
@@ -532,7 +533,7 @@ test('what the user says before the feature starts belongs to it', () => {
   say('Сделай список, кнопка слева'); say('<task-notification>x'); post('AskUserQuestion', {}, { tool_response: { answers: { 'Сколько потоков?': 'Два потока' } } }); say('Выпускай');
   const { t } = chatEvents('user')[0]; start(name);
   assert.deepEqual(words(), [[undefined, 'Сделай список, кнопка слева'], ['Сколько потоков?', 'Два потока']]); assert.equal(events('user')[0].t, t);
-  put('plan.md', GOOD); assert.match(say('Утверждаю план').out, /The plan is approved/);
+  put('plan.md', GOOD); assert.match(say('Утверждаю план').out, /WebSearch/); post('WebSearch', { query: 'x' }); assert.match(say('Утверждаю план').out, /The plan is approved/);
   say('ещё одно'); assert.equal(chatEvents('user').length, 2, 'now it goes to the feature');
   start('early-two'); assert.deepEqual(words(), [], 'only what came after the last feature of the chat');
   chat = 'late'; say('не отсюда'); assert.ok(go('resume', folder).ok); assert.deepEqual(words(), []);
@@ -567,8 +568,8 @@ test('a broken line refuses and names file and line', () => {
   for (const line of ['{"t":"x","type":', 'null', '{"t":"x"}']) {
     const file = path.join(f.dir, 'events.jsonl'), good = fs.readFileSync(file);
     fs.appendFileSync(file, `${line}\n`);
-    refused(bash('ls'), /The lock is broken: .*events\.jsonl, line 2.*Projector folder/s);
-    assert.match(say('x').out, /The lock is broken: .*line 2/s);
+    refused(bash('ls'), /The lock is broken: .*events\.jsonl, line 3.*Projector folder/s);
+    assert.match(say('x').out, /The lock is broken: .*line 3/s);
     fs.writeFileSync(file, good);
   }
   allowed(bash('ls'));
@@ -980,6 +981,10 @@ Will be: y
 
 - the list opens (source: docs/a.md:3)
 
+## Research
+
+- others wait 100 ms, so do we (source: https://example.org/a)
+
 ## Scenarios
 
 | Id | Do | See | From |
@@ -1043,6 +1048,13 @@ test('a plan lacks a single thing', () => {
   lacks('Was: x', 'Was:', /Was/);
   lacks(' (source: docs/a.md:3)', '', /source/);
   lacks('- the list opens (source: docs/a.md:3)', 'None:', /None/);
+  lacks('- others wait 100 ms, so do we (source: https://example.org/a)', '', /Research.*item/);
+  lacks('- others wait 100 ms, so do we (source: https://example.org/a)', 'None: known', /Research.*item/);
+  lacks('https://example.org/a', 'docs/a.md:3', /source: https/);
+  f.events = f.events.filter(e => e.type !== 'search'); put('plan.md', GOOD);
+  assert.match(core.planLacks(f).join(), /^plan\.md: .*WebSearch/);
+  post('WebSearch', { query: 'hover delay' }, CODER);
+  assert.deepEqual(events('search').map(e => e.query), ['x', 'hover delay'], 'an agent may search too');
   lacks('| S2 |', '| S1 |', /S1.*twice/);
   lacks('| S2 |', '| R2 |', /S<number>/);
   lacks('| one list |', '| |', /See/);
