@@ -106,7 +106,10 @@ const current = f => STEPS.find(s => finished(f, s.id) < 0);
 const approval = f => f.events.findLastIndex(e => e.type === 'approve' && e.what === 'plan');
 const planHash = f => sha(path.join(f.dir, 'plan.md'));
 const approved = f => approval(f) >= 0 && f.events[approval(f)].hash === planHash(f);
-const lastWork = f => f.events.findLast(e => e.type === 'work');
+// A copy of proto/ is thrown away, so it is never the copy of the feature.
+const lastWork = f => f.events.findLast(e => e.type === 'work' && !e.branch.startsWith('proto/'));
+// Where the work on the code last began, -1 for never: a release adds none.
+const since = f => f.events.findLastIndex(e => e.type === 'work' && !/^(proto|release)\//.test(e.branch));
 const lastCheck = f => f.events.findLast(e => e.type === 'check')?.tree;
 const copyOf = f => {
   const work = lastWork(f);
@@ -512,6 +515,115 @@ const later = (f, index, test) => f.events.slice(index + 1).some(test);
 const isCode = e => e.type === 'code';
 const plain = text => text.toLowerCase().replace(/\(recommended\)/g, '').replace(/\s+/g, ' ').trim();
 
+// ---- The plan
+
+const SCENARIOS = 'Id|Do|See|From', DECISIONS = 'Id|Question|Chosen|Instead of', PROOF = 'Id|Result|Evidence|Kept as';
+const twice = table => [...new Set(table.map(r => r.Id).filter((id, i, all) => all.indexOf(id) !== i))].map(id => `${id} is there twice`);
+
+// What is wrong with the form of a table of scenarios.
+function malformed(text, from) {
+  const wrong = [], table = rows(text, SCENARIOS, wrong, { id: 'S', filled: ['Do', 'See'] });
+  return wrong.length ? wrong : table.flatMap(s => oneOf(s, 'From', from));
+}
+
+// The path of a file in the feature's folder, undefined for everything else.
+function ownFile(f, name) {
+  const file = path.resolve(f.dir, name.replace(/^`|`$/g, ''));
+  return inside(f.dir, file) && fs.existsSync(file) && fs.statSync(file).isFile() ? file : undefined;
+}
+
+const label = (f, name) => field(read(f, 'plan.md'), name).split('\n')[0];
+
+function planLacks(f) {
+  const text = read(f, 'plan.md'), left = holes(text);
+  if (left.length) return left.map(m => `plan.md: ${m}`);
+  // Without the two labels: below the last heading they would fill its part.
+  const part = name => section(text.replace(/^(Look|Checker):.*$/gm, ''), name);
+  const bare = (...names) => names.filter(name => !part(name)).map(name => `"## ${name}" is empty`);
+  const orNone = (name, found, what) => found.length || /^None: *\S/m.test(part(name)) ? [] : [`"## ${name}" needs ${what}, or the line "None: <reason>"`];
+  const promises = part('Promised before').split(/^(?=- )/m).filter(i => i.startsWith('- '));
+  const wrong = [], choices = rows(part('Your decisions'), DECISIONS, wrong);
+  const said = f.events.filter(e => e.type === 'user').map(e => plain(e.text));
+  const unsaid = r => r.Chosen && !(plain(r.Chosen) && said.some(s => s.includes(plain(r.Chosen))));
+  const look = label(f, 'Look');
+  return [
+    ...empty(part('Goal'), ['Was', 'Will be']),
+    ...(f.kind === 'bug' ? bare('Cause') : []),
+    ...orNone('Promised before', promises, 'a "- " item'),
+    ...promises.filter(i => !/\(source: *[^\s)]/i.test(i)).map(i => `no "(source: ...)" in "${i.split('\n')[0]}"`),
+    ...malformed(part('Scenarios'), ['user', 'assumption']), ...twice(rows(part('Scenarios'), SCENARIOS)),
+    ...orNone('Your decisions', choices, `a row in a table "${DECISIONS.replaceAll('|', ' | ')}"`),
+    ...(choices.length ? wrong : []),
+    ...choices.filter(unsaid).map(r => `${r.Id}: the user has not said "${r.Chosen}" in this feature, Chosen repeats their answer letter for letter`),
+    ...bare('Decided by Claude', 'May get worse', 'Will not be'),
+    ...(/^unchanged$/i.test(look) || ownFile(f, look) ? [] : [`"Look: ${look}" must be "unchanged" or a file in the feature's folder`]),
+    ...(/^(yes|no, *\S.*)$/i.test(label(f, 'Checker')) ? [] : ['"Checker:" must be "yes" or "no, <reason>"']),
+    ...hollow(text),
+  ].map(m => `plan.md: ${m}`);
+}
+
+// ---- The proof
+
+// Of the plan and those added later. The first one of a bug is the bug itself.
+function scenarios(f) {
+  const table = (file, name) => rows(section(read(f, file), name), SCENARIOS);
+  return [...table('plan.md', 'Scenarios').map(s => f.kind === 'bug' && s.Id === 'S1' ? { ...s, From: 'bug' } : s), ...table('proof.md', 'Added')];
+}
+
+const lastReview = f => f.events.slice(since(f) + 1).findLast(e => e.type === 'review');
+// The names of the tests that keep a scenario, `tests::opens` as `opens`; "-" is none.
+const kept = row => row['Kept as'].split(',').map(name => name.split('::').pop().replace(/`/g, '').trim()).filter(name => /\w/.test(name));
+const modified = file => fs.statSync(file).mtimeMs;
+
+// What keeps the plan from being proven. It runs in the hook, so it reads files and starts no program.
+function proven(f) {
+  const text = read(f, 'proof.md'), added = section(text, 'Added'), all = scenarios(f), copy = copyOf(f), review = lastReview(f);
+  // More than a header and its line: a table that cannot be read must not pass as an empty one.
+  const missing = added.match(/^ *\|/gm)?.length > 2 ? malformed(added, ['user', 'bug', 'assumption']) : [];
+  missing.push(...twice(all));
+  const table = rows(section(text, 'Proof'), PROOF, missing, { filled: ['Evidence', 'Kept as'] });
+  const tests = copy && [...['src', 'tests'].flatMap(dir => filesIn(path.join(copy, dir))), path.join(copy, 'docs/manual-checks.md')]
+    .filter(file => fs.existsSync(file)).map(file => fs.readFileSync(file, 'utf8')).join('\n');
+  for (const r of table) {
+    const scenario = all.find(s => s.Id === r.Id), result = r.Result.toLowerCase(), file = ownFile(f, r.Evidence);
+    if (!scenario) {
+      missing.push(`"${r.Id}" is no scenario of plan.md or "## Added"`);
+      continue;
+    }
+    missing.push(...oneOf(r, 'Result', ['pass', 'fail', 'not checked', 'left by user']));
+    if (result === 'fail') missing.push(`${r.Id} fails: repair it and see it work`);
+    if (result === 'pass' && r.Evidence && !file) missing.push(`${r.Id}: the evidence ${r.Evidence} is not a file in the feature's folder`);
+    if (result === 'left by user' && !f.events.some(e => e.type === 'user' && named(`${e.q ?? ''}\n${e.text}`, r.Id))) missing.push(`only the user leaves ${r.Id}: ask with its id`);
+    if (review?.failed.includes(r.Id) && (result === 'not checked' || (result === 'pass' && file && modified(file) <= Date.parse(review.t))))
+      missing.push(`${r.Id}: the checker saw it fail, it needs evidence newer than review.md`);
+    if (scenario.From.toLowerCase() === 'bug' && r['Kept as'] && !kept(r).length) missing.push(`${r.Id} is a bug: "Kept as" needs the test that keeps it`);
+    if (copy) missing.push(...kept(r).filter(name => !named(tests, name)).map(name => `${r.Id}: ${name} is not found in src, tests or docs/manual-checks.md of the copy`));
+  }
+  missing.push(...all.filter(s => !table.some(r => r.Id === s.Id)).map(s => `${s.Id} has no row in "## Proof"`));
+  return [
+    ...(approved(f) ? [] : ['the plan is not approved, or plan.md was changed since: the user says "Утверждаю план"']),
+    ...missing.map(m => `proof.md: ${m}`),
+    ...(copy ? [] : ['there is no copy: step.js work']),
+    ...(/^yes$/i.test(label(f, 'Checker')) && !review ? ['no checker has reported since the last step.js work: start a new projector:checker with its second job'] : []),
+  ];
+}
+
+// What the coding agent should know before it commits. `seen`: the changes of the copy.
+function tells(f, seen) {
+  const copy = copyOf(f), table = rows(section(read(f, 'proof.md'), 'Proof'), PROOF), review = lastReview(f);
+  const time = name => modified(path.join(copy, name)), ids = test => table.filter(test).map(r => r.Id);
+  const code = Math.max(...seen.files.filter(name => written(copy, name)).map(time));
+  const old = r => { const file = ownFile(f, r.Evidence); return file && modified(file) < code; };
+  const readmes = f.kind === 'bug' ? [] : fs.readdirSync(copy).filter(name => /^readme.*\.md$/i.test(name) && !seen.files.includes(name));
+  return [
+    ['The evidence is older than the code', ids(old), 'Run them again, unless the last changes cannot touch them.'],
+    ['Changed since the report of the checker', review ? seen.files.filter(name => time(name) > Date.parse(review.t)) : [], 'It has not seen this.'],
+    ['Not changed', readmes, 'Right only if a reader of them learns nothing new.'],
+    ['Result "not checked"', ids(r => r.Result.toLowerCase() === 'not checked'), 'Say so to the user and in the pull request.'],
+    ['Not kept as a test', ids(r => !kept(r).length), 'Keep what somebody could break later.'],
+  ].filter(([, names]) => names.length).map(([what, names, hint]) => `${what}: ${names.join(', ')}. ${hint}`);
+}
+
 // ---- The steps. `missing(f, text, note)` lists what the result lacks, `text` being the content of `file`;
 // `user`: the user must have said something since the step before.
 
@@ -683,4 +795,5 @@ function standing(f, plugin, chatId) {
 }
 
 module.exports = { STEPS, TEXTS, added, approved, changes, chat, check, commandsOf, copyOf, current, decide, feature, features, featuresDir, findRoot, finished, gap, git, gitDir,
-  guides, hollow, inside, lastWork, openBugs, phrase, planHash, product, programs, readEvents, record, recordChat, sha, slash, standing, stepOf, stub, toPath, treeOf, unfinished };
+  guides, hollow, inside, lastWork, openBugs, phrase, planHash, planLacks, product, programs, proven, readEvents, record, recordChat,
+  scenarios, sha, since, slash, standing, stepOf, stub, tells, toPath, treeOf, unfinished };

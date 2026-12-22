@@ -600,6 +600,217 @@ test('a new folder needs its guide, a touched one a true guide', () => {
   assert.deepEqual(core.guides(copy, { from, tree: core.treeOf(copy) }), { bare: [], stale: ['.'] });
 });
 
+// ---- The plan and the proof
+
+const GOOD = `# Plan
+
+## Goal
+
+Was: x
+Will be: y
+
+## Promised before
+
+- the list opens (source: docs/a.md:3)
+
+## Scenarios
+
+| Id | Do | See | From |
+|---|---|---|---|
+| S1 | rest on the row | one list | user |
+| S2 | press on one row, release on another | nothing starts | assumption |
+
+## Your decisions
+
+| Id | Question | Chosen | Instead of |
+|---|---|---|---|
+| D1 | How many threads? | Два потока (Recommended) | one |
+
+## Decided by Claude
+
+- the name: short
+
+## May get worse
+
+10 KB more
+
+## Will not be
+
+sorting
+
+Look: unchanged
+Checker: no, one line changes
+`;
+const PROOF = `## Added
+
+| Id | Do | See | From |
+|---|---|---|---|
+| S3 | press Esc | it closes | bug |
+
+## Proof
+
+| Id | Result | Evidence | Kept as |
+|---|---|---|---|
+| S1 | pass | \`evidence/a.txt\` | tests::opens_at_once, MT-7 |
+| S2 | not checked | only the installed program shows it | - |
+| S3 | pass | evidence/a.txt | MT-7 |
+`;
+// A feature whose plan is approved, with a copy in which PROOF holds.
+function prove(kind, plan = GOOD) {
+  open(kind); put('plan.md', plan); work();
+  write(copy, 'src/app.rs', 'fn opens_at_once() {}\n');
+  put('evidence/a.txt', 'x'); put('proof.md', PROOF);
+}
+const proven = () => core.proven(reload());
+// `seconds` after the event, or after now.
+const touch = (file, seconds, t = new Date()) => { const at = new Date(+new Date(t) + seconds * 1000); fs.utimesSync(file, at, at); };
+
+test('a plan lacks a single thing', () => {
+  const lacks = (from, to, why, kind = 'feature') => {
+    open(kind); say('Пусть будет два потока.');
+    const text = kind === 'bug' ? GOOD.replace('## Promised before', '## Cause\n\nsrc/a.rs:3 (evidence/a.txt)\n\n## Promised before') : GOOD;
+    put('plan.md', text); assert.deepEqual(core.planLacks(reload()), []);
+    assert.ok(text.includes(from), from); put('plan.md', text.replace(from, to));
+    const m = core.planLacks(f); assert.equal(m.length, 1, `${from}: ${m.join(' / ')}`); assert.match(m[0], why); assert.match(m[0], /^plan\.md: /);
+  };
+  lacks('Was: x', 'Was:', /Was/);
+  lacks(' (source: docs/a.md:3)', '', /source/);
+  lacks('- the list opens (source: docs/a.md:3)', 'None:', /None/);
+  lacks('| S2 |', '| S1 |', /S1.*twice/);
+  lacks('| S2 |', '| R2 |', /S<number>/);
+  lacks('| one list |', '| |', /See/);
+  lacks('| assumption |', '| bug |', /From/);
+  lacks('| assumption |', '| |', /From/);
+  lacks(/\| S1 [^]*assumption \|\n/.exec(GOOD)[0], '', /no row/);
+  lacks('Два потока (Recommended)', 'Четыре потока', /Четыре потока/);
+  lacks('Два потока (Recommended)', '(Recommended)', /D1/);
+  lacks('Два потока (Recommended)', '', /Chosen/);
+  lacks(/\| Id \| Question[^]*one \|/.exec(GOOD)[0], 'None:', /Your decisions/);
+  lacks('- the name: short', '', /Decided by Claude/);
+  lacks('10 KB more', '', /May get worse/);
+  lacks('sorting', '', /Will not be/);
+  lacks('sorting', 'TBD', /TBD/);
+  lacks('sorting', '{{x}}', /placeholder/);
+  lacks('src/a.rs:3 (evidence/a.txt)', '', /Cause/, 'bug');
+  lacks('Look: unchanged', 'Look: mockups/a.html', /a\.html/);
+  lacks('Look: unchanged', 'Look: ../../../TODOS.md', /TODOS/);
+  lacks('Look: unchanged', 'Look:', /Look/);
+  lacks('Checker: no, one line changes', 'Checker: no', /Checker/);
+  lacks('Checker: no, one line changes', 'Checker: maybe', /Checker/);
+});
+
+test('a plan is also complete with other words', () => {
+  open(); say('Пусть будет два потока.');
+  const passes = (text, why) => { put('plan.md', text); assert.deepEqual(core.planLacks(reload()), [], why); };
+  passes(GOOD.replace('- the list opens (source: docs/a.md:3)', 'None: nothing near it'), 'no promise');
+  passes(GOOD.replace(/\| Id \| Question[^]*one \|/, 'None: nothing to choose'), 'no decision');
+  passes(`\uFEFF${GOOD.replace(/\n/g, '\r\n')}`, 'CRLF and a BOM');
+  passes(`Look: Unchanged\nChecker: Yes\n\n${GOOD.replace(/Look:[^]*/, '')}`, 'both labels at the top');
+  put('mockups/a.html', 'a');
+  passes(GOOD.replace('Look: unchanged', 'Look: `mockups/a.html`'), 'a mockup');
+  put('plan.md', GOOD.replace('sorting', '').replace('Was: x', 'Was: {{x}}'));
+  assert.deepEqual(core.planLacks(f), ['plan.md: the placeholder {{x}} is still there'], 'first the placeholders');
+  fs.rmSync(path.join(f.dir, 'plan.md'));
+  assert.notEqual(core.planLacks(f).length, 0, 'no file');
+});
+
+test('the proof lacks a single thing', () => {
+  prove();
+  assert.deepEqual(proven(), []);
+  assert.deepEqual(core.scenarios(f).map(s => [s.Id, s.From]), [['S1', 'user'], ['S2', 'assumption'], ['S3', 'bug']]);
+  const lacks = (from, to, ...whys) => {
+    assert.ok(PROOF.includes(from), from); put('proof.md', PROOF.replace(from, to));
+    const m = proven(); assert.equal(m.length, whys.length, `${from}: ${m.join(' / ')}`);
+    whys.forEach((why, i) => { assert.match(m[i], why); assert.match(m[i], /^proof\.md: /); });
+  };
+  lacks('| S3 | pass', '| S4 | pass', /S4.*no scenario/, /S3.*no row/);
+  lacks('| S3 | press', '| S1 | press', /S1.*twice/, /S3.*no scenario/);
+  lacks('| S3 | press', '| 3 | press', /S<number>/, /S3.*no scenario/, /3 has no row/);
+  lacks('| bug |', '| Claude |', /From/);
+  lacks('| Id | Do | See | From |', '| Id | Do | See |', /no row/, /S3.*no scenario/);
+  lacks('| S1 | pass', '| S1 | fail', /S1/);
+  lacks('| S1 | pass', '| S1 | good', /Result/);
+  lacks('`evidence/a.txt`', 'evidence/none.txt', /none\.txt/);
+  lacks('`evidence/a.txt`', '', /S1.*Evidence/);
+  lacks('`evidence/a.txt`', 'evidence', /S1.*evidence/);
+  lacks('`evidence/a.txt`', '../../../TODOS.md', /TODOS/);
+  lacks('only the installed program shows it', '', /S2.*Evidence/);
+  lacks('evidence/a.txt | MT-7', 'evidence/a.txt | -', /S3.*Kept as/);
+  lacks('evidence/a.txt | MT-7', 'evidence/a.txt | ', /S3.*Kept as/);
+  lacks('MT-7 |\n| S2', 'MT-8 |\n| S2', /MT-8/);
+  lacks('tests::opens_at_once', 'tests::opens', /opens /);
+  const left = ['| S2 | not checked', '| S2 | left by user', /S2/];
+  lacks(...left); say('S21 bleibt'); lacks(...left);
+  add({ type: 'user', q: 'Leave S2?', text: 'да' }); assert.deepEqual(proven(), [], 'left by the user');
+
+  put('proof.md', PROOF.replace(/\| S3 .*\n/g, '')); assert.deepEqual(proven(), [], 'nothing was added');
+  put('proof.md', PROOF);
+  fs.rmSync(path.join(copy, 'docs/manual-checks.md')); assert.equal(proven().length, 2, 'MT-7 twice'); assert.match(proven()[0], /MT-7/);
+  write(copy, 'tests/manual/list.md', 'MT-7\n'); assert.deepEqual(proven(), []);
+  put('plan.md', `${GOOD}\n`);
+  assert.equal(proven().length, 1); assert.match(proven()[0], /not approved/);
+  put('plan.md', GOOD); assert.deepEqual(proven(), []);
+  fs.renameSync(copy, `${copy}-gone`);
+  assert.equal(proven().length, 1); assert.match(proven()[0], /no copy/);
+});
+
+test('the bug itself is kept as a test', () => {
+  prove('bug');
+  assert.deepEqual(core.scenarios(f).map(s => s.From), ['bug', 'assumption', 'bug']);
+  assert.deepEqual(proven(), []);
+  put('proof.md', PROOF.replace('tests::opens_at_once, MT-7', '-'));
+  assert.equal(proven().length, 1); assert.match(proven()[0], /S1.*Kept as/);
+});
+
+test('the checker has reported, and what it saw failing is proven again', () => {
+  prove('feature', GOOD.replace('Checker: no, one line changes', 'Checker: yes'));
+  const no = why => { const m = proven(); assert.equal(m.length, 1, m.join(' / ')); assert.match(m[0], why); };
+  const review = (...failed) => { add({ type: 'review', failed }); return f.events.at(-1).t; };
+  const { type, branch, dir } = core.lastWork(f), evidence = path.join(f.dir, 'evidence/a.txt');
+  no(/checker/);
+  review(); assert.deepEqual(proven(), []);
+  add({ type, branch: 'fix/later', dir }); no(/checker/);
+  review(); assert.deepEqual(proven(), []);
+  const at = core.since(f);
+  add({ type, branch: 'release/0.2.0', dir }, { type, branch: 'proto/x', dir: '.claude/worktrees/none' });
+  assert.deepEqual(proven(), [], 'a release and a prototype need no new report');
+  assert.equal(core.since(f), at);
+  assert.equal(core.lastWork(f).branch, 'release/0.2.0');
+  assert.equal(core.copyOf(f), copy, 'a prototype is not the copy');
+
+  const t = review('S1');
+  touch(evidence, -5, t); no(/S1/);
+  put('proof.md', PROOF.replace('| S1 | pass | `evidence/a.txt`', '| S1 | not checked | no time')); no(/S1/);
+  put('proof.md', PROOF.replace('| S1 | pass', '| S1 | left by user')); no(/S1/);
+  say('S1 bleibt so'); assert.deepEqual(proven(), []);
+  put('proof.md', PROOF); touch(evidence, 5, t); assert.deepEqual(proven(), []);
+  open(); assert.equal(core.since(f), -1);
+});
+
+test('what check tells without refusing', () => {
+  for (const kind of ['feature', 'bug']) {
+    prove(kind);
+    const tells = () => core.tells(reload(), core.changes(copy)), is = (...whys) => {
+      const m = tells(); assert.equal(m.length, whys.length, m.join(' / ')); whys.forEach((why, i) => assert.match(m[i], why));
+    };
+    const checked = PROOF.replace('| S2 | not checked | only the installed program shows it | -', '| S2 | pass | evidence/b.txt | MT-7');
+    const readme = kind === 'feature' ? [/README\.ru\.md/] : [];
+    put('evidence/b.txt', 'x'); put('proof.md', checked);
+    write(copy, 'README.md', 'new\n');
+    touch(path.join(copy, 'src/app.rs'), -10); touch(path.join(copy, 'README.md'), -10);
+    is(...readme);
+    assert.doesNotMatch(tells().join(), /README\.md/);
+    touch(path.join(f.dir, 'evidence/a.txt'), -20); is(/older.*S1, S3/, ...readme);
+    touch(path.join(f.dir, 'evidence/a.txt'), 0);
+    add({ type: 'review', failed: [] }); is(...readme);
+    touch(path.join(copy, 'README.md'), 5); is(/checker.*README\.md/, ...readme);
+    touch(path.join(copy, 'README.md'), -10);
+    write(copy, 'README.ru.md', 'new\n'); touch(path.join(copy, 'README.ru.md'), -10); is();
+    put('proof.md', checked.replace('| S2 | pass', '| S2 | not checked')); is(/not checked.*S2/);
+    put('proof.md', checked.replace('evidence/b.txt | MT-7', 'evidence/b.txt | -')); is(/test.*S2/);
+  }
+});
+
 // ---- The steps: what passes, and the same without a single thing
 
 test('every step refuses the untouched template', () => {
