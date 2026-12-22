@@ -10,7 +10,7 @@ What `locks/lock.js` (the hook) and `locks/step.js` (the command line) do, and t
 - **Feature folder**: `<root>/specs/features/<date>-<name>/`.
 - **Copy**: a git worktree of the feature, `<root>/.claude/worktrees/<name>...`, made by `step.js work`. A branch `proto/<x>` is a **prototype**. **The copy of the feature** is the last one
   that is no prototype and still exists.
-- **Last work**: the last `work` event that is neither `proto/` nor `release/`.
+- **Last work**: the last `work` event that is neither `proto/` nor `release/` and has no `again`.
 - **Product code**: under the root or a copy, `src/`, `installer/`, `tests/`, `.github/`, `.cargo/`, `build.rs`, `Cargo.toml`,
   `Cargo.lock`, `truestart.rc`, `app.manifest`. `AGENTS.md`, `AGENT.md` and `CLAUDE.md` inside them are texts, not code.
 - **Checker**: `agent_type` is `checker` or ends with `:checker`. **Agent**: a call with an `agent_id`.
@@ -22,24 +22,25 @@ Both are append-only, one JSON object a line, each with `t` (ISO time) and `type
 refuse and name the file and line.
 
 `<root>/specs/features/chats/<session_id>.jsonl`, one chat:
-`feature {dir}` (last one wins) · `unlock` · `approve {what: install|release}` · `used {what}`
+`feature {dir}` (last one wins) · `user {text, q?}`, what the user said while no feature was open · `unlock` · `approve {what: install|release}` · `used {what}`
 
 `<feature folder>/events.jsonl`:
-`start {kind: feature|bug, name}` · `user {text, q?}` · `approve {what: plan, hash}` · `work {branch, dir}` · `ponytail {agent}`, the id of the agent or, for the chat itself, of the chat ·
-`review {failed: [ids]}` · `check {tree}` · `close {branch}`
+`start {kind: feature|bug, name}` · `user {text, q?}` · `approve {what: plan, hash}` · `work {branch, dir, again?}`, `again: true` for a removed copy that was brought back · `ponytail {agent}`, the id of the agent or, for the chat itself, of the chat ·
+`review {failed: [ids], unseen: [ids]}` · `check {tree}` · `close {branch, merged}`
 
 `<feature folder>/review.md`: the last report of the checker, word for word. `<feature folder>/check.log`: what the last `check` printed.
 
 ## lock.js
 
-Reads the hook input from stdin as UTF-8 bytes, writes UTF-8. Answers in under 100 ms; `git commit` and `gh pr merge` may take about 250 ms, because the proof is read and the tree is
+Reads the hook input from stdin as UTF-8 bytes, writes UTF-8. Answers in under 100 ms; a push, `git commit` and `gh pr merge` may take about 300 ms, because the proof is read and the tree is
 computed. An error of its own: PreToolUse refuses with "The lock is broken: ... Repair it in a chat of the Projector folder"; SubagentStop prints that text on stderr with exit code 1 and lets
 the agent go, because context would keep it running; the other events print it as context.
+If the folder of the chat's feature is broken or gone, a command that is only a call of `step.js` still runs and "Сними замки" is still recorded; everything else is refused. A broken feature of another chat is left out and named.
 `hooks.json` calls it through the shell with `|| exit 2` for PreToolUse, so that a missing Node or a syntax error refuses too.
 
 ### PreToolUse
 
-Matcher: `Edit|Write|NotebookEdit|Bash|PowerShell|SendMessage|ScheduleWakeup|CronCreate|mcp__.*__(run_in_terminal|send_message|start_session|create_scheduled_task|update_scheduled_task)`.
+Matcher: `Edit|Write|NotebookEdit|Bash|PowerShell|Monitor|SendMessage|ScheduleWakeup|CronCreate|mcp__.*__(run_in_terminal|send_message|start_session|create_scheduled_task|update_scheduled_task|set_auto_merge)`.
 A tool with a `command` in its input counts as a shell. First refusal wins; every refusal says what is missing and what to do.
 
 Always, also after "Сними замки":
@@ -60,13 +61,16 @@ Always, also after "Сними замки":
 Unless the chat is unlocked:
 7. Changing product code with a file tool: the chat has a feature; the file lies in a copy of this feature; if the copy is no prototype, the plan is approved and `plan.md` still has the approved
    hash; this agent, or this chat itself, has a `ponytail` event.
-8. An agent: no `gh`, no `git push`, no `cargo run`, no start of `truestart.exe` or its setup, anywhere; no `git` with `commit tag merge rebase reset checkout switch stash` in the root, in a copy or
+8. An agent: no `gh`, no `git push`, no `cargo run`, no `set_auto_merge`, no start of `truestart.exe` or its setup, anywhere; no `git` with `commit tag merge rebase reset checkout switch stash cherry-pick revert pull am restore clean` in the root, in a copy or
    in anything inside.
 9. `git commit`: in the copy of the feature (its folder or the command names it); nothing is missing from the **proof** (below); the tree of the copy equals the last `check`.
-10. `git push` of a branch: the tree of what is sent is that of some `check` of this feature; nothing called `proto/`. Deleting a branch on the remote: only one of this feature's `work` events.
-11. `gh pr merge`: nothing is missing from the proof, and `HEAD^{tree}` of the copy equals the last `check`.
+10. `git push` of a branch: the tree of what is sent is that of some `check` of this feature; nothing called `proto/`; no personal data (as in `check`) in the messages of `origin/main..<src>`. Deleting a branch on the remote: only one of this feature's `work` events.
+11. `gh pr merge`: nothing is missing from the proof, `HEAD^{tree}` of the copy equals the last `check`, and the command holds `--match-head-commit` with the full sha of that `HEAD`, written out: GitHub is meant to refuse if the pull request
+    holds anything else.
+12. `set_auto_merge` with `enabled` other than `false`: refused.
 
-`git` options before the subcommand (`-C "a b"`, `-c k=v`, `--git-dir`) and several commands in one line are understood; a `cd` inside `( )` ends with it. Limit: a command is judged by the state before the
+`git` options before the subcommand (`-C "a b"`, `-c k=v`, `--git-dir`) and several commands in one line are understood; a `cd` inside `( )` ends with it. A variable the line itself sets to a plain text
+(`GH=...`, `export`, `$gh = ...`) is put in; the line is judged as written and with its variables, and one refusal is enough. Not seen: other variables, aliases, `iex`, scripts. Limit: a command is judged by the state before the
 line runs, so what the same line commits before it pushes is not seen. The merge looks again.
 
 ### PostToolUse
@@ -80,7 +84,7 @@ Matcher: `Skill|AskUserQuestion`.
 
 Matcher: `(^|:)checker$`. Reads the last message of the checker.
 - Nothing is recorded: no feature, no approved plan (the checker then proposes scenarios), no copy, a message that begins with `BLOCKED:` or `NEEDS_CONTEXT:` (blank space or `**` before it is fine).
-- A report with a verdict for every scenario: written to `review.md`, event `review`. Several rows for one scenario: a `fail` counts.
+- A report with a verdict for every scenario: written to `review.md`, event `review`; `not seen` goes into `unseen`. Several rows for one scenario: a `fail` counts.
 - A scenario without a row, or with a verdict that cannot be read: the checker is held once with `{"decision":"block","reason":"..."}`, which names the scenarios. With `stop_hook_active`, or in an unlocked
   chat, it goes and nothing is recorded.
 
@@ -90,7 +94,7 @@ Matcher: `(^|:)checker$`. Reads the last message of the checker.
   `<ci-monitor-event`, `<side-sessions-event`, `<task-notification`.
 - Phrases: the whole text, trimmed, without a final `.` or `!`, any case. "Утверждаю план": looks at the plan (below); complete -> `approve` with the sha256 of `plan.md`; otherwise nothing is
   written and the context says what is missing. "Устанавливай" -> `approve install`. "Выпускай" -> `approve release`. "Сними замки" -> `unlock`.
-- Every other text in a chat with a feature: `user {text}` (first 5,000 characters).
+- Every other text: `user {text}` (first 5,000 characters), into the feature or, without one, into the file of the chat.
 - Prints where the feature stands (below). Without a feature: the chat id, that no feature is open, the command to start.
 
 ### SessionStart
@@ -106,17 +110,17 @@ missing. `--chat <id>` is needed by `start` and `resume`.
 
 | Command | What it does |
 |---|---|
-| `start <feature\|bug> <name> --chat <id>` | Name: lower-case Latin letters, digits, `-`. Creates the folder with the templates of its kind (not the guides beside them, `AGENTS.md` and `CLAUDE.md`), `events.jsonl`, links the chat |
+| `start <feature\|bug> <name> --chat <id>` | Name: lower-case Latin letters, digits, `-`. Creates the folder with the templates of its kind (not the guides beside them, `AGENTS.md` and `CLAUDE.md`), `events.jsonl`, links the chat, takes over what the user has said in it since its last feature |
 | `resume <folder name> --chat <id>` | Links the chat to an existing feature |
-| `work [branch]` | Fetches `origin/main`, creates a copy with a new branch from it. `proto/<x>` at any time, every other branch only with an approved plan. Default `feat/<name>` or `fix/<name>`; another branch (`release/0.2.0`) gets its own copy, `<name>-release-0.2.0` |
+| `work [branch]` | Fetches `origin/main`, creates a copy with a new branch from it. `proto/<x>` at any time, every other branch only with an approved plan. Default `feat/<name>` or `fix/<name>`; another branch (`release/0.2.0`) gets its own copy, `<name>-release-0.2.0`. A branch of this feature whose copy was removed is brought back, from here or from GitHub, unless `close` has seen it merged |
 | `check` | See below |
-| `close` | `gh` says that the pull request of the feature's last branch is `MERGED`; writes `close`. The copy may be gone. A later `work` opens the feature again |
+| `close [branch]` | `gh` says that the pull request of the branch, by default the feature's last one, is `MERGED`; writes `close`. Or the last question that names the feature was answered exactly "Закрыть": given up, `gh` is not asked. The copy may be gone. A later `work` opens the feature again |
 | `status` | What the plan lacks; each scenario with its result; the copies that exist, prototypes too; where the feature stands |
 
 The feature is the one of the chat (`--chat`) or, without it, the one whose copy or folder contains the current folder, or else the
 only open one; with several, it asks for `--chat`.
 
-**Where a feature stands**, one line: its name; "the plan is not approved", or "plan approved" with the number of scenarios by result (`open`: no row, or a result that cannot be read) and whether a checker's report is missing, or "merged and closed"; the
+**Where a feature stands**, one line: its name; "the plan is not approved", or "plan approved" with the number of scenarios by result (`open`: no row, or a result that cannot be read) and whether a checker's report is missing, or "merged and closed" or "closed"; the
 chapter to read: `1-plan.md` until the approval, `2-work.md` until a `check` has passed since the last work, then `3-ship.md`; the path of `step.js`. It never fails on a half-written file.
 
 **Private history**: `git --git-dir=<plugin>/history.git --work-tree=<root>`, `add -f -A specs TODOS.md`, after `start`, `work`, `check` and `close` have succeeded.
@@ -128,16 +132,19 @@ In the copy of the feature, everything into `check.log`. It refuses, all in one 
 1. `cargo test --lib`, `cargo clippy --all-targets -- -D warnings`, `cargo build --release`, plus the unit tests in `tests/` if there are any the first command does not run. A command that fails is
    named with its own last 60 lines.
 2. What is missing from the **proof** (below).
-3. Product code has changed, deleted files too (`Cargo.lock` does not count), and no `ponytail` event is later than the last work, or no row of `## Proof` has a name in `Kept as`.
+3. Product code has changed, deleted files too (`Cargo.lock` does not count), and no `ponytail` event is later than the last work, or no name in `Kept as` stands in a line the branch adds in `src`, `tests` or `docs/manual-checks.md` (not asked of a
+   `release/` branch).
 4. Something **unfinished** (below).
 5. A new folder without its guide, a touched folder whose guide has not changed (below).
 6. `CHANGELOG.md` does not differ from the merge base with `origin/main`.
 7. Personal data in the added lines and in the commit messages of the branch: the name of the Windows account, the home folder in either slash direction, the global `user.email` of git.
 8. A file that changed while it ran.
 
+While a merge is under way the merge base is that of the merge about to be made, so what comes from `main` is not this branch's.
+
 Then `check {tree}`: the tree id of all files as they are, through a temporary index, so that the real one is not touched.
 
-It also tells, passed or not, without refusing, in lines that begin with `Noticed:`: evidence older than the newest change of product code; files changed since the checker's report; READMEs in the root that have not changed (feature only); scenarios
+It also tells, passed or not, without refusing, in lines that begin with `Noticed:`: evidence older than the newest change of product code; scenarios the checker has not seen; files changed since the checker's report; READMEs in the root that have not changed (feature only); scenarios
 `not checked`; scenarios not kept as a test. "Older" compares the times of the files.
 
 ### Unfinished
@@ -169,7 +176,7 @@ Looked at are the lines the branch adds to product files (without `Cargo.lock`) 
 
 ## Formats
 
-Markdown in the feature folder. `{{...}}` is a placeholder of a template. Tables are found by their header row; column order is as given; no empty line between the rows. "Said" means: in a `user` event of this feature, any case, without
+Markdown in the feature folder. `{{...}}` is a placeholder of a template. Tables are found by their header row; column order is as given; a row after an empty line or a heading belongs to no table and is refused. "Said" means: whole words in a `user` event of this feature, any case, without
 "(Recommended)".
 
 ### plan.md, looked at by "Утверждаю план" and `status`
@@ -196,7 +203,7 @@ Refused with a placeholder anywhere, or with words that stand in place of a deci
 | `## Added` | Table as `## Scenarios`; `From` may also be `bug`; no id twice in the plan and here together. No row is fine |
 | `## Proof` | Table `Id \| Result \| Evidence \| Kept as`: a row for each scenario and for nothing else |
 | `Result` | `pass`, `not checked` or `left by user`. `fail` is refused |
-| `Evidence` | Filled; for `pass` a file in the feature folder. For `left by user` the user has named the id in a question or an answer |
+| `Evidence` | Filled; for `pass` a file in the feature folder. For `left by user` the last question with the id was answered exactly "Оставить" |
 | `Kept as` | `-`, or names divided by commas; of `a::b` the last part. Each is found as a word in `src`, `tests` or `docs/manual-checks.md` of the copy. `From: bug`, and `S1` of a bug, need one |
 | The checker | With `Checker: yes` there is a `review` event since the last work. A scenario it saw failing is `left by user`, or `pass` with evidence newer than the report |
 

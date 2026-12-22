@@ -18,7 +18,7 @@ invented facts, no skipped step. **[user]**
   an answer). **[assumption]**
 - G3. Claude must follow the workflow strictly. Plain instructions may not be enough: it has to work like a skill. **[user]** Chosen form: a skill with locks
   (hooks that refuse an action out of order), built only after the user has seen the whole workflow. **[user]** **Now:** the locks hold the four gates, not the way between them.
-- G4. Every new bug = a new described manual test. **[user]**
+- G4. Every new bug = a new described manual test. **[user]** **Now:** or a code test: the bug has a name in `Kept as`, and `check` looks for it in `src`, `tests` and `docs/manual-checks.md`. Approved with `design-four-gates.md`.
 - G5. All work with GitHub goes through GitHub CLI (`gh`). **[user]**
 - G6. A feature lives in its own branch and reaches `main` through a pull request. **[user]**
 - G7. Everything the user says about behaviour goes into the requirements at once. **[assumption]**

@@ -5,6 +5,7 @@ that ask for the proof at four gates. Private: it is never published and has no 
 
 | Path | What it is |
 |---|---|
+| `README.md` | For the user: installation, use, how to get the best result |
 | `docs/workflow.md` | The workflow, **frozen** by the user. A change needs their word, then the skill and the locks follow |
 | `docs/requirements.md`, `docs/decisions.md` | What the user asked for and chose |
 | `docs/contract.md` | What the scripts check and the formats they read. Keep it true when the code changes |

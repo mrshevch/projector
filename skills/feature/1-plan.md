@@ -1,6 +1,6 @@
 # Gate 1. The plan
 
-The quality of the result is decided here: one page shows the user what they will get, and lets anybody check afterwards whether they got it. Take the hardest open question first.
+The quality of the result is decided here: one page shows the user what they will get, and lets anybody check afterwards whether they got it. Hardest open question first.
 
 `plan.md` holds only what the user agrees to; any change of it needs a new approval. Notes, tasks and research are your own files beside it.
 
@@ -8,7 +8,7 @@ The quality of the result is decided here: one page shows the user what they wil
 
 - What was promised near this: the project's guides, documents, manual tests, changelog, code and callers, open branches on the same files. What must not break goes under `Promised before`, with its source.
 - Ask what would change the result and what neither the project nor the request answers: behaviour, errors, limits. One question at a time, the most decisive first, two to four options, what follows from
-  each, your recommendation. Three to five are usually enough.
+  each, your recommendation. Usually three to five.
 - A bug: make it happen first and keep the evidence. Then the cause, with proof that it is this one: a likely cause is a guess. It goes under `Cause`, and the bug itself is `S1`. One that does not
   show is not repaired: ask for more.
 
@@ -24,20 +24,20 @@ Everything else you decide and list under `Decided by Claude`, with the reason a
 One row: what somebody does, what they then see, with a number where one is possible. "Fast" is no scenario; "its list is on the screen within 100 ms, worst of 20" is.
 
 - **The main path** first, from the first screen to the last: the texts word for word, how one knows what to do, what an error looks like, how to undo it. Bad example from this project: the setup. A page
-  flashed by, then "press Win". Nobody could tell what was installed, what had changed and how to undo it.
-- **Then the awkward ones.** Give goal, promises and main path to a new `projector:checker`, first job: you think of the paths you will build for. Drop what does not matter. For a small change write them yourself.
+  flashed by, then "press Win". Nobody could tell what had changed and how to undo it.
+- **Then the awkward ones.** Give goal, promises and main path to a new `projector:checker`, first job: you think of the paths you will build for. Drop what does not matter. For a small change do it yourself.
 - **Resources** too: time to the first frame, memory, size, against today's numbers.
 
 `From` is `user` only if the user said it. `Checker: yes` unless the change is small; then `no, <reason>`: nobody else will run it, and there is no audit.
 
 ## Research and prototypes
 
-As deep as the question needs. A number is measured or called a forecast. "Do without it" is always one of the options. Where resources matter, find the lower bound first, then see where the time goes today.
+As deep as the question needs. A number is measured or called a forecast. "Do without it" is always an option. Where resources matter, find the lower bound first, then see where the time goes today.
 Look into the code of similar projects.
 
-For the hardest open question build two or three prototypes and measure them under equal conditions: `step.js work proto/<name>` gives each a copy without an approval. They are thrown away.
+For the hardest open question build two or three prototypes and measure them under equal conditions: `step.js work proto/<name>` gives each a copy without an approval. Then thrown away.
 
-Something visible changes: show two or three variants as pictures at real size, in `mockups/`. The user chooses, `Look:` names the file. (This menu was redone several times because it had only been described.)
+Something visible changes: show two or three variants as pictures at real size, in `mockups/`. The user chooses, `Look:` names the file. (This menu was redone several times: it had only been described.)
 
 ## Show it
 

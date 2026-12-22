@@ -2,42 +2,42 @@
 
 `node "<step.js>" work` makes the branch and its copy. All code is changed there.
 
-**Then start ponytail ultra yourself** (Skill tool, `ponytail:ponytail`, args `ultra`) before you write code, again after a compaction or in a reopened chat. A `/ponytail` typed by the user does not reach the hook. Every
+**Then start ponytail ultra yourself** (Skill tool, `ponytail:ponytail`, args `ultra`) before you write code, again after a compaction or in a reopened chat. Typed by the user it does not reach the hook. Every
 agent that writes code does the same.
 
 ## Code
 
-You write it, or `projector:coder`, or both. An agent knows nothing of this chat: give it the copy, the scenarios word for word, the decisions, the promises it could break. Several at once only on different
-files. Read what comes back; "done" is a claim. `BLOCKED:` and `NEEDS_CONTEXT:` are good answers: change the task, never send it again as it was.
+You write it, or `projector:coder`, or both. An agent knows nothing of this chat. Give it the copy, the scenarios word for word, the decisions, the promises it could break. Several at once only on different
+files. Read what comes back; "done" is a claim. After `BLOCKED:` or `NEEDS_CONTEXT:` change the task, never send it again as it was.
 
 ## See it work
 
 Use the trial build early and often: an isolated copy of the program with scripted input, pictures, state and times. The project's guide says how. If there is none
 and the change can be seen or timed, building it is your first task.
 
-- Mouse and keyboard are taken without a question, after one line: what will move, how long. Disturbed: run it again.
+- Mouse and keyboard are taken without a question, after one line: what will move, how long.
 - What only the installed program shows (the real Win key, a click on Start) is `not checked` until gate 4.
 - Numbers: several runs, median and worst, against the scenario and against the time before the change.
 
 ## `proof.md`
 
-One row for each scenario: `Result`, `Evidence` (a file in the feature's folder; look at each picture yourself), `Kept as` (the test that stays in the project, or `-`). Keep what somebody could break later.
+One row for each scenario: `Result`, `Evidence` (a file in the feature's folder; look at each picture yourself), `Kept as` (the test that stays in the project, or `-`). Keep what somebody could break later; at least one is new.
 Tests lie in the project, by its own rules, never here. The expected value comes from the scenario, not from the code.
 
 - **The user says something new:** a row in `Added`, no new approval. It contradicts the plan: change the plan and ask again.
-- **A bug is a scenario that fails:** a row in `Added` with `bug`. See it fail, find the cause with proof, repair it, look for the same cause elsewhere. It is always kept as a test.
-- **Two attempts failed:** a fresh agent with a clean context and another approach. After the third stop and show the user what was tried and seen. Only the user leaves a bug open: ask with its id.
+- **A bug is a scenario that fails:** a row in `Added` with `bug`. See it fail, find the cause with proof, repair it, look for the same cause elsewhere. It always stays as a test.
+- **Two attempts failed:** a fresh agent and another approach. After the third stop and show the user what was tried and seen. Only the user leaves a bug open: a question with its id, answered exactly "Оставить".
 - **An unfinished line** (TODO, empty body, disabled test, `shortcut:`) does not pass. If one should stay, ask in the question dialog: the line letter for letter, whom it hits, what finishing costs; options exactly "Оставить"
   and "Доделать". A TODO never stays.
 
 ## The checker
 
 `Checker: yes`: when you think you are done, start a new `projector:checker`, second job, with `plan.md`, `proof.md`, the copy and how to start the trial build. Do not tell it what you think. The hook keeps its
-report. What it saw failing you repair and prove again. Each of its findings becomes a row in `Added`, or you tell the user why not. One round is enough.
+report. What it saw failing you repair and prove again. Each of its findings becomes a row in `Added`, or you tell the user why not. One round is enough. If the trial build cannot start, its report says `not seen`, or the plan gets `Checker: no, <reason>` and a new approval.
 
 ## Documents, then `check`
 
 `CHANGELOG.md` always: what the user notices. READMEs and site for something new or a better number, measured as before. `docs/architecture.md`, an ADR for what is hard to reverse. The guide of each folder you touched, or a line under
 `Guides` why it stays true. A new folder gets `AGENTS.md` and a `CLAUDE.md` with `@AGENTS.md`.
 
-`node "<step.js>" check` runs everything, one to two minutes, in the background. It refuses what is not proven, and it tells what it noticed: decide what follows from that. Any change after it needs it again.
+`node "<step.js>" check` runs everything, in the background. It refuses what is not proven and tells what it noticed: decide what follows. Any change needs it again.
