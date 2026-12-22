@@ -24,15 +24,18 @@ const COMMANDS = {
       const own = path.join(templates, file.replace(/md$/, 'bug.md'));
       fs.copyFileSync(kind === 'bug' && fs.existsSync(own) ? own : path.join(templates, file), path.join(dir, file));
     }
-    core.record({ file: path.join(dir, 'events.jsonl'), events: [] }, { type: 'start', kind, name });
+    const log = { file: path.join(dir, 'events.jsonl'), events: [] };
+    core.record(log, { type: 'start', kind, name });
+    // What the user has said in this chat since its last feature belongs to this one, with its time.
+    chat.events.slice(chat.events.lastIndexOf(chat.feature) + 1).filter(e => e.type === 'user').forEach(e => core.record(log, e));
     core.recordChat(chat, { type: 'feature', dir: folder });
     const f = core.feature(root, folder);
     return [`Folder: ${core.slash(dir)}`, ...saveHistory(plugin, f, 'start'), core.standing(f, plugin, chat.id)];
   },
 
-  resume({ root, plugin, chat, rest: [folder] }) {
+  resume({ root, plugin, chat, lost, rest: [folder] }) {
     if (!chat) fail('resume needs --chat <id>');
-    const f = core.features(root).find(o => o.folder === folder) ?? fail(`no feature ${folder}, there are: ${core.features(root).map(o => o.folder).join(', ')}`);
+    const all = core.features(root, lost), f = all.find(o => o.folder === folder) ?? fail(`no feature ${folder}, there are: ${all.map(o => o.folder).join(', ')}`);
     core.recordChat(chat, { type: 'feature', dir: folder });
     return [core.standing(f, plugin, chat.id)];
   },
@@ -100,9 +103,10 @@ const COMMANDS = {
 };
 
 // The feature of the chat, or the one that holds the current folder, or the only unfinished one.
-function pick(root, chat, cwd) {
-  if (chat) return chat.feature ? core.feature(root, chat.feature.dir) : fail(`no feature is open in the chat ${chat.id}: start or resume one`);
-  const all = core.features(root);
+function pick(root, chat, cwd, lost) {
+  if (chat && !chat.feature) fail(`no feature is open in the chat ${chat.id}: start or resume one`);
+  if (chat) try { return core.feature(root, chat.feature.dir); } catch (e) { fail(e.message, `the chat can go on with another feature: step.js start|resume ... --chat ${chat.id}`); }
+  const all = core.features(root, lost);
   const holds = f => [f.dir, ...f.events.filter(e => e.type === 'work').map(e => path.resolve(root, e.dir))].some(dir => core.inside(dir, cwd) !== null);
   const here = all.filter(holds), open = here.length ? here : all.filter(core.isOpen);
   if (open.length !== 1) fail(open.length ? `several features, add --chat <id>: ${open.map(f => f.folder).join(', ')}` : 'no feature is unfinished: start one');
@@ -155,15 +159,15 @@ function saveHistory(plugin, f, command) {
 function run(argv, { cwd, plugin }) {
   const rest = [...argv], at = rest.indexOf('--chat');
   const id = at >= 0 && rest.splice(at, 2)[1];
-  const name = rest.shift();
+  const name = rest.shift(), lost = [];
   try {
     if (!Object.hasOwn(COMMANDS, name ?? '')) fail(...USAGE);
     const root = core.findRoot(process.env.CLAUDE_PROJECT_DIR || cwd);
     const chat = at >= 0 && core.chat(root, id);
-    const f = name === 'start' || name === 'resume' ? undefined : pick(root, chat, cwd);
-    return { ok: true, lines: COMMANDS[name]({ root, plugin, chat, f, rest }) };
+    const f = name === 'start' || name === 'resume' ? undefined : pick(root, chat, cwd, lost);
+    return { ok: true, lines: [...COMMANDS[name]({ root, plugin, chat, f, lost, rest }), ...lost] };
   } catch (e) {
-    return { ok: false, lines: e.lines ?? [e.message] };
+    return { ok: false, lines: [...e.lines ?? [e.message], ...lost] };
   }
 }
 

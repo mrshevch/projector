@@ -86,8 +86,11 @@ function feature(root, folder) {
   return { root, folder, dir, file, events, kind, name };
 }
 
-const features = root => !fs.existsSync(featuresDir(root)) ? [] : fs.readdirSync(featuresDir(root))
-  .filter(folder => fs.existsSync(path.join(featuresDir(root), folder, 'events.jsonl'))).map(folder => feature(root, folder));
+// A broken one is left out and named in `lost`, so that it does not stop the others.
+const features = (root, lost) => !fs.existsSync(featuresDir(root)) ? [] : fs.readdirSync(featuresDir(root))
+  .filter(folder => fs.existsSync(path.join(featuresDir(root), folder, 'events.jsonl'))).flatMap(folder => {
+    try { return feature(root, folder); } catch (e) { lost.push(`Left out, this feature is broken: ${e.message}`); return []; }
+  });
 
 // One chat: its own events and, in `feature`, { dir } of the feature it works on.
 function chat(root, id) {
@@ -432,6 +435,12 @@ function mentionsLocks(text, { plugin }) {
   return [`${parent}/${own}`, `../${own}`, '.claude/settings', 'events.jsonl', 'specs/features/chats'].some(name => flat.includes(name));
 }
 
+// Whether a tool call starts step.js and nothing else. It reads the text itself: the parser drops what a line redirects.
+function onlyStep({ tool_input = {}, cwd }, plugin) {
+  const [, double, single] = /^\s*(?:& *)?node(?:\.exe)? +(?:"([^"$`\n]+)"|'([^'\n]+)')(?: +[\w./-]+)*\s*$/.exec(tool_input.command) ?? [], script = double ?? single;
+  return Boolean(script) && inside(plugin, toPath(tool_input.cwd ?? cwd, script))?.toLowerCase() === 'locks/step.js';
+}
+
 // Whether a tool call goes on: { refuse: the reason, uses: the approvals it uses up }.
 // `state`: { root, plugin, chat, f }, f being the feature of the chat or undefined.
 function decide(input, state) {
@@ -563,7 +572,7 @@ const empty = (text, labels) => labels.filter(label => !field(text, label)).map(
 const HOLLOW = [/\bTBD\b|\bTODO:/g, /\b(to be (decided|determined|defined)|implement later|handle ((all|the) )*edge cases)\b/gi,
   /\b(appropriate|proper|necessary) (error handling|validation)\b/gi];
 const hollow = text => [...new Set(HOLLOW.flatMap(r => text.replace(/\s+/g, ' ').match(r) ?? []))].map(words => `"${words}" decides nothing`);
-const named = (text, id) => new RegExp(`(?<![\\w-])${RegExp.escape(id)}(?![\\w-])`, 'i').test(text);
+const named = (text, words) => new RegExp(`(?<![\\p{L}\\p{N}_-])${RegExp.escape(words)}(?![\\p{L}\\p{N}_-])`, 'iu').test(text);
 const oneOf = (row, name, values) => values.includes(row[name].toLowerCase()) ? [] : [`${row.Id}: ${name} must be ${values.join(', ')}`];
 
 // The rows under a header line, as objects. What is wrong with their form goes to `missing`. `none`: there may be no row.
@@ -623,7 +632,7 @@ function planLacks(f) {
   const promises = part('Promised before').split(/^(?=- )/m).filter(i => i.startsWith('- '));
   const wrong = [], choices = rows(part('Your decisions'), DECISIONS, wrong, { none: true });
   const said = f.events.filter(e => e.type === 'user').map(e => plain(e.text));
-  const unsaid = r => r.Chosen && !(plain(r.Chosen) && said.some(s => s.includes(plain(r.Chosen))));
+  const unsaid = r => r.Chosen && !(plain(r.Chosen) && said.some(s => named(s, plain(r.Chosen))));
   const look = label(f, 'Look');
   return [
     ...empty(part('Goal'), ['Was', 'Will be']),
@@ -758,5 +767,5 @@ function standing(f, plugin, chatId) {
 }
 
 module.exports = { TEXTS, added, answered, approved, changes, chat, commandsOf, copyOf, decide, feature, features, featuresDir, findRoot, git, gitDir, guides, hollow, inside, isOpen, isWork, lastWork,
-  messages, named, personal, phrase, planHash, planLacks, product, programs, proven, readEvents, record, recordChat, report, results, scenarios, sha, since, slash, standing, state, stub, tells, toPath, treeAt, treeOf, unfinished,
+  messages, named, onlyStep, personal, phrase, planHash, planLacks, product, programs, proven, readEvents, record, recordChat, report, results, scenarios, sha, since, slash, standing, state, stub, tells, toPath, treeAt, treeOf, unfinished,
   unlocked, unready };

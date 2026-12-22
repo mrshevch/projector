@@ -15,14 +15,13 @@ const EVENTS = {
   },
 
   PostToolUse({ tool_name, tool_input = {}, tool_response, agent_id }, { chat, f }) {
-    if (!f) return;
     if (tool_name === 'Skill') {
-      if (tool_input.skill === 'ponytail:ponytail' && /\bultra\b/i.test(tool_input.args)) core.record(f, { type: 'ponytail', agent: agent_id || chat.id });
+      if (f && tool_input.skill === 'ponytail:ponytail' && /\bultra\b/i.test(tool_input.args)) core.record(f, { type: 'ponytail', agent: agent_id || chat.id });
     } else if (tool_name === 'AskUserQuestion') {
       const answers = tool_response?.answers;
-      if (answers) Object.entries(answers).filter(([, text]) => String(text)).forEach(([q, text]) => core.record(f, { type: 'user', q, text: String(text) }));
+      if (answers) Object.entries(answers).filter(([, text]) => String(text)).forEach(([q, text]) => hear(chat, f, { q, text: String(text) }));
       // Any other object may hold options the user did not pick.
-      else if (typeof tool_response === 'string') core.record(f, { type: 'user', text: tool_response });
+      else if (typeof tool_response === 'string') hear(chat, f, { text: tool_response });
     }
   },
 
@@ -45,20 +44,23 @@ const EVENTS = {
     if (said === 'plan') return `${approvePlan(f)}\n${standing(state)}`;
     if (said === 'unlock') core.recordChat(chat, { type: 'unlock' });
     else if (said) core.recordChat(chat, { type: 'approve', what: said });
-    else if (f) core.record(f, { type: 'user', text: prompt.slice(0, 5000) });
+    else hear(chat, f, { text: prompt.slice(0, 5000) });
     return standing(state);
   },
 
   SessionStart({ source }, state) {
-    const { root, plugin, chat, f } = state;
+    const { root, plugin, chat, f } = state, lost = [];
     if (f && source !== 'startup' && source !== 'clear') return `${standing(state)}\nRead the skill projector:feature and this chapter again before going on.`;
     const step = `node "${core.slash(plugin)}/locks/step.js"`;
-    const open = core.features(root).filter(core.isOpen);
+    const open = core.features(root, lost).filter(core.isOpen);
     return ['This project works by the skill projector:feature. Load it first; only a plain question needs no feature.',
       `The id of this chat is ${chat.id}. ${open.length ? 'Unfinished features:' : 'No feature is unfinished.'}`,
-      ...open.map(o => `- ${o.name}: ${core.state(o)} ${step} resume ${o.folder} --chat ${chat.id}`)].join('\n');
+      ...open.map(o => `- ${o.name}: ${core.state(o)} ${step} resume ${o.folder} --chat ${chat.id}`), ...lost].join('\n');
   },
 };
+
+// What the user says. Before a feature is open it waits in the file of the chat, `start` takes it over.
+const hear = (chat, f, said) => f ? core.record(f, { type: 'user', ...said }) : core.recordChat(chat, { type: 'user', ...said });
 
 function standing({ plugin, chat, f }) {
   return f ? core.standing(f, plugin, chat.id)
@@ -79,13 +81,23 @@ function handle(input, { root, plugin }) {
   try {
     root ??= core.findRoot(process.env.CLAUDE_PROJECT_DIR || input.cwd);
     const chat = core.chat(root, input.session_id);
-    const f = chat.feature && core.feature(root, chat.feature.dir);
-    return { code: 0, out: EVENTS[event](input, { root, plugin, chat, f }) ?? '', err: '' };
+    let f, broken;
+    try {
+      f = chat.feature && core.feature(root, chat.feature.dir);
+    } catch (e) {
+      const step = `node "${core.slash(plugin)}/locks/step.js"`;
+      broken = Error(`${e.message}. This chat can go on with another feature, by a command of its own: ${step} start <feature|bug> <short-name> --chat ${chat.id}, or resume <folder name> --chat ${chat.id}. `
+        + 'The user can also say "Сними замки"');
+    }
+    if (broken && event === 'PreToolUse' && !core.unlocked(chat) && !core.onlyStep(input, plugin)) throw broken;
+    const out = EVENTS[event](input, { root, plugin, chat, f }) ?? '';
+    if (broken && event !== 'PreToolUse') throw Object.assign(broken, { out });
+    return { code: 0, out, err: '' };
   } catch (e) {
     const why = e.refusal ? e.message : `The lock is broken: ${e.message}. Repair it in a chat of the Projector folder.`;
     // Context would keep the checker running, so a broken lock only prints an error.
     if (event === 'SubagentStop') return e.refusal ? { code: 0, out: '', err: '', block: why } : { code: 1, out: '', err: why };
-    return event === 'PreToolUse' ? { code: 2, out: '', err: why } : { code: 0, out: why, err: '' };
+    return event === 'PreToolUse' ? { code: 2, out: '', err: why } : { code: 0, out: e.out ? `${why}\n${e.out}` : why, err: '' };
   }
 }
 

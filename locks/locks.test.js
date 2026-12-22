@@ -503,7 +503,18 @@ test('the line of context', () => {
   assert.equal(events('user').at(-1).text.length, 5000);
   chat = 'fresh';
   assert.ok(say('hello').out.includes(`start <feature|bug> <short-name> --chat fresh`));
-  assert.equal(fs.existsSync(path.join(root, 'specs/features/chats/fresh.jsonl')), false);
+  assert.deepEqual(chatEvents('user').map(e => e.text), ['hello']);
+});
+
+test('what the user says before the feature starts belongs to it', () => {
+  chat = 'early'; const name = 'early-one', words = () => events('user').map(({ q, text }) => [q, text]), start = n => { assert.ok(go('start', 'feature', n).ok); folder = core.chat(root, chat).feature.dir; reload(); };
+  say('Сделай список, кнопка слева'); say('<task-notification>x'); post('AskUserQuestion', {}, { tool_response: { answers: { 'Сколько потоков?': 'Два потока' } } }); say('Выпускай');
+  const { t } = chatEvents('user')[0]; start(name);
+  assert.deepEqual(words(), [[undefined, 'Сделай список, кнопка слева'], ['Сколько потоков?', 'Два потока']]); assert.equal(events('user')[0].t, t);
+  put('plan.md', GOOD); assert.match(say('Утверждаю план').out, /The plan is approved/);
+  say('ещё одно'); assert.equal(chatEvents('user').length, 2, 'now it goes to the feature');
+  start('early-two'); assert.deepEqual(words(), [], 'only what came after the last feature of the chat');
+  chat = 'late'; say('не отсюда'); assert.ok(go('resume', folder).ok); assert.deepEqual(words(), []);
 });
 
 test('review focus 4: a compacted, reopened or new chat', () => {
@@ -540,6 +551,39 @@ test('a broken line refuses and names file and line', () => {
     fs.writeFileSync(file, good);
   }
   allowed(bash('ls'));
+});
+
+test('a broken feature stops its chat only, and its chat gets out', () => {
+  open(); const good = folder; open(); work();
+  const step = `node "${plugin.replace(/\\/g, '/')}/locks/step.js"`, log = path.join(f.dir, 'events.jsonl'), whole = fs.readFileSync(log), mine = { chat, folder }, dir = f.dir;
+  const breaks = { line: [() => fs.appendFileSync(log, '{"t":"2026'), () => fs.writeFileSync(log, whole)], folder: [() => fs.renameSync(dir, `${dir}-gone`), () => fs.renameSync(`${dir}-gone`, dir)] };
+  for (const [what, [breakIt, repair]] of Object.entries(breaks)) {
+    const link = id => core.recordChat(core.chat(root, chat = id), { type: 'feature', dir: mine.folder });
+    link(`${what}-1`); breakIt();
+    try {
+      for (const r of [bash('ls'), tool('Edit', { file_path: path.join(copy, 'src/app.rs') }), tool('SendMessage', { message: 'x' })])
+        refused(r, new RegExp(`The lock is broken: .*events\\.jsonl.*step\\.js" (start .*--chat ${chat}|resume).*"Сними замки".*Projector folder`, 's'));
+      allowed(bash(`${step} status --chat ${chat}`)); allowed(bash(` ${step} work release/0.2.0 \n`, CODER)); allowed(tool('PowerShell', { command: `& node.exe '${plugin}\\locks\\step.js' status` }));
+      for (const c of [`${step} status && git push origin main`, `${step} status; ls`, `${step} status > src/app.rs`, `${step} status | tee x`, `${step} "$(ls)"`, `${step} \`ls\``, `${step} $X`, `${step} status\nls`, `${step} status &`,
+        `X=1 ${step} status`, `cd src && ${step} status`, 'node -e 1', `node "${base}/locks/step.js" status`, `node "${plugin}/locks/lock.js"`, `node -r ./x.js ${step.slice(5)} status`, `echo ${step} status`])
+        refused(bash(c), /The lock is broken/);
+      assert.match(go('status').lines.join('\n'), /events\.jsonl[^]*start\|resume/);
+      assert.match(say('Кнопка слева').out, /The lock is broken/); assert.equal(chatEvents('user').at(-1).text, 'Кнопка слева', 'what the user says is not lost');
+      assert.match(skill('ultra').out, /The lock is broken/);
+
+      const session = id => handle({ hook_event_name: 'SessionStart', session_id: id, cwd: root, source: 'compact' }, { root, plugin }).out;
+      assert.match(session(chat), /The lock is broken/); assert.match(session(chat), new RegExp(`resume ${good} `));
+      assert.match(session('new'), new RegExp(`resume ${good} `)); assert.equal(/events\.jsonl, line/.test(session('new')), what === 'line'); assert.doesNotMatch(session('new'), new RegExp(`resume ${folder} `));
+      const r = run(['status'], { cwd: path.join(root, 'specs/features', good), plugin }); assert.ok(r.ok, r.lines.join('\n')); assert.equal(/events\.jsonl, line/.test(r.lines.join('\n')), what === 'line');
+
+      say('Сними замки'); allowed(bash('ls')); refused(bash('git push origin main'), /never/i);
+      link(`${what}-2`); refused(bash('ls'), /The lock is broken/);
+      assert.equal(go('resume', mine.folder).ok, false); assert.ok(go('resume', good).ok); allowed(bash('ls'));
+      link(`${what}-2`); refused(bash('ls'), /The lock is broken/);
+      assert.ok(go('start', 'bug', `after-${what}`).ok); allowed(bash('ls'));
+    } finally { repair(); }
+  }
+  chat = mine.chat; allowed(bash('ls'));
 });
 
 // ---- The real process, as hooks.json calls it
@@ -983,6 +1027,7 @@ test('a plan lacks a single thing', () => {
   lacks('| assumption |', '| |', /From/);
   lacks(/\| S1 [^]*assumption \|\n/.exec(GOOD)[0], '', /no row/);
   lacks('Два потока (Recommended)', 'Четыре потока', /Четыре потока/);
+  for (const part of ['Два', 'два потока'].map(w => w.slice(0, -1))) lacks('Два потока (Recommended)', part, /has not said/);
   lacks('Два потока (Recommended)', '(Recommended)', /D1/);
   lacks('Два потока (Recommended)', '', /Chosen/);
   lacks(/\| Id \| Question[^]*one \|/.exec(GOOD)[0], 'None:', /Your decisions/);
@@ -1022,7 +1067,9 @@ test('a row that stands apart from its table is refused, never dropped', () => {
 });
 
 test('a plan is also complete with other words', () => {
-  open(); say('Пусть будет два потока.');
+  open(); say('Пусть будет два потока.'); say('Unknown, or (да) — "как есть"!');
+  for (const words of ['Unknown', 'да', '"Как есть"', '(да) — "как есть"!']) { put('plan.md', GOOD.replace('Два потока (Recommended)', words)); assert.deepEqual(core.planLacks(reload()), [], words); }
+  for (const words of ['no', 'know', 'а', 'как ест']) { put('plan.md', GOOD.replace('Два потока (Recommended)', words)); assert.equal(core.planLacks(f).length, 1, words); }
   const passes = (text, why) => { put('plan.md', text); assert.deepEqual(core.planLacks(reload()), [], why); };
   passes(GOOD.replace('- the list opens (source: docs/a.md:3)', 'None: nothing near it'), 'no promise');
   passes(GOOD.replace(/\| Id \| Question[^]*one \|/, 'None: nothing to choose'), 'no decision');
