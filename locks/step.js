@@ -1,15 +1,15 @@
 'use strict';
-// The command line, and the only way to finish a step. See docs/contract.md.
+// The command line of the coding agent. See docs/contract.md.
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const core = require('./core.js');
 
-const USAGE = ['start <feature|bug> <name> --chat <id>', 'resume <folder name> --chat <id>', 'work [branch]', 'check', 'done <step> [reason]',
-  `skip <step> <reason>      steps: ${core.STEPS.map(s => s.id).join(' ')}`, 'status', 'With several unfinished features each command needs --chat <id>.'];
+const USAGE = ['start <feature|bug> <name> --chat <id>', 'resume <folder name> --chat <id>', 'work [branch]', 'check', 'close', 'status',
+  'With several unfinished features each command needs --chat <id>.'];
 
-// Everything that is missing, one line each.
+// Everything that is missing, one entry each.
 const fail = (...lines) => { throw Object.assign(Error('refused'), { lines }); };
 
 const COMMANDS = {
@@ -27,7 +27,8 @@ const COMMANDS = {
     }
     core.record({ file: path.join(dir, 'events.jsonl'), events: [] }, { type: 'start', kind, name });
     core.recordChat(chat, { type: 'feature', dir: folder });
-    return [`Folder: ${core.slash(dir)}`, core.standing(core.feature(root, folder), plugin, chat.id)];
+    const f = core.feature(root, folder);
+    return [`Folder: ${core.slash(dir)}`, ...saveHistory(plugin, f, 'start'), core.standing(f, plugin, chat.id)];
   },
 
   resume({ root, plugin, chat, rest: [folder] }) {
@@ -37,7 +38,7 @@ const COMMANDS = {
     return [core.standing(f, plugin, chat.id)];
   },
 
-  work({ root, f, rest: [branch] }) {
+  work({ root, plugin, f, rest: [branch] }) {
     const own = `${f.kind === 'bug' ? 'fix' : 'feat'}/${f.name}`;
     branch ??= own;
     if (!branch.startsWith('proto/') && !core.approved(f)) fail('the plan is not approved, or plan.md was changed since: the user says "Утверждаю план". Only proto/<name> goes before it');
@@ -46,59 +47,48 @@ const COMMANDS = {
     // --no-track: the branch must not push to main by itself.
     core.git(root, ['worktree', 'add', '--quiet', '--no-track', '-b', branch, path.join(root, dir), 'origin/main']);
     core.record(f, { type: 'work', branch, dir });
-    return [`Branch ${branch}, copy: ${core.slash(path.join(root, dir))}`];
+    return [`Branch ${branch}, copy: ${core.slash(path.join(root, dir))}`, ...saveHistory(plugin, f, 'work')];
   },
 
-  check({ f }) {
+  check({ plugin, f }) {
     const copy = core.copyOf(f) ?? fail('there is no copy: step.js work');
     const log = path.join(f.dir, 'check.log');
     fs.writeFileSync(log, '');
     const fd = fs.openSync(log, 'a');
     try {
-      const { from, tree } = core.changes(copy), missing = [];
+      const seen = core.changes(copy), told = core.tells(f, seen).map(t => `Noticed: ${t}`);
+      const missing = [...core.proven(f), ...core.unready(f, seen), ...personalData(copy, seen)];
       for (const [program, ...args] of [...core.programs.checks, ...unitTests(copy)]) {
         const line = [program, ...args].join(' ');
         fs.writeSync(fd, `\n$ ${line}\n`);
+        const at = fs.fstatSync(fd).size;
         const r = spawnSync(program, args, { cwd: copy, stdio: ['ignore', fd, fd], windowsHide: true });
-        if (r.error || r.status !== 0) missing.push(`failed: ${line}${r.error ? ` (${r.error.message})` : ''}`);
+        const last = () => fs.readFileSync(log).subarray(at).toString().trimEnd().split(/\r?\n/).slice(-60);
+        if (r.error || r.status !== 0) missing.push([`failed: ${line}${r.error ? ` (${r.error.message})` : ''}`, ...last()].join('\n').trimEnd());
       }
-      missing.push(...personalData(copy, from, tree));
-      if (core.treeOf(copy) !== tree) missing.push('files changed while the check ran, Cargo.lock for example: run it again');
+      if (core.treeOf(copy) !== seen.tree) missing.push('files changed while the check ran, Cargo.lock for example: run it again');
       fs.writeSync(fd, `\n${missing.join('\n') || 'All checks have passed.'}\n`);
-      if (missing.length) fail(...missing, `Everything it printed: ${core.slash(log)}`);
-      core.record(f, { type: 'check', tree });
-      return ['All checks have passed on the files as they are now. Any change makes this worthless.'];
+      if (missing.length) fail(...missing, ...told, `The whole output of the commands: ${core.slash(log)}`);
+      core.record(f, { type: 'check', tree: seen.tree });
+      return ['All checks have passed on the files as they are now. Any change makes this worthless.', ...told, ...saveHistory(plugin, f, 'check')];
     } finally {
       fs.closeSync(fd);
     }
   },
 
-  done({ plugin, chat, f, rest: [id, ...why] }) {
-    if (!core.stepOf(id)) fail(...USAGE);
-    const note = why.join(' '), missing = core.check(f, id, note);
-    if (id === '1.9') missing.push('only the user finishes this step, with the message "Утверждаю план"');
-    if (missing.length) fail(...missing);
-    core.record(f, { type: 'done', step: id, ...(note && { note }) });
-    return [`Step ${id} is finished.`, ...saveHistory(plugin, f, id), core.standing(f, plugin, chat?.id)];
+  close({ root, plugin, f }) {
+    const { branch } = core.lastWork(f) ?? fail('there is no branch yet: step.js work'), [gh, ...args] = core.programs.gh;
+    const r = spawnSync(gh, [...args, 'pr', 'view', branch, '--json', 'state'], { cwd: root, encoding: 'utf8', windowsHide: true });
+    if (r.error || r.status) fail(`gh pr view ${branch}: ${r.error?.message ?? r.stderr.trim()}`);
+    const { state } = JSON.parse(r.stdout);
+    if (state !== 'MERGED') fail(`the pull request of ${branch} is ${state}, not MERGED`);
+    core.record(f, { type: 'close', branch });
+    return [`The pull request of ${branch} is merged, the feature is closed.`, ...saveHistory(plugin, f, 'close')];
   },
 
-  skip({ plugin, chat, f, rest: [id, ...why] }) {
-    const may = f.kind === 'bug' ? ['1.4', '1.5'] : ['1.5'];
-    if (!may.includes(id)) fail(`a ${f.kind} may skip only ${may.join(' and ')}`);
-    if (!why.length) fail('a skipped step needs a reason: skip <step> <reason>');
-    if (core.gap(f, id).length) fail(...core.gap(f, id));
-    core.record(f, { type: 'skip', step: id, note: why.join(' ') });
-    return [`Step ${id} is skipped.`, core.standing(f, plugin, chat?.id)];
-  },
-
-  status({ plugin, chat, f }) {
-    const steps = core.STEPS.map(s => {
-      const last = f.events[core.finished(f, s.id)];
-      return `${{ done: '[x]', skip: '[-]' }[last?.type] ?? '[ ]'} ${s.id} ${s.name}${last?.note ? ` (${last.note})` : ''}`;
-    });
-    const copy = core.copyOf(f);
-    return [...steps, copy ? `Copy: ${core.slash(copy)}, branch ${core.lastWork(f).branch}` : 'Copy: none',
-      ...core.openBugs(f).filter(b => !b.Seen.includes('{{')).map(b => `Open bug ${b.Id}: ${b.Seen} (tries: ${b.Tries})`), core.standing(f, plugin, chat?.id)];
+  status({ root, plugin, chat, f }) {
+    const copies = f.events.filter(e => e.type === 'work' && fs.existsSync(path.resolve(root, e.dir))).map(e => `Copy: ${core.slash(path.resolve(root, e.dir))}, branch ${e.branch}`);
+    return [...core.planLacks(f), ...core.results(f).map(s => `${s.Id}, ${s.result}: ${s.Do}`), ...(copies.length ? copies : ['Copy: none']), core.standing(f, plugin, chat?.id)];
   },
 };
 
@@ -107,7 +97,7 @@ function pick(root, chat, cwd) {
   if (chat) return chat.feature ? core.feature(root, chat.feature.dir) : fail(`no feature is open in the chat ${chat.id}: start or resume one`);
   const all = core.features(root);
   const holds = f => [f.dir, ...f.events.filter(e => e.type === 'work').map(e => path.resolve(root, e.dir))].some(dir => core.inside(dir, cwd) !== null);
-  const here = all.filter(holds), open = here.length ? here : all.filter(core.current);
+  const here = all.filter(holds), open = here.length ? here : all.filter(core.isOpen);
   if (open.length !== 1) fail(open.length ? `several features, add --chat <id>: ${open.map(f => f.folder).join(', ')}` : 'no feature is unfinished: start one');
   return open[0];
 }
@@ -119,7 +109,7 @@ function unitTests(copy) {
   return any ? [['cargo', 'test', '--test', '*']] : [];
 }
 
-function personalData(copy, from, tree) {
+function personalData(copy, { from, tree }) {
   const added = core.git(copy, ['diff', '--no-ext-diff', '--no-color', '--no-renames', '-U0', from, tree]).split('\n').filter(l => l.startsWith('+'));
   const lines = [...added, ...core.git(copy, ['log', '--format=%B', `${from}..HEAD`]).split('\n')];
   const secrets = [['the account name', os.userInfo().username], ['the home folder', os.homedir()], ['the home folder', core.slash(os.homedir())],
@@ -128,13 +118,13 @@ function personalData(copy, from, tree) {
     .flatMap(([what, text]) => lines.filter(l => l.toLowerCase().includes(text.toLowerCase())).map(l => `personal data, ${what}: ${l.slice(0, 160)}`));
 }
 
-function saveHistory(plugin, f, id) {
+function saveHistory(plugin, f, command) {
   const history = path.join(plugin, 'history.git');
   const git = (...args) => core.git(f.root, [`--git-dir=${history}`, `--work-tree=${f.root}`, ...args]);
   try {
     if (!fs.existsSync(history)) git('init', '--quiet');
     git('add', '-f', '-A', ...['specs', 'TODOS.md'].filter(name => fs.existsSync(path.join(f.root, name))));
-    git('commit', '--quiet', '-m', `${f.name}: step ${id}`);
+    git('commit', '--quiet', '-m', `${f.name}: ${command}`);
     return [];
   } catch (e) {
     return [`Warning: the private history was not saved: ${e.message}`];

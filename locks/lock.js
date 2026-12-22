@@ -45,8 +45,7 @@ const EVENTS = {
     if (said === 'plan') return `${approvePlan(f)}\n${standing(state)}`;
     if (said === 'unlock') core.recordChat(chat, { type: 'unlock' });
     else if (said) core.recordChat(chat, { type: 'approve', what: said });
-    // "Устанавливай" and "Выпускай" are also the user's word that steps 12.1 and 12.2 wait for.
-    if (f && said !== 'unlock') core.record(f, { type: 'user', text: prompt.slice(0, 5000) });
+    else if (f) core.record(f, { type: 'user', text: prompt.slice(0, 5000) });
     return standing(state);
   },
 
@@ -54,10 +53,10 @@ const EVENTS = {
     const { root, plugin, chat, f } = state;
     if (f && source !== 'startup' && source !== 'clear') return `${standing(state)}\nRead the skill projector:feature and this chapter again before going on.`;
     const step = `node "${core.slash(plugin)}/locks/step.js"`;
-    const open = core.features(root).filter(core.current);
-    return ['This project works by the skill projector:feature. Load it first; only a plain question needs no steps.',
+    const open = core.features(root).filter(core.isOpen);
+    return ['This project works by the skill projector:feature. Load it first; only a plain question needs no feature.',
       `The id of this chat is ${chat.id}. ${open.length ? 'Unfinished features:' : 'No feature is unfinished.'}`,
-      ...open.map(o => `- ${o.name}, step ${core.current(o).id}: ${step} resume ${o.folder} --chat ${chat.id}`)].join('\n');
+      ...open.map(o => `- ${o.name}: ${core.state(o)} ${step} resume ${o.folder} --chat ${chat.id}`)].join('\n');
   },
 };
 

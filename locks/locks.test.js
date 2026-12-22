@@ -43,10 +43,11 @@ before(() => {
   sh(root, 'commit', '-q', '-m', 'first');
   sh(root, 'push', '-q', 'origin', 'main');
   core.programs.checks = [[process.execPath, '-e', 'console.log("checked")']];
+  core.programs.gh = ['no-such-program'];
 });
 after(() => fs.rmSync(base, { recursive: true, force: true, maxRetries: 5 }));
 
-// One chat with its own feature and copy. `upTo`: steps before it count as finished.
+// One chat with its own feature and copy.
 let chat, f, folder;
 const go = (...args) => run([...args, '--chat', chat], { cwd: root, plugin });
 const reload = () => (f = core.feature(root, folder));
@@ -60,20 +61,12 @@ function open(kind = 'feature') {
 }
 const add = (...events) => events.forEach(e => core.record(f, e));
 const say = (text, more) => handle({ hook_event_name: 'UserPromptSubmit', session_id: chat, cwd: root, prompt: text, ...more }, { root, plugin });
-const upTo = id => {
-  reload();
-  for (const s of core.STEPS) {
-    if (s.id === id) return;
-    if (core.finished(f, s.id) < 0) add({ type: 'done', step: s.id });
-  }
-};
 const put = (name, text) => write(f.dir, name, text);
 const tool = (tool_name, tool_input, more = {}) =>
   handle({ hook_event_name: 'PreToolUse', session_id: chat, cwd: root, tool_name, tool_input, ...more }, { root, plugin });
 const bash = (command, more) => tool('Bash', { command }, more);
 const refused = (r, why) => { assert.equal(r.code, 2, `should be refused: ${why}`); assert.match(r.err, why); };
 const allowed = r => assert.equal(r.code, 0, r.err);
-const missing = (id, note) => core.check(reload(), id, note);
 const approve = () => { if (!fs.existsSync(path.join(f.dir, 'plan.md'))) put('plan.md', 'x'); add({ type: 'approve', what: 'plan', hash: core.sha(path.join(f.dir, 'plan.md')) }); };
 // A feature with an approved plan and a real copy.
 function work() {
@@ -97,27 +90,17 @@ function prototype() {
 const events = type => core.readEvents(path.join(f.dir, 'events.jsonl')).filter(e => e.type === type);
 const chatEvents = type => core.chat(root, chat).events.filter(e => e.type === type);
 
-// Filled files, from the real templates.
-const fill = (name, values) => {
-  const file = path.join(f.dir, name);
-  let text = fs.readFileSync(file, 'utf8');
-  for (const [from, to] of values) { assert.ok(text.includes(from), `${name} holds no ${from}`); text = text.replaceAll(from, to); }
-  fs.writeFileSync(file, text.replace(/\{\{[^}]*\}\}/g, 'filled 1'));
+// Fills in a document from the real template.
+const complete = name => {
+  const file = path.join(f.dir, name), values = { 'unchanged, or': 'unchanged', 'yes, or': 'no, small', 'user or': 'user', "the user's": 'Два потока' };
+  const value = hole => Object.entries(values).find(([start]) => hole.startsWith(start))?.[1] ?? 'filled 1';
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/\{\{([^}]*)\}\}/g, (_, hole) => value(hole)));
 };
 const change = (name, from, to) => {
   const file = path.join(f.dir, name), text = fs.readFileSync(file, 'utf8');
   assert.ok(text.includes(from), `${name} holds no ${from}`);
   fs.writeFileSync(file, text.replace(from, to));
 };
-function fillPlanning() {
-  const bug = f.kind === 'bug';
-  fill('requirements.md', [['{{user or assumption}}', 'assumption']]);
-  fill('golden-path.md', []);
-  put('mockups/a.html', 'a'); put('mockups/b.html', 'b');
-  fill('research.md', bug ? [] : [['{{measured or forecast}}', 'measured'], ['{{link}}', 'https://example.org']]);
-  fill('decisions.md', [['{{measured or forecast}}', 'forecast'], ["{{the user's choice}}", 'Two Threads (Recommended)']]);
-  fill('plan.md', [['{{R1, R2}}', 'R1, R2'], ['{{every requirement marked "assumption" by its id, every fact marked "forecast", everything not checked}}', 'R1 and R2']]);
-}
 
 // ---- The shell line
 
@@ -175,14 +158,15 @@ test('2. the locks and their records', () => {
     'rm ../../Projector/x', 'cat .claude/settings.json', 'rm -r specs/features/chats', 'claude plugin disable projector', 'claude.exe plugin list',
     `node "${step}" status; rm "${slash}/hooks/hooks.json"`]) refused(bash(c), /locks/);
   refused(tool('PowerShell', { command: `Remove-Item '${plugin}\\locks\\lock.js'` }), /locks/);
-  for (const c of [`node "${step}" done 1.1 --chat ${chat}`, `cd src && node "${step}" status`, 'claude --version', 'ls specs/features']) allowed(bash(c));
+  for (const c of [`node "${step}" check --chat ${chat}`, `cd src && node "${step}" status`, 'claude --version', 'ls specs/features']) allowed(bash(c));
   allowed(tool('PowerShell', { command: `node '${plugin}\\locks\\step.js' status` }));
 });
 
 const NEVER = ['git push origin main', 'git push origin feat/x:main', 'git push origin HEAD:refs/heads/main', 'git push origin :main', 'git push --delete origin main',
   'git push', 'git push origin', 'git push -u origin HEAD', 'git push origin $(git branch --show-current)', 'git push origin "$B"', 'git push --follow-tags',
   'git push --force origin feat/x', 'git push -uf origin feat/x', 'git push --force-with-lease origin feat/x', 'git push --force-with-lease=a:b origin feat/x',
-  'git push origin +feat/x', 'git push --all origin', 'git push --mirror', 'git -C "a b" -c x.y=z push origin main', 'git status && git push origin main 2>&1 | tail',
+  'git push origin +feat/x', 'git push --all origin', 'git push --mirror', 'git -C "a b" -c x.y=z push origin main', 'git --config-env a=B push origin main',
+  'git --attr-source HEAD --super-prefix x/ push origin main', 'git status && git push origin main 2>&1 | tail',
   'cd src; git push -f origin v1.2.3', '"C:/Program Files/Git/cmd/git.exe" push origin main', 'bash -c "git push origin main"',
   'gh pr merge 5 --squash --admin', 'gh api -X POST repos/a/b', 'gh api --method=DELETE repos/a/b', 'gh api repos/a/b -f x=y', 'gh api repos/a/b --input f.json',
   'gh api graphql -F query=@x'];
@@ -467,7 +451,8 @@ test('the line of context', () => {
   open();
   const slash = plugin.replace(/\\/g, '/');
   const { out } = say('x'.repeat(6000));
-  assert.ok(out.includes(`step 1.1: `) && out.includes(`${slash}/skills/feature/1-brainstorm.md`) && out.includes(`node "${slash}/locks/step.js" done 1.1 --chat ${chat}`), out);
+  assert.ok(out.includes(`Feature ${f.name}: the plan is not approved.`) && out.includes(`${slash}/skills/feature/1-plan.md`), out);
+  assert.match(out.split(`node "${slash}/locks/step.js" `)[1], new RegExp(`--chat ${chat}$`));
   assert.equal(events('user').at(-1).text.length, 5000);
   chat = 'fresh';
   assert.ok(say('hello').out.includes(`start <feature|bug> <short-name> --chat fresh`));
@@ -475,26 +460,26 @@ test('the line of context', () => {
 });
 
 test('review focus 4: a compacted, reopened or new chat', () => {
-  open(); upTo('5');
+  prove();
   const start = (source, session_id = chat) => handle({ hook_event_name: 'SessionStart', session_id, cwd: root, source }, { root, plugin }).out;
-  for (const source of ['resume', 'compact']) assert.match(start(source), /step 5: .*3-bugs\.md.*again/s);
+  for (const source of ['resume', 'compact']) assert.match(start(source), /plan approved; .*2-work\.md.*again/s);
   for (const text of [start('startup', 'n1'), start('clear', 'n2'), start('compact', 'n3')]) {
     assert.match(text, /projector:feature/);
-    assert.match(text, new RegExp(`resume ${folder} --chat n\\d`));
+    assert.match(text, new RegExp(`- ${f.name}: plan approved; 3 scenarios: 2 pass, 1 not checked\\. .*resume ${folder} --chat n\\d`));
   }
-  add(...core.STEPS.map(s => ({ type: 'done', step: s.id })));
+  reload(); add({ type: 'close', branch: `feat/${f.name}` });
   assert.doesNotMatch(start('startup', 'n1'), new RegExp(`resume ${folder} `));
 });
 
 test('review focus 5: two chats, two features', () => {
-  open(); const one = chat; open(); const two = chat; upTo('6');
-  assert.match(say('x').out, /step 6/);
+  open(); const one = chat; open(); const two = chat; approve();
+  assert.match(say('x').out, /plan approved/);
   chat = one;
-  assert.match(say('x').out, /step 1\.1/);
+  assert.match(say('x').out, /not approved/);
   const r = run(['status'], { cwd: root, plugin });
   assert.ok(!r.ok && /--chat/.test(r.lines.join()));
   assert.ok(run(['resume', folder, '--chat', one], { cwd: root, plugin }).ok);
-  assert.match(say('x').out, /step 6/);
+  assert.match(say('x').out, /plan approved/);
   assert.notEqual(one, two);
 });
 
@@ -525,7 +510,7 @@ test('hooks.json through Git Bash, UTF-8 bytes, paths with spaces', () => {
   assert.equal(chatEvents('approve')[0].what, 'release');
   const { hookSpecificOutput: out } = JSON.parse(call('UserPromptSubmit', { prompt: 'Привет, мир' }).stdout);
   assert.equal(out.hookEventName, 'UserPromptSubmit');
-  assert.match(out.additionalContext, /step 1\.1/);
+  assert.match(out.additionalContext, /plan approved.*2-work\.md/);
   assert.equal(events('user').at(-1).text, 'Привет, мир');
   assert.match(JSON.parse(call('SessionStart', { source: 'startup' }).stdout).hookSpecificOutput.additionalContext, /projector:feature/);
   assert.equal(call('PostToolUse', { tool_name: 'Skill', tool_input: { skill: 'ponytail:ponytail', args: 'ultra' }, ...CODER }).stdout, '');
@@ -541,8 +526,9 @@ test('hooks.json through Git Bash, UTF-8 bytes, paths with spaces', () => {
   assert.equal(call('PreToolUse', edit, path.join(base, 'no such folder')).status, 2);
   assert.equal(call('PreToolUse', {}, REAL_PLUGIN, 'not json').status, 2);
 
+  put('plan.md', GOOD);
   const hold = call('SubagentStop', { agent_type: 'projector:checker', last_assistant_message: 'Готово' });
-  put('plan.md', GOOD); approve();
+  approve();
   const held = call('SubagentStop', { agent_type: 'projector:checker', last_assistant_message: 'Готово' }), { decision, reason, ...rest } = JSON.parse(held.stdout);
   assert.deepEqual([hold.status, hold.stdout, held.status, decision, rest], [0, '', 0, 'block', {}]); assert.match(reason, /S1, S2/);
   for (const r of [call('SubagentStop', {}, path.join(base, 'no such folder')), call('SubagentStop', {}, REAL_PLUGIN, 'not json')]) assert.deepEqual([r.status, r.stdout], [1, '']);
@@ -554,34 +540,62 @@ test('hooks.json through Git Bash, UTF-8 bytes, paths with spaces', () => {
 
 // ---- step.js
 
-test('start, resume, order, skip, status, private history', () => {
-  chat = 'steps';
-  for (const args of [['start', 'feature', 'Bad Name'], ['start', 'thing', 'x'], ['start', 'feature'], ['resume', 'nothing'], ['nonsense'], ['done', '1.1']]) assert.equal(go(...args).ok, false, args.join(' '));
+test('start, resume, status, private history', () => {
+  chat = 'nothing-yet';
+  for (const args of [['start', 'feature', 'Bad Name'], ['start', 'thing', 'x'], ['start', 'feature'], ['resume', 'nothing'], ['nonsense'], ['check']]) assert.equal(go(...args).ok, false, args.join(' '));
   assert.equal(run(['start', 'feature', 'x'], { cwd: root, plugin }).ok, false);
   assert.equal(run(['start', 'feature', 'x', '--chat', '../x'], { cwd: root, plugin }).ok, false);
   open('bug');
-  assert.equal(fs.readdirSync(f.dir).some(n => n.endsWith('.bug.md')), false);
-  assert.equal(fs.readdirSync(f.dir).some(n => /^(AGENTS|CLAUDE)\.md$/.test(n)), false, 'the guides are no templates');
-  assert.equal(fs.readFileSync(path.join(f.dir, 'research.md'), 'utf8'), fs.readFileSync(path.join(plugin, 'skills/feature/templates/research.bug.md'), 'utf8'));
-  assert.match(go('done', '1.3').lines.join(), /step 1\.1/);
-  put('requirements.md', '## Promised before\nNone: nothing near it\n');
-  const done = go('done', '1.1');
-  assert.ok(done.ok && !/Warning/.test(done.lines.join()), done.lines.join('\n'));
-  assert.match(done.lines.join(), /step 1\.2/);
-  const history = path.join(plugin, 'history.git');
-  assert.equal(sh(root, `--git-dir=${history}`, 'log', '-1', '--format=%s'), `${f.name}: step 1.1`);
+  assert.deepEqual(fs.readdirSync(f.dir).sort(), ['events.jsonl', 'plan.md', 'proof.md']);
+  assert.equal(fs.readFileSync(path.join(f.dir, 'plan.md'), 'utf8'), fs.readFileSync(path.join(plugin, 'skills/feature/templates/plan.bug.md'), 'utf8'));
+  const history = path.join(plugin, 'history.git'), saved = what => assert.equal(sh(root, `--git-dir=${history}`, 'log', '-1', '--format=%s'), `${f.name}: ${what}`);
+  saved('start');
   assert.match(sh(root, `--git-dir=${history}`, 'ls-files'), /TODOS\.md[^]*events\.jsonl/);
-  reload(); upTo('1.4');
-  assert.equal(go('skip', '1.4').ok, false);
-  assert.equal(go('skip', '1.6', 'why not').ok, false);
-  assert.ok(go('skip', '1.4', 'no', 'screen').ok);
-  assert.equal(events('skip')[0].note, 'no screen');
-  assert.match(go('done', '1.9').lines.join('\n'), /step 1\.5/);
-  assert.doesNotMatch(go('status').lines.join('\n'), /B1/, 'the row of the template is no bug');
-  put('bugs.md', '| Id | Seen | Expected | Test | From | Tries | Status |\n|---|---|---|---|---|---|---|\n| B1 | x | y | MT-7 | run | 0 | open |\n');
-  assert.match(go('status').lines.join('\n'), /1\.4 .*no screen[^]*B1/);
-  open();
-  assert.match(go('skip', '1.4', 'x').lines.join(), /only 1\.5/);
+  const status = () => { const r = go('status'); assert.ok(r.ok, r.lines.join('\n')); return r.lines.join('\n'); };
+  assert.match(status(), /placeholder[^]*Copy: none[^]*not approved.*1-plan\.md/);
+
+  prove(); say('Два потока'); saved('work');
+  assert.doesNotMatch(status(), /plan\.md: /);
+  assert.match(status(), /S1, pass: rest on the row\nS2, not checked: .*\nS3, pass: press Esc\nCopy: .*, branch feat\/.*\nFeature .*plan approved/);
+  const proto = prototype().replace(/\\/g, '/');
+  assert.ok(status().includes(`Copy: ${proto}, branch proto/${f.name}`));
+  fs.renameSync(copy, `${copy}-gone`);
+  assert.doesNotMatch(status(), /branch feat/);
+});
+
+test('where a feature stands', () => {
+  const is = (state, chapter) => { const { out } = say('x'); assert.ok(out.startsWith(`Feature ${f.name}: ${state}. `) && out.includes(`/skills/feature/${chapter}.md`), out); };
+  open(); is('the plan is not approved', '1-plan');
+  prove('feature', GOOD.replace('Checker: no, one line changes', 'Checker: yes'));
+  is("plan approved; 3 scenarios: 2 pass, 1 not checked; no checker's report yet", '2-work');
+  put('proof.md', PROOF.replace('| S1 | pass', '| S1 | FAIL').replace('| S2 | not checked', '| S2 | left by user').replace('| S3 | pass', '| S3 | {{result}}'));
+  reload(); add({ type: 'review', failed: [] });
+  is('plan approved; 3 scenarios: 1 fail, 1 left by user, 1 open', '2-work');
+  put('proof.md', PROOF.replace(/\| S2 \| not.*\n/, ''));
+  is('plan approved; 3 scenarios: 2 pass, 1 open', '2-work');
+  const { dir } = core.lastWork(f), good = 'plan approved; 3 scenarios: 2 pass, 1 open';
+  checked(); is(good, '3-ship');
+  add({ type: 'work', branch: 'proto/x', dir }); is(good, '3-ship');
+  add({ type: 'work', branch: 'release/0.2.0', dir }); is(good, '3-ship');
+  add({ type: 'close', branch: 'release/0.2.0' }); is('merged and closed. Something new gets a new chat', '3-ship');
+  assert.equal(core.isOpen(f), false);
+  add({ type: 'work', branch: 'proto/y', dir }); assert.equal(core.isOpen(f), false);
+  add({ type: 'work', branch: 'fix/later', dir }); assert.equal(core.isOpen(f), true); is(`${good}; no checker's report yet`, '2-work');
+  put('plan.md', GOOD); is('the plan is not approved', '1-plan');
+});
+
+test('a missing or half-written file breaks neither the line of context nor status', () => {
+  prove();
+  const works = () => {
+    approve();
+    assert.match(say('x').out, /^Feature .*: plan approved; /);
+    const r = go('status'); assert.ok(r.ok, r.lines.join('\n'));
+  };
+  for (let i = 0; i < PROOF.length; i += 37) { put('proof.md', PROOF.slice(0, i)); works(); }
+  for (let i = 0; i < GOOD.length; i += 37) { put('plan.md', GOOD.slice(0, i)); works(); }
+  fs.rmSync(path.join(f.dir, 'proof.md')); works();
+  fs.rmSync(path.join(f.dir, 'plan.md'));
+  assert.match(say('x').out, /not approved/); assert.ok(go('status').ok);
 });
 
 test('work: an approved plan, a copy from origin/main, a later branch, found from inside', () => {
@@ -610,41 +624,94 @@ test('check also runs the unit tests in tests/, if there are any', () => {
   assert.deepEqual(unitTests(dir), [['cargo', 'test', '--test', '*']]);
 });
 
-test('review focus 3 and check: failed command, personal data, the tree', () => {
-  open(); work();
-  const check = () => run(['check', '--chat', chat], { cwd: root, plugin });
-  write(copy, 'src/app.rs', 'new\n');
+// Everything `check` asks for.
+function ready() {
+  prove(); skill('ultra');
+  write(copy, 'CHANGELOG.md', 'new\n');
+  put('proof.md', `${PROOF}\n## Guides\n\n- src: nothing new is easy to break\n`);
+}
+const passes = () => { const { ok, lines } = go('check'); assert.ok(ok, lines.join('\n')); return lines.join('\n'); };
+// What it refuses, without what it only tells.
+const refuses = (...whys) => {
+  const { ok, lines } = go('check'), no = lines.filter(l => !/^(Noticed|The whole output of the commands): /.test(l));
+  assert.equal(ok, false); assert.equal(no.length, whys.length, no.join(' / ')); whys.forEach((why, i) => assert.match(no[i], why));
+  return lines.join('\n');
+};
+
+test('check: failed command, personal data, the tree', () => {
+  ready();
   write(copy, 'src/new.rs', 'new\n');
   write(copy, 'Cargo.lock', 'changed by cargo\n');
-  write(copy, 'CHANGELOG.md', 'by the chat\n');
   const index = path.join(core.gitDir(copy), 'index'), real = fs.readFileSync(index);
-  const good = check();
-  assert.ok(good.ok, good.lines.join('\n'));
+  assert.match(passes(), /Noticed: .*README\.md/);
   assert.deepEqual(fs.readFileSync(index), real, 'the real index is untouched');
   assert.match(fs.readFileSync(path.join(f.dir, 'check.log'), 'utf8'), /checked/);
+  assert.equal(sh(root, `--git-dir=${path.join(plugin, 'history.git')}`, 'log', '-1', '--format=%s'), `${f.name}: check`);
   sh(copy, 'add', '-A');
   assert.equal(events('check')[0].tree, sh(copy, 'write-tree'));
 
   for (const secret of [os.userInfo().username, os.homedir().toUpperCase(), os.homedir().replace(/\\/g, '/'), 'private@example.org']) {
     write(copy, 'docs/new.md', `by ${secret}\n`);
-    assert.match(check().lines.join('\n'), /personal data/, secret);
+    assert.match(go('check').lines.join('\n'), /personal data/, secret);
   }
   fs.rmSync(path.join(copy, 'docs/new.md'));
-  assert.ok(check().ok);
+  passes();
   sh(copy, 'commit', '-q', '-m', 'from private@example.org');
-  assert.match(check().lines.join('\n'), /personal data/);
+  refuses(/personal data/);
   sh(copy, 'commit', '-q', '--amend', '-m', 'clean');
-  assert.ok(check().ok);
+  passes();
 
-  const before_ = events('check').length, commands = core.programs.checks;
-  core.programs.checks = [[process.execPath, '-e', 'process.exit(1)'], ['no-such-program']];
-  const bad = check();
-  core.programs.checks = [[process.execPath, '-e', 'fs.writeFileSync("made.txt", "x")']];
-  const moving = check();
-  core.programs.checks = commands;
-  assert.equal(bad.lines.filter(l => /failed/.test(l)).length, 2);
-  assert.match(moving.lines.join('\n'), /while the check ran/);
+  const before_ = events('check').length, [quiet] = core.programs.checks, node = code => [process.execPath, '-e', code];
+  core.programs.checks = [quiet, node('for (let i = 1; i <= 100; i++) console.log("line " + i); process.exit(1)'), ['no-such-program'], quiet];
+  const bad = refuses(/^failed: .*process\.exit/, /^failed: no-such-program \(.*\)$/); // and none of what the others printed
+  assert.match(bad, /^line 100$/m); assert.match(bad, /^line 41$/m); assert.doesNotMatch(bad, /^(line 40|checked)$/m);
+  assert.match(bad, /Noticed: .*README\.md/, 'it also tells when it refuses');
+  core.programs.checks = [node('fs.writeFileSync("made.txt", "x")')];
+  refuses(/while the check ran/);
+  core.programs.checks = [quiet];
   assert.equal(events('check').length, before_);
+});
+
+test('check: an unfinished line, the guides, the changelog', () => {
+  ready();
+  write(copy, 'src/app.rs', 'fn opens_at_once() {}\n// shortcut: only ten rows fit,\n');
+  refuses(/app\.rs:2, shortcut/);
+  post('AskUserQuestion', {}, { tool_response: { answers: { 'Leave "shortcut: only ten rows fit,"?': 'Оставить' } } });
+  passes();
+
+  write(copy, 'docs/new/a.md', 'x\n');
+  refuses(/^docs\/new: .*AGENTS\.md.*CLAUDE\.md/);
+  write(copy, 'docs/new/AGENTS.md', 'x\n'); write(copy, 'docs/new/CLAUDE.md', '@AGENTS.md\n');
+  passes();
+
+  const excuse = (...lines) => put('proof.md', `${PROOF}\n## Guides\n\n${lines.join('\n')}\n`);
+  excuse('- src:', '- src: ', '- tests: x', 'src: x', '- src/a: x'); refuses(/^src: .*AGENTS\.md.*"- src: <reason>"/);
+  write(copy, 'old/a.rs', 'new\n'); excuse('- `src/`: nothing new', '- old/ : x'); passes();
+  excuse(''); write(copy, 'src/AGENTS.md', 'new\n'); write(copy, 'old/AGENT.md', 'new\n'); passes();
+  write(copy, 'AGENTS.md', 'the root\n'); const from = core.treeOf(copy); write(copy, 'build.rs', 'x\n');
+  const root_ = () => core.unready(reload(), { from, tree: core.treeOf(copy), files: ['CHANGELOG.md'] });
+  assert.match(root_().join('\n'), /^\.: .*"- \.: <reason>".*$/); excuse('- `.`: x'); assert.deepEqual(root_(), []);
+
+  sh(copy, 'reset', '-q', 'CHANGELOG.md'); sh(copy, 'checkout', '-q', 'CHANGELOG.md');
+  refuses(/^CHANGELOG\.md/);
+  write(copy, 'CHANGELOG.md', 'new\n'); passes();
+});
+
+test('check: product code needs ponytail and a test that stays, nothing else does', () => {
+  ready();
+  const { branch, dir } = core.lastWork(f), again = () => { reload(); add({ type: 'work', branch, dir }); };
+  const none = PROOF.replace(/\| S3 .*\n/g, '').replace('tests::opens_at_once, MT-7', '-');
+  passes();
+  again(); refuses(/ponytail/);
+  skill('full', CODER); refuses(/ponytail/);
+  skill('ultra', CODER); passes();
+  const guide = '\n## Guides\n\n- src: x\n- .: x\n';
+  put('proof.md', none + guide); refuses(/Kept as/);
+
+  sh(copy, 'checkout', '-q', 'src/app.rs'); write(copy, 'Cargo.lock', 'by cargo\n'); again(); passes();
+  fs.rmSync(path.join(copy, 'src/old.rs')); refuses(/ponytail/, /Kept as/);
+  sh(copy, 'checkout', '-q', 'src/old.rs'); passes();
+  put('proof.md', none.replace('| S1 | pass', '| S1 | fail') + guide); refuses(/S1/);
 });
 
 // ---- What is unfinished
@@ -942,168 +1009,44 @@ test('what check tells without refusing', () => {
   }
 });
 
-// ---- The steps: what passes, and the same without a single thing
+// ---- From beginning to end, with the real templates
 
-test('every step refuses the untouched template', () => {
+test('an untouched template proves nothing, a filled one passes', () => {
   for (const kind of ['feature', 'bug']) {
-    open(kind); upTo('9'); say('yes');
-    for (const id of ['1.1', '1.2', '1.3', '1.4', '1.5', '1.6', '1.7', '1.8', '1.9', '3', '4', '5', '6', '7', '8'])
-      assert.notEqual(missing(id).length, 0, `${kind} ${id}`);
+    open(kind);
+    assert.match(say('Утверждаю план').out, /NOT approved/);
+    say('Два потока'); complete('plan.md');
+    assert.match(say('Утверждаю план').out, /The plan is approved/);
+    assert.match(core.proven(reload()).join('\n'), /placeholder/);
   }
 });
 
-test('a feature and a bug filled in from the templates pass 1.1 to 1.9', () => {
-  for (const kind of ['feature', 'bug']) {
-    open(kind); fillPlanning();
-    for (const { id } of core.STEPS.slice(0, 8)) {
-      say('Two threads');
-      const r = run(['done', id, '--chat', chat], { cwd: root, plugin });
-      assert.ok(r.ok, `${kind} ${id}: ${r.lines.join('\n')}`);
-    }
-  }
-});
+test('one feature from start to close', () => {
+  open(); complete('plan.md'); say('Два потока');
+  assert.match(say('Утверждаю план').out, /approved.*2-work\.md/s);
+  assert.match(go('close').lines.join(), /step\.js work/);
+  assert.ok(go('work').ok); reload(); copy = core.copyOf(f);
+  skill('ultra'); allowed(tool('Edit', { file_path: path.join(copy, 'src/app.rs') }));
+  write(copy, 'src/app.rs', 'fn opens_at_once() {}\n'); write(copy, 'CHANGELOG.md', 'new\n');
+  put('evidence/a.txt', 'x'); change('proof.md', '{{result}} | {{evidence/file}} | {{test or -}}', 'pass | evidence/a.txt | opens_at_once');
+  assert.match(refuses(/^src: /), /src.*AGENTS\.md/);
+  fs.appendFileSync(path.join(f.dir, 'proof.md'), '\n- src: nothing new is easy to break\n');
+  assert.match(passes(), /README\.md/);
+  assert.match(say('x').out, /1 scenarios: 1 pass\. .*3-ship\.md/);
 
-test('planning steps lack a single thing', () => {
-  const lacks = (id, name, from, to, why, kind = 'feature') => {
-    open(kind); fillPlanning(); upTo(id); say('Two threads');
-    assert.deepEqual(missing(id), [], `${kind} ${id}`);
-    change(name, from, to);
-    const m = missing(id);
-    assert.equal(m.length, 1, `${id} ${why}: ${m.join(' / ')}`);
-    assert.match(m[0], why);
-  };
-  lacks('1.1', 'requirements.md', '(source: filled 1)', '', /source/);
-  lacks('1.1', 'requirements.md', 'filled 1 (source', '{{x}} (source', /placeholder/);
-  lacks('1.2', 'requirements.md', 'Was: filled 1', 'Was:', /Was/);
-  lacks('1.2', 'requirements.md', 'Evidence: filled 1', 'Evidence:', /Evidence/, 'bug');
-  lacks('1.3', 'requirements.md', '| R2 |', '| R1 |', /R1.*twice/);
-  lacks('1.3', 'requirements.md', '| R2 | quality', '| R2 | functional', /quality/);
-  lacks('1.3', 'requirements.md', '| R2 | quality', '| R2 | nice', /Kind/);
-  lacks('1.3', 'requirements.md', '| assumption |', '| Claude |', /From/);
-  lacks('1.3', 'requirements.md', '| assumption |', '| |', /From/);
-  lacks('1.3', 'requirements.md', 'functional | filled 1', 'functional | a | b', /cells/);
-  lacks('1.4', 'golden-path.md', 'Undo: filled 1', 'Undo:', /Undo/);
-  lacks('1.6', 'research.md', 'Lower bound: filled 1', 'Lower bound:', /Lower bound/);
-  lacks('1.6', 'research.md', '| C2 |', 'C2', /three/);
-  lacks('1.6', 'research.md', '| C0 |', '| C9 |', /C0/);
-  lacks('1.6', 'research.md', 'filled 1 | measured', 'many | measured', /digit/);
-  lacks('1.6', 'research.md', '| measured |', '| guessed |', /Basis/);
-  lacks('1.6', 'research.md', 'https://example.org', 'somewhere', /link/);
-  lacks('1.6', 'research.md', 'Cause: filled 1', 'Cause:', /Cause/, 'bug');
-  lacks('1.7', 'decisions.md', 'Chosen: Two Threads (Recommended)', 'Chosen: Four threads', /Four threads/);
-  lacks('1.7', 'decisions.md', 'Recommended: filled 1', 'Recommended:', /Recommended/);
-  lacks('1.7', 'decisions.md', '| filled 1 | filled 1 | filled 1 | forecast |', '', /two/);
-  lacks('1.7', 'decisions.md', 'Topic: render', 'Topic: other', /render/);
-  lacks('1.8', 'plan.md', 'R1, R2', 'R1', /R2/);
-  lacks('1.8', 'plan.md', '| T1 |', '| 1 |', /T<number>/);
-  lacks('1.8', 'plan.md', '| R1, R2 | filled 1 |', '| R1, R2 | |', /Test/);
-  lacks('1.9', 'plan.md', '## May get worse\n\nfilled 1', '## May get worse\n', /May get worse/);
-  lacks('1.9', 'plan.md', 'R1 and R2', 'R1', /R2/);
-  lacks('1.9', 'plan.md', 'R1, R2', 'R1', /R2/);
-});
+  const own = `feat/${f.name}`, at = { cwd: copy };
+  allowed(bash('git commit -m "feat: x"', at)); sh(copy, 'add', '-A'); sh(copy, 'commit', '-q', '-m', 'feat: x');
+  allowed(bash(`git push -u origin ${own}`, at)); allowed(bash('gh pr merge 5 --squash'));
 
-test('1.7: a topic not touched keeps its heading, with or without its Topic line', () => {
-  open(); fillPlanning(); upTo('1.7'); say('Two threads');
-  const cards = fs.readFileSync(path.join(f.dir, 'decisions.md'), 'utf8').split(/^(?=## )/m);
-  const template = fs.readFileSync(path.join(plugin, 'skills/feature/templates/decisions.md'), 'utf8').split(/^(?=## )/m);
-  const put2 = body => put('decisions.md', cards.with(2, `${template[2].split('\n')[0]}\n\n${body}\n\n`).join(''));
-  put2('Topic: render\n\nNot touched: nothing is drawn'); assert.deepEqual(missing('1.7'), []);
-  put2('Not touched: nothing is drawn'); assert.deepEqual(missing('1.7'), []);
-  put2('Topic: render\n\nNot touched:'); assert.equal(missing('1.7').length, 1);
-});
-
-test('steps that wait for the user', () => {
-  for (const id of ['1.2', '1.3', '1.4', '1.5', '12.1', '12.2']) {
-    open(); fillPlanning(); say('too early'); upTo(id);
-    assert.match(missing(id).join(), /user/, id);
-    say(id === '12.2' ? 'Выпускай' : 'да');
-    assert.deepEqual(missing(id), [], id);
-  }
-  fs.rmSync(path.join(f.dir, 'mockups/b.html'));
-  assert.match(missing('1.5').join(), /two/);
-});
-
-const RESULTS = rows => put('results.md', `| Id | Closes | Kind | Result | Evidence |\n|---|---|---|---|---|\n${rows}\n`);
-const BUGS = rows => put('bugs.md', `| Id | Seen | Expected | Test | From | Tries | Status |\n|---|---|---|---|---|---|---|\n${rows}\n`);
-
-test('steps 2 to 8: passes, and lacks a single thing', () => {
-  open(); fillPlanning(); upTo('2'); approve();
-  const no = (id, why) => { const m = missing(id); assert.equal(m.length, 1, `${id}: ${m.join(' / ')}`); assert.match(m[0], why); };
-  const yes = id => assert.deepEqual(missing(id), [], id);
-  add({ type: 'code', agent: 'a1', file: 'src/app.rs', sha: 'x' });
-  no('2', /copy/);
-  const r = run(['work', '--chat', chat], { cwd: root, plugin }); assert.ok(r.ok, r.lines.join()); reload(); copy = core.copyOf(f);
-  yes('2');
-  approve(); no('2', /coding agent/);
-  add({ type: 'code', agent: 'a1', file: 'src/app.rs', sha: 'x' }); yes('2');
-
-  upTo('3');
-  write(copy, 'src/app.rs', 'fn opens_at_once() {}\n');
-  RESULTS('| opens_at_once | R1 | code | {{result}} | {{file}} |\n| MT-7 | R2 | manual | | |'); yes('3');
-  RESULTS('| opens_at_once | R1 | code | | |'); no('3', /R2/);
-  RESULTS('| opens | R1 | code | | |\n| MT-7 | R2 | manual | | |'); no('3', /opens/);
-  RESULTS('| opens_at_once | R1 | code | | |\n| MT-8 | R2 | manual | | |'); no('3', /MT-8/);
-  RESULTS('| opens_at_once | R1 | code | | |\n| MT-7 | R2 | by hand | | |'); no('3', /Kind/);
-
-  upTo('4'); put('evidence/a.txt', 'x');
-  const first = '| opens_at_once | R1 | code | pass | evidence/a.txt |\n';
-  RESULTS(`${first}| MT-7 | R2 | manual | not checked | only on the installed copy |`); yes('4');
-  RESULTS(`${first}| MT-7 | R2 | manual | not checked | |`); no('4', /Evidence/);
-  RESULTS(`${first}| MT-7 | R2 | manual | pass | evidence/b.txt |`); no('4', /b\.txt/);
-  RESULTS(`${first}| MT-7 | R2 | manual | pass | ../../../TODOS.md |`); no('4', /TODOS/);
-  RESULTS(`${first}| MT-7 | R2 | manual | good | evidence/a.txt |`); no('4', /Result/);
-
-  upTo('5');
-  put('bugs.md', 'Looked at everything.\n\nNone.\n'); RESULTS(first); yes('5');
-  RESULTS(`${first}| MT-7 | R2 | manual | fail | evidence/a.txt |`); no('5', /MT-7/);
-  BUGS('| B1 | x | y | MT-7 | run | 0 | open |'); yes('5');
-  BUGS('| 1 | x | y | MT-7 | run | 0 | open |'); no('5', /B<number>/);
-  BUGS('| B1 | x | y | MT-7 | run | 0 | closed |'); no('5', /Status/);
-  put('bugs.md', '# Bugs\n'); RESULTS(first); no('5', /None\./);
-
-  upTo('6'); fill('audit.md', []);
-  no('6', /ponytail-audit/);
-  add({ type: 'skill', skill: 'ponytail:ponytail-audit' }); yes('6');
-  put('audit.md', ' \n'); no('6', /empty/);
-
-  upTo('7');
-  BUGS('| B1 | x | y | MT-7 | run | 0 | open |'); no('7', /B1/);
-  add({ type: 'code', agent: 'a1', file: 'src/app.rs', sha: 'x' }); yes('7');
-
-  upTo('8');
-  no('8', /B1 is open/);
-  BUGS('| B1 | x | y | MT-7 | run | 3 | open |'); no('8', /stop and show the user/);
-  BUGS('| B1 | x | y | MT-7 | run | 1 | fixed |'); no('8', /MT-7/);
-  RESULTS(`${first}| MT-7 | R2 | manual | fail | evidence/a.txt |`); no('8', /MT-7/);
-  RESULTS(`${first}| MT-7 | R2 | manual | pass | evidence/a.txt |`); yes('8');
-  BUGS('| B1 | x | y | MT-7 | run | 1 | left by user |'); no('8', /B1/);
-  say('B12 bleibt'); no('8', /B1/);
-  add({ type: 'user', q: 'Leave B1 open?', text: 'yes' }); yes('8');
-  put('bugs.md', 'None.\n'); yes('8');
-});
-
-test('steps 9 to 11: passes, and lacks a single thing', () => {
-  open(); fillPlanning(); work(); upTo('9');
-  const no = (id, why, note) => { const m = missing(id, note); assert.equal(m.length, 1, `${id}: ${m.join(' / ')}`); assert.match(m[0], why); };
-  const yes = (id, note) => assert.deepEqual(missing(id, note), [], id);
-  for (const name of ['README.md', 'README.ru.md']) write(copy, name, 'new\n');
-  no('9', /CHANGELOG\.md/);
-  write(copy, 'CHANGELOG.md', 'new\n'); yes('9');
-  sh(copy, 'checkout', 'README.ru.md'); no('9', /README\.ru\.md/); yes('9', 'nothing new to read');
-
-  put('evidence/a.txt', 'x'); put('bugs.md', 'None.\n');
-  RESULTS('| MT-7 | R1 | manual | pass | evidence/a.txt |');
-  upTo('10');
-  sh(copy, 'commit', '-q', '-am', 'feat: x');
-  no('10', /check/);
-  add({ type: 'check', tree: sh(copy, 'rev-parse', 'HEAD^{tree}') }); yes('10');
-  write(copy, 'docs/x.md', 'x\n'); no('10', /uncommitted/); fs.rmSync(path.join(copy, 'docs/x.md'));
-  RESULTS('| MT-7 | R1 | manual | pass | evidence/none.txt |'); no('10', /none\.txt/);
-
-  upTo('11');
-  const gh = core.programs.gh, answer = state => [process.execPath, '-e', `console.log(JSON.stringify({ state: process.argv[3] === "feat/${f.name}" && "${state}" }))`, '--'];
-  core.programs.gh = answer('OPEN'); no('11', /MERGED/);
-  core.programs.gh = answer('MERGED'); yes('11');
-  core.programs.gh = ['no-such-program']; no('11', /gh/);
-  core.programs.gh = gh;
+  const answer = state => [process.execPath, '-e', `console.log(JSON.stringify({ state: process.argv[3] === "${own}" && "${state}" }))`, '--'];
+  const closes = () => { const { ok, lines } = go('close'); return ok || lines.join('\n'); };
+  assert.match(closes(), /gh/);
+  core.programs.gh = answer('OPEN'); assert.match(closes(), /OPEN/); assert.ok(core.isOpen(reload()));
+  sh(root, 'worktree', 'remove', '--force', copy);
+  core.programs.gh = answer('MERGED'); assert.equal(closes(), true);
+  assert.deepEqual(events('close').map(e => e.branch), [own]);
+  assert.ok(go('resume', folder).ok); assert.match(say('x').out, /closed/); assert.match(go('status').lines.join('\n'), /Copy: none/);
+  allowed(bash(`git push origin --delete ${own}`));
+  assert.ok(go('work', `fix/${f.name}`).ok);
+  assert.match(say('x').out, /plan approved.*2-work\.md/s);
 });

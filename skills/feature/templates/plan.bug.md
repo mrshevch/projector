@@ -1,0 +1,45 @@
+# Plan
+
+Look: {{unchanged, or the mockup the user chose: mockups/<file>}}
+Checker: {{yes, or: no, <reason>}}
+
+## Goal
+
+Was: {{what happens today, and since when}}
+Will be: {{what happens instead}}
+
+## Cause
+
+{{the line or condition, and the evidence that it is this one: a file in this folder, a measurement, a trial change}}
+
+## Promised before
+
+- {{the promise this bug breaks, and what must not break with the repair}} (source: {{file:line, link or output}})
+
+## Scenarios
+
+`S1` is the bug itself: the steps that show it, and what should be seen. `From`: `user` = the user said it; `assumption` = Claude filled it in.
+
+| Id | Do | See | From |
+|---|---|---|---|
+| S1 | {{the exact steps that show the bug}} | {{what should be seen instead}} | {{user or assumption}} |
+
+## Your decisions
+
+`Chosen` repeats the user's answer letter for letter. Only one way to repair it: replace the table by `None: <reason>`.
+
+| Id | Question | Chosen | Instead of |
+|---|---|---|---|
+| D1 | {{what had to be decided}} | {{the user's answer}} | {{what was rejected, and why}} |
+
+## Decided by Claude
+
+- {{what}}: {{why, and what was rejected}}
+
+## May get worse
+
+{{memory, time, size, habits: numbers, measured or forecast}}
+
+## Will not be
+
+{{what one could expect and does not get}}
