@@ -23,8 +23,8 @@ At least one test per requirement.
 
 - Logic: a code test that fails without the change. Let the agent show both: failing before, passing after.
 - Screen, mouse, keyboard, time: a manual test. "Manual" means on the real screen, not "by the user": you run it with a script.
-  Tests belong to the project, not to this skill: where they lie, how they are written and how they are run is said in the
-  project's own guides (`AGENT.md`, `docs/AGENT.md`, `tests/`). Ids are permanent and never used twice.
+  It is part of the project, not of this skill: description and script go into the copy, where the project's own guides say
+  (`AGENT.md`, `docs/AGENT.md`, `tests/` if it exists). They also say how it is run. Ids are permanent and never used twice.
 
 A manual test says: id, feature, what must be prepared, exact steps, the expected result with a number or a picture, who runs it.
 

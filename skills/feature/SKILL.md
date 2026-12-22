@@ -68,8 +68,10 @@ Finish a step with `node "<step.js>" done <step>`. It prints what is missing or 
    approved, ask nothing except where the workflow stops.
 7. **Leaving the plan.** Something turns out different from the plan: stop, show a card, change `plan.md`, get "Утверждаю план" again.
    The lock notices a changed plan by itself.
-8. **Nothing extra.** Do not add or repair anything outside the plan. List what you find elsewhere for the user.
-9. **Results as they are.** "Passed" needs output or a screenshot from this chat. "Within the limit" is not "best". What only a person
+8. **Manual tests are part of the project, not of this skill.** Descriptions and scripts lie in the project's repository, in its
+   branch, by its rules (`AGENT.md` there says where). Nothing of them is kept in the skill's folder.
+9. **Nothing extra.** Do not add or repair anything outside the plan. List what you find elsewhere for the user.
+10. **Results as they are.** "Passed" needs output or a screenshot from this chat. "Within the limit" is not "best". What only a person
    can check is "not checked", with the reason.
 
 ## Where to stop and wait

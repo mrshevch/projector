@@ -60,7 +60,8 @@ invented facts, no skipped step. **[user]**
   to them; the rest is only shown. **[assumption]**
 - C8. Fixes, again only with ponytail ultra; then the bugs are checked by hand again, and what is left is fixed again.
   **[user]** Until the list is empty; after three failed attempts at one bug Claude stops and asks. **[assumption]**
-- C9. Descriptions and scripts of manual tests are public in the repository; plans stay in `specs/`. **[user]**
+- C9. Descriptions and scripts of manual tests are public in the repository; plans stay in `specs/`. **[user]** They are part of the
+  project and lie in the project, not in the skill. **[user]**
 
 ## Steps 9-12. Documents, GitHub, release
 

@@ -104,6 +104,7 @@ changed, ask again. The approved plan is also the permission to commit, push and
 
 ## A bug
 
-Step 1.1 as above. 1.2: describe the bug, write its manual test and run it: it must show the bug before anything is repaired. A bug
+Step 1.1 as above. 1.2: describe the bug, write its manual test and run it: it must show the bug before anything is repaired. There is
+no copy yet, so the test stands under `## Bug` with the project's next free id; step 3 puts it into the project. A bug
 that does not show is not "fixed": ask for more detail. 1.3: how it should be. 1.4 and 1.5 only if the fix changes a screen,
 otherwise `skip`. 1.6: the cause with proof. 1.7: a card if there is more than one way. 1.8 and 1.9 as above.

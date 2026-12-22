@@ -1,6 +1,7 @@
 # The workflow of TrueStart
 
 Status: **frozen 2026-12-22, approved by the user** ("Замораживаем"). A change needs the user's word.
+Changed on their word the same day: step 3, manual tests are part of the project.
 `*` marks what Claude proposed and the user approved with the whole; everything else comes from the user (`requirements.md`).
 
 ## Rules for every step
@@ -62,8 +63,9 @@ one way to fix it; the plan and its approval. 1.4-1.6 only if the fix changes th
 
 - At least one test per requirement.* Logic: a code test that fails without the change. Screen, mouse, keyboard: a manual
   test.
-- A manual test has an id, feature, origin, who runs it, preparation, steps, expected result; public in the repository with
-  its script.
+- A manual test has an id, feature, origin, who runs it, preparation, steps, expected result.
+- Manual tests are part of the project, not of the skill. Descriptions and scripts lie in the project's repository and are public
+  with it; the skill holds none and only says when one is written and run.
 
 ## Step 4. Run
 
