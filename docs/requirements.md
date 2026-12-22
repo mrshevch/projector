@@ -30,6 +30,8 @@ invented facts, no skipped step. **[user]**
   `AGENTS.md` everywhere, also where a project says `AGENT.md` today. **[user]**
 - G11. Apple's guidelines for graphics and design are part of the plugin, after the example of https://github.com/dickwu/apple-design-skill, as a skill of
   their own. **[user]** Said 2026-12-22. In the panel Windows wins where the two disagree, speed goes before decoration, no lock checks design. **[assumption]**
+- G12. A release has a skill of its own: it runs the audit of ponytail and all tests, makes the changes, checks again and raises the version. Work with the repository and the documents is
+  taken from `feature`. **[user]** Said 2026-12-22. Must fix and Should fix are repaired, Nice to have is only listed; the second round is one round. **[assumption]**
 
 ## Step 1. Brainstorm: the most important step, the quality of the code comes from it [user]
 

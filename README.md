@@ -17,6 +17,8 @@ Between the gates Claude is free: it chooses the order, tries prototypes, writes
 
 A second skill, `projector:apple-design`, holds the design rules: Apple's guidelines translated to Windows, for the panel and the site. Claude loads it when the look changes; you can also ask for a review: "Проверь дизайн сайта". No lock checks design, you judge it.
 
+A third skill, `projector:release`, gets the whole project ready for a release: "Подготовь релиз". Claude audits all of the code, runs every test, shows you in a plan what it wants to repair, repairs it, runs everything again and raises the version. The gates and phrases are the same.
+
 ## Installation
 
 You need, on Windows:
