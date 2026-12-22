@@ -229,13 +229,20 @@ function guides(copy, { from, tree } = changes(copy)) {
 // ---- The shell line
 
 // The commands of a shell line, each a list of words without quotes and redirections, and "(" and ")" where a subshell begins and ends.
-// shortcut: a text is read, not run: variables, aliases, `cd -`, `popd`, `bash <<EOF` and scripts stay unseen, when Claude slips through that way
+// `vars`: a Map that collects the variables the line sets to a plain text, and puts them in. Without it they stay as they are written.
+// shortcut: a text is read, not run: other variables, aliases, `cd -`, `popd`, `bash <<EOF` and scripts stay unseen, when Claude slips through that way
 // for real refuse that form.
-function split(text, bash) {
+function split(text, bash, vars) {
   text = text
     .replace(/(?<!<)<<-?\s*(['"]?)(\w+)\1(.*)\n(?:[^]*?\n)?\s*\2[ \t]*(?=[\r\n)]|$)/g, '$3') // the body of a heredoc is data
     .replace(/@(['"])\r?\n[^]*?\n\1@/g, "''"); // so is a here-string of PowerShell
-  const all = [], escape = bash ? '\\' : '`';
+  const all = [], escape = bash ? '\\' : '`', NAME = /\$(?:\{(\w+)\}|(\w+)\b(?!\s*=))/y; // PowerShell sets `$name = ...`
+  // The value of the variable that is named at `i`, and the end of its name.
+  const variable = i => {
+    NAME.lastIndex = i;
+    const name = vars && NAME.exec(text), value = name && vars.get((name[1] ?? name[2]).toLowerCase());
+    return value && { value, end: NAME.lastIndex - 1 };
+  };
   let words = [], word = null, dropped = false;
   const endWord = () => {
     if (word !== null && !dropped) words.push(word);
@@ -245,7 +252,10 @@ function split(text, bash) {
   const endCommand = () => {
     endWord();
     dropped = false;
-    if (words.length) all.push(words);
+    const sets = (words[1] === '=' && words.length === 3 ? [words.join('')] : words.filter(w => !/^(export|then|else|do)$/.test(w)))
+      .map(w => /^\$?(\w+)=([^$`]+)$/.exec(w));
+    if (vars && sets.every(Boolean)) for (const [, name, value] of sets) vars.set(name.toLowerCase(), value);
+    else if (words.length) all.push(words);
     words = [];
   };
   for (let i = 0; i < text.length; i++) {
@@ -257,11 +267,13 @@ function split(text, bash) {
     } else if (c === '"') {
       let quoted = '';
       for (i++; i < text.length && text[i] !== '"'; i++) {
+        const known = variable(i);
         if (text[i] === escape && (!bash || '"\\$`\n'.includes(text[i + 1]))) i++;
-        quoted += text[i] ?? '';
+        quoted += known ? known.value : text[i] ?? '';
+        i = known?.end ?? i;
       }
       const inner = quoted.indexOf('$(');
-      if (inner >= 0) all.push(['('], ...split(quoted.slice(inner + 2, quoted.lastIndexOf(')')), bash), [')']);
+      if (inner >= 0) all.push(['('], ...split(quoted.slice(inner + 2, quoted.lastIndexOf(')')), bash, vars), [')']);
       word = (word ?? '') + quoted;
     } else if (c === escape) {
       i++;
@@ -285,6 +297,14 @@ function split(text, bash) {
       i = end < 0 ? text.length : end;
     } else if (c === '}') {
       endCommand();
+    } else if (variable(i)) {
+      const { value, end } = variable(i);
+      // Only bash makes several words of a value.
+      for (const [n, part] of (bash ? value.split(/\s+/) : [value]).entries()) {
+        if (n) endWord();
+        if (part) word = (word ?? '') + part;
+      }
+      i = end;
     } else {
       word = (word ?? '') + c;
     }
@@ -297,10 +317,10 @@ const BEFORE = /^(\w+=.*|if|then|else|elif|do|while|until|!|time|env|command|exe
 const START = /^(start-process|saps|start|invoke-item|ii)$/;
 const baseName = word => slash(word).split('/').pop().toLowerCase().replace(/\.(exe|cmd|bat)$/, '');
 
-// Every command a shell line starts: { name, args, dir }, `dir` being the folder it runs in.
-function commandsOf(text, bash, dir) {
+// Every command a shell line starts: { name, args, dir }, `dir` being the folder it runs in. `vars`: see split.
+function commandsOf(text, bash, dir, vars) {
   const all = [], outer = [];
-  for (let words of split(text, bash)) {
+  for (let words of split(text, bash, vars)) {
     // A `cd` in ( ) ends with it.
     if (words[0] === '(') outer.push(dir);
     if (words[0] === ')') dir = outer.pop() ?? dir;
@@ -316,7 +336,7 @@ function commandsOf(text, bash, dir) {
     } else if (START.test(name)) {
       inner = args.filter(a => /\s/.test(a));
     }
-    for (const line of inner) all.push(...commandsOf(line, /sh$|eval/.test(name) && name !== 'pwsh', dir));
+    for (const line of inner) all.push(...commandsOf(line, /sh$|eval/.test(name) && name !== 'pwsh', dir, vars));
     all.push({ name, args, dir });
   }
   return all;
@@ -370,7 +390,7 @@ function ghCall(args) {
 
 // The program of TrueStart a command starts, by itself or through Start-Process or cargo: its name, or undefined.
 function launched({ name, args }) {
-  if (name === 'cargo' && args[0] === 'run') return PROGRAM;
+  if (name === 'cargo' && /^r(un)?$/.test(args[0])) return PROGRAM;
   return (START.test(name) ? args.map(baseName) : [name]).find(n => n === PROGRAM || SETUP.test(n));
 }
 
@@ -399,8 +419,14 @@ function mentionsLocks(text, { plugin }) {
 // Whether a tool call goes on: { refuse: the reason, uses: the approvals it uses up }.
 // `state`: { root, plugin, chat, f }, f being the feature of the chat or undefined.
 function decide(input, state) {
-  const uses = [];
-  return { refuse: refusal(input, state, uses), uses };
+  const { tool_name, tool_input = {}, cwd } = input, shell = tool_input.command;
+  const read = vars => typeof shell === 'string' ? commandsOf(shell, /^(Bash|Monitor)$/.test(tool_name), tool_input.cwd ?? cwd, vars) : [];
+  const judge = commands => { const uses = []; return { refuse: refusal(input, state, commands, uses), uses }; };
+  const written = read(), filled = read(new Map()), first = judge(written);
+  // What is refused as it is written stays refused, so a variable read wrongly lets nothing through.
+  if (first.refuse || JSON.stringify(filled) === JSON.stringify(written)) return first;
+  const second = judge(filled);
+  return second.refuse || second.uses.length > first.uses.length ? second : first;
 }
 
 // The tree of a commit, null if git cannot read it.
@@ -408,7 +434,9 @@ function treeAt(dir, commit) {
   try { return git(dir, ['rev-parse', '--verify', `${commit}^{tree}`]); } catch { return null; }
 }
 
-function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, uses) {
+const NOT_FOR_AGENTS = 'Not for an agent: commits, branches, GitHub and starting TrueStart belong to the chat, so report what is needed. Somebody else\'s code is read outside this project.';
+
+function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, commands, uses) {
   const { root, plugin, chat, f } = state;
   const step = `node "${slash(plugin)}/locks/step.js"`;
 
@@ -417,7 +445,6 @@ function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, uses) {
   const fileTool = /^(Edit|Write|NotebookEdit)$/.test(tool_name);
   const file = fileTool && toPath(cwd, tool_input.file_path ?? tool_input.notebook_path ?? '');
   const shell = typeof tool_input.command === 'string' && tool_input.command;
-  const commands = shell ? commandsOf(shell, tool_name === 'Bash', tool_input.cwd ?? cwd) : [];
 
   if (fileTool && guarded(file, state)) return LOCKS;
   if (shell && mentionsLocks(shell, state)) return `${LOCKS} The one command allowed: ${step} ...`;
@@ -453,12 +480,16 @@ function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, uses) {
   if (unlocked(chat)) return;
 
   if (fileTool && product(root, file)) return codeRefusal(file, { f, step, who: agent_id || chat.id });
+  if (/__set_auto_merge$/.test(tool_name)) {
+    if (agent_id) return NOT_FOR_AGENTS;
+    if (tool_input.enabled !== false) return 'GitHub would merge later what no check has seen. Wait until the checks are green, then: gh pr merge <number> --squash --match-head-commit <sha>.';
+  }
   for (const c of commands) {
     const { sub, args, dir } = c.name === 'git' ? gitCall(c) : {};
     const merge = c.name === 'gh' && ghCall(c.args).topic === 'pr' && ghCall(c.args).action === 'merge';
     const branches = sub === 'push' ? pushed(args).branches : [];
-    if (agent_id && (c.name === 'gh' || launched(c) || sub === 'push' || (/^(commit|tag|merge|rebase|reset|checkout|switch|stash)$/.test(sub) && inside(root, dir) !== null)))
-      return 'Not for an agent: commits, branches, GitHub and starting TrueStart belong to the chat, so report what is needed. Somebody else\'s code is read outside this project.';
+    if (agent_id && (c.name === 'gh' || launched(c) || sub === 'push' || (/^(commit|tag|merge|rebase|reset|checkout|switch|stash|cherry-pick|revert|pull|am|restore|clean)$/.test(sub) && inside(root, dir) !== null)))
+      return NOT_FOR_AGENTS;
     if (agent_id || (sub !== 'commit' && !merge && !branches.length)) continue;
     if (!f) return `No feature is open in this chat, so nothing is committed or pushed. Start or resume one: ${step} start|resume ...`;
     if (sub === 'push') {
@@ -478,9 +509,11 @@ function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, uses) {
     if (sub === 'commit' && inside(copy, dir) === null) return `Commit in the feature's copy: git -C "${slash(copy)}" commit ...`;
     const lacks = proven(f);
     if (lacks.length) return `Not everything is proven. Repair this, then ${step} check --chat ${chat.id}\n${lacks.join('\n')}`;
-    // shortcut: that the pull request is this branch is not checked, a lock starts no slow program, the end of the feature looks at the right one.
-    if ((sub === 'commit' ? treeOf(copy) : git(copy, ['rev-parse', 'HEAD^{tree}'])) !== lastCheck(f))
-      return `The files are not the ones that passed the last check. Run it again: ${step} check --chat ${chat.id}`;
+    const [tree, head] = sub === 'commit' ? [treeOf(copy)] : git(copy, ['rev-parse', 'HEAD^{tree}', 'HEAD']).split('\n');
+    if (tree !== lastCheck(f)) return `The files are not the ones that passed the last check. Run it again: ${step} check --chat ${chat.id}`;
+    // GitHub then refuses a pull request that holds anything else.
+    if (merge && !c.args.some((a, i) => a === `--match-head-commit=${head}` || (a === '--match-head-commit' && c.args[i + 1] === head)))
+      return `Merge exactly what the last check has seen: add --match-head-commit ${head} to gh pr merge, written out. If GitHub then refuses, the pull request holds something else: push first.`;
   }
 }
 

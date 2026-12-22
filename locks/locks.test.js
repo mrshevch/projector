@@ -118,6 +118,18 @@ test('shell lines are taken apart', () => {
   assert.deepEqual(names("git commit -m @'\ngit push --force\n'@", false), ['git commit -m ']);
 });
 
+test('a variable set in the same line is put in, everything else stays as it is written', () => {
+  const names = (text, isBash = true) => core.commandsOf(text, isBash, 'C:/x', new Map()).map(p => [p.name, ...p.args].join('|')), GH = 'C:/Program Files/GitHub CLI/gh.exe';
+  for (const c of [`GH="${GH}"; "$GH" pr merge`, `export GH='${GH}' && "\${GH}" pr merge`, 'GH=/c/Program\\ Files/GitHub\\ CLI/gh.exe\n"${GH}" pr merge',
+    'if true; then GH=gh; fi; $GH pr merge', 'D="C:/Program Files"; GH="$D/GitHub CLI/gh.exe"; "$GH" pr merge', 'C="gh pr merge"; $C', 'C="gh pr merge"; bash -c "$C"', 'C="gh pr merge"; eval "$C"'])
+    assert.ok(names(c).includes('gh|pr|merge'), `${c}: ${names(c)}`);
+  for (const c of [`$gh = "${GH}"; & $gh pr merge`, `$gh='${GH}'; & $GH pr merge`, `$gh = "x"; $gh = "${GH}"; & $gh pr merge`]) assert.ok(names(c, false).includes('gh|pr|merge'), `${c}: ${names(c, false)}`);
+  assert.deepEqual(names('B=main; git push origin "HEAD:$B" x$B/y \\$B \'$B\''), ['git|push|origin|HEAD:main|xmain/y|$B|$B']);
+  for (const [c, is] of [['git push origin "$B"', 'git|push|origin|$B'], ['B=$(git branch --show-current); git push origin "$B"', 'git|push|origin|$B'], ['B="$A"; git push origin "$B"', 'git|push|origin|$B'], ['B="`git branch`"; git push origin "$B"', 'git|push|origin|$B'],
+    ['B=main git push origin "$B"', 'git|push|origin|$B'], ['for f in a b; do echo "$f"; done', 'echo|$f'], ['X=1 cargo test', 'cargo|test'], ["M='say \"git push\"; git push'; echo \"$M\"", 'echo|say "git push"; git push']])
+    assert.equal(names(c).find(n => /^(git\|push|echo|cargo)/.test(n)), is, c);
+});
+
 test('paths: slashes, /c/, dots, letter case', () => {
   const file = path.join(root, 'src', 'app.rs');
   const slash = file.replace(/\\/g, '/');
@@ -169,12 +181,15 @@ const NEVER = ['git push origin main', 'git push origin feat/x:main', 'git push 
   'git --attr-source HEAD --super-prefix x/ push origin main', 'git status && git push origin main 2>&1 | tail',
   'cd src; git push -f origin v1.2.3', '"C:/Program Files/Git/cmd/git.exe" push origin main', 'bash -c "git push origin main"',
   'gh pr merge 5 --squash --admin', 'gh api -X POST repos/a/b', 'gh api --method=DELETE repos/a/b', 'gh api repos/a/b -f x=y', 'gh api repos/a/b --input f.json',
-  'gh api graphql -F query=@x'];
+  'gh api graphql -F query=@x', 'GH="C:/Program Files/GitHub CLI/gh.exe"; "$GH" pr merge 5 --admin', 'A=--admin; gh pr merge 5 $A', 'B=main; git push origin "$B"', 'B=main; git push origin "HEAD:${B}"',
+  'B=feat/x; false && B=main; git push origin "$B"', 'export P="push origin main"; git $P', 'M=POST; gh api -X "$M" repos/a/b'];
 const ORDINARY = ['git log --grep commit', 'git status', 'git diff main', 'git log origin/main..HEAD', 'cargo test', 'grep -rn -- "--install" src', 'sha256sum TrueStart-Setup.exe',
   'gh run view 1 --log', 'gh pr view 5', 'gh pr create --title "git push --force" --body x', 'gh release view v1.2.3', 'gh release download v1.2.3 -p TrueStart-Setup.exe',
   'gh api repos/a/b', 'gh api -X GET search/issues -f q=x', 'git fetch origin main', 'git worktree list', 'git merge origin/main', 'git merge-base HEAD origin/main', 'git stash list',
   'echo "git push --force"', "cat > notes.md <<'EOF'\ngit push origin main\ntruestart.exe --install\nEOF", 'truestart.exe --status', 'git show HEAD^{tree}',
-  'curl -LO https://example.org/TrueStart-Setup-0.1.0.exe', 'ls "C:/Program Files/TrueStart/unins000.exe"', 'python tests/manual/run.py MT-7', 'cargo run', 'rg "git commit" docs'];
+  'curl -LO https://example.org/TrueStart-Setup-0.1.0.exe', 'ls "C:/Program Files/TrueStart/unins000.exe"', 'python tests/manual/run.py MT-7', 'cargo run', 'rg "git commit" docs',
+  'for f in src/*.rs; do echo "$f"; done', 'PATH="$PATH:/c/Program Files/GitHub CLI" gh pr view 5', 'X=1 cargo test', 'GH="C:/Program Files/GitHub CLI/gh.exe"; "$GH" pr view 5 && "$GH" pr checks 5',
+  'B=main; git fetch origin "$B" && git log "$B..HEAD"', 'M=\'say "git push --force"; git push origin main\'; echo "$M"', '$gh = "C:\\Program Files\\GitHub CLI\\gh.exe"; & $gh pr view 5'];
 
 test('3, 4. never, not even without locks', () => {
   open();
@@ -190,7 +205,8 @@ test('ordinary commands pass, also in a new chat and in a new copy', () => {
 test('5. publishing needs one "Выпускай" each time', () => {
   open();
   const publish = ['git push origin v1.2.3', 'git push --tags', 'git push origin --tags', 'git push origin refs/tags/x', 'git push origin tag v1.2.3', 'gh release create v1.2.3',
-    'gh release edit v1.2.3 --draft=false', 'gh release delete v1.2.3', 'gh release upload v1.2.3 x', 'gh workflow run release.yml'];
+    'gh release edit v1.2.3 --draft=false', 'gh release delete v1.2.3', 'gh release upload v1.2.3 x', 'gh workflow run release.yml',
+    'GH=gh; "$GH" release create v1.2.3', 'T=v1.2.3; gh release create "$T"'];
   for (const c of publish) {
     refused(bash(c), /Выпускай/);
     say('Выпускай');
@@ -207,7 +223,8 @@ test('6. installing needs one "Устанавливай" each time', () => {
   for (const [t, command] of [['Bash', './target/release/truestart.exe --install'], ['Bash', '"/c/Program Files/TrueStart/truestart.exe" --uninstall'], ['Bash', './TrueStart-Setup.exe /SILENT'],
     ['PowerShell', '& "C:\\x y\\TrueStart-Setup-0.2.0.exe"'], ['PowerShell', '& "C:\\Program Files\\TrueStart\\unins000.exe" /SILENT'], ['Bash', 'cargo run --release -- --install'],
     ['PowerShell', 'Start-Process -FilePath "C:\\x\\truestart.exe" -ArgumentList "--install" -Verb RunAs -Wait'], ['PowerShell', 'Start-Process .\\TrueStart-Setup.exe'],
-    ['PowerShell', 'Start-Process pwsh -Verb RunAs -ArgumentList "-Command & \'C:\\x\\truestart.exe\' --install"'], ['Bash', 'cmd //c "truestart.exe --install"']]) {
+    ['PowerShell', 'Start-Process pwsh -Verb RunAs -ArgumentList "-Command & \'C:\\x\\truestart.exe\' --install"'], ['Bash', 'cmd //c "truestart.exe --install"'],
+    ['Bash', 'P=./target/release/truestart.exe; "$P" --install'], ['PowerShell', '$p = "C:\\x y\\TrueStart-Setup-0.2.0.exe"; & $p']]) {
     refused(tool(t, { command }), /Устанавливай/);
     say('Устанавливай');
     allowed(tool(t, { command }));
@@ -291,12 +308,16 @@ test('8. commit: the copy, the proof, the checked files', () => {
 
 test('9. push and merge: what check has seen', () => {
   prove();
-  const own = `feat/${f.name}`, push = `git push -u origin ${own}`, merge = 'gh pr merge 5 --squash --delete-branch', at = { cwd: copy };
+  const own = `feat/${f.name}`, push = `git push -u origin ${own}`, at = { cwd: copy };
   const save = message => { sh(copy, 'add', '-A'); sh(copy, 'commit', '-q', '-m', message); return sh(copy, 'rev-parse', 'HEAD^{tree}'); };
-  const first = save('first');
+  const first = save('first'), head = () => sh(copy, 'rev-parse', 'HEAD'), merging = more => `gh pr merge 5 --squash --delete-branch ${more}`;
+  let merge = merging(`--match-head-commit ${head()}`);
   refused(bash(push), /check/); refused(bash(merge), /check/);
   checked(first);
-  allowed(bash(merge));
+  allowed(bash(merge)); allowed(bash(merging(`--match-head-commit=${head()}`))); allowed(bash(`GH="C:/Program Files/GitHub CLI/gh.exe"; "$GH" ${merge.slice(3)}`));
+  for (const more of ['', '--match-head-commit', `--match-head-commit ${head().slice(0, 7)}`, `--match-head-commit ${sh(root, 'rev-parse', 'origin/main')}`, `--subject ${head()}`, '--match-head-commit "$(git rev-parse HEAD)"'])
+    refused(bash(merging(more)), new RegExp(`add --match-head-commit ${head()}\\b.*push`));
+  refused(bash('GH="C:/Program Files/GitHub CLI/gh.exe"; "$GH" pr merge 5'), /--match-head-commit/);
   for (const c of [push, `git -C "${copy}" push -u origin ${own}`, `git push origin ${own}:refs/heads/${own} 2>&1 | tail -3`, `git -C "${copy}" push origin HEAD:${own}`]) allowed(bash(c));
   allowed(bash(`git push origin HEAD:${own}`, at)); refused(bash(`git push origin HEAD:${own}`), /check/);
   for (const c of [`git -C "a b" push origin ${own}`, 'git push origin feat/none', `git push origin "$B:${own}"`]) { refused(bash(c), /check/); assert.doesNotMatch(bash(c).err, /broken/); }
@@ -315,9 +336,10 @@ test('9. push and merge: what check has seen', () => {
   allowed(bash(`git push origin ${own} v1.2.3`));
   assert.equal(chatEvents('used').length, 1, 'a refusal uses nothing up');
 
-  write(copy, 'docs/new.md', 'x\n'); const second = save('second');
+  write(copy, 'docs/new.md', 'x\n'); const second = save('second'), before_ = merge;
+  merge = merging(`--match-head-commit ${head()}`);
   refused(bash(push), /check/); refused(bash(`git push -odd origin ${own}`), /check/); refused(bash(merge), /check/);
-  checked(second); allowed(bash(push)); allowed(bash(merge));
+  checked(second); allowed(bash(push)); allowed(bash(merge)); refused(bash(before_), /--match-head-commit/);
   sh(copy, 'reset', '-q', '--hard', 'HEAD~1');
   allowed(bash(push)); refused(bash(merge), /check/);
   sh(copy, 'reset', '-q', '--hard', 'HEAD@{1}');
@@ -334,11 +356,23 @@ test('9. push and merge: what check has seen', () => {
   allowed(bash('git push origin feat/none')); allowed(bash(merge));
 });
 
+test('4. a merge that GitHub makes later is refused, a command in Monitor is one like all others', () => {
+  open();
+  const auto = (enabled, who) => tool('mcp__ccd_pr__set_auto_merge', { enabled, url: 'x' }, who);
+  refused(auto(true), /gh pr merge.*--match-head-commit/); refused(auto(undefined), /gh pr merge/); allowed(auto(false));
+  refused(auto(true, CODER), /chat/); refused(auto(false, CODER), /chat/);
+  const monitor = command => tool('Monitor', { command, description: 'x' });
+  refused(monitor('git push origin main'), /never/i); refused(monitor('git push origin ma\\in'), /never/i); refused(monitor('git commit -m x'), /no copy/);
+  allowed(monitor('gh pr checks 5 --watch')); allowed(tool('Monitor', { ws: { url: 'wss://x' } }));
+  say('Сними замки');
+  allowed(auto(true)); refused(monitor('git push origin main'), /never/i);
+});
+
 test('10. what an agent may not run', () => {
   open(); work();
   for (const who of [CODER, OTHER]) {
     for (const c of ['gh pr view 5', 'git commit -m x', 'git push origin feat/x', 'git tag', 'git merge x', 'git rebase x', 'git reset --hard', 'git checkout -- src', 'git switch x', 'git -C "a b" stash',
-      'cargo run', 'cargo run --release', './target/debug/truestart.exe', 'Start-Process truestart.exe']) refused(bash(c, who), /chat/);
+      'git cherry-pick x', 'git revert HEAD', 'git pull', 'git am x', 'git restore .', 'git clean -fd', 'cargo r', 'GH=gh; "$GH" pr view 5', 'cargo run', 'cargo run --release', './target/debug/truestart.exe', 'Start-Process truestart.exe']) refused(bash(c, who), /chat/);
     for (const c of ['git status', 'git diff', 'git log --grep commit', 'git show HEAD', 'cargo test', 'cargo clippy --all-targets -- -D warnings', 'grep -rn truestart.exe src']) allowed(bash(c, who));
     const outside = { ...who, cwd: base };
     for (const c of ['git checkout x', 'git commit -m x', 'git stash']) allowed(bash(c, outside));
@@ -535,7 +569,7 @@ test('hooks.json through Git Bash, UTF-8 bytes, paths with spaces', () => {
   for (const [agent, runs] of [['projector:checker', true], ['checker', true], ['projector:coder', false], ['fact-checker', false]])
     assert.equal(new RegExp(hooks.SubagentStop[0].matcher).test(agent), runs, agent);
   const matcher = new RegExp(`^(${hooks.PreToolUse[0].matcher})$`);
-  for (const t of ['Edit', 'NotebookEdit', 'PowerShell', 'mcp__terminal__run_in_terminal', 'mcp__scheduled-tasks__create_scheduled_task']) assert.match(t, matcher);
+  for (const t of ['Edit', 'NotebookEdit', 'PowerShell', 'Monitor', 'mcp__ccd_pr__set_auto_merge', 'mcp__terminal__run_in_terminal', 'mcp__scheduled-tasks__create_scheduled_task']) assert.match(t, matcher);
 });
 
 // ---- step.js
@@ -1036,7 +1070,7 @@ test('one feature from start to close', () => {
 
   const own = `feat/${f.name}`, at = { cwd: copy };
   allowed(bash('git commit -m "feat: x"', at)); sh(copy, 'add', '-A'); sh(copy, 'commit', '-q', '-m', 'feat: x');
-  allowed(bash(`git push -u origin ${own}`, at)); allowed(bash('gh pr merge 5 --squash'));
+  allowed(bash(`git push -u origin ${own}`, at)); allowed(bash(`gh pr merge 5 --squash --match-head-commit ${sh(copy, 'rev-parse', 'HEAD')}`));
 
   const answer = state => [process.execPath, '-e', `console.log(JSON.stringify({ state: process.argv[3] === "${own}" && "${state}" }))`, '--'];
   const closes = () => { const { ok, lines } = go('close'); return ok || lines.join('\n'); };
