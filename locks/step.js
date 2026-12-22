@@ -51,7 +51,7 @@ const COMMANDS = {
     if (known && fs.existsSync(copy)) return [`Branch ${branch} has its copy: ${core.slash(copy)}`];
     core.git(root, ['worktree', 'prune']); // a folder that was deleted by hand is still in git's list
     let again = known;
-    if (known && core.treeAt(root, `refs/heads/${branch}`)) add(copy, branch);
+    if (known && core.git(root, ['branch', '--list', branch])) add(copy, branch);
     else {
       core.git(root, ['fetch', '--quiet', 'origin', 'main']);
       again = known && onGitHub(root, branch);
@@ -140,7 +140,7 @@ function unitTests(copy) {
 
 function personalData(copy, { from, tree }) {
   const added = core.git(copy, ['diff', '--no-ext-diff', '--no-color', '--no-renames', '-U0', from, tree]).split('\n').filter(l => l.startsWith('+'));
-  return core.personal(copy, [...added, ...core.messages(copy, from, 'HEAD')]);
+  return core.personal(copy, [...added, ...core.git(copy, ['log', '--format=%B', `${from}..HEAD`]).split('\n')]);
 }
 
 function saveHistory(plugin, f, command) {

@@ -162,8 +162,6 @@ function changes(copy) {
 
 // ---- Personal data
 
-const messages = (dir, from, to) => git(dir, ['log', '--format=%B', `${from}..${to}`]).split('\n');
-
 // The lines that would tell the world who the user is.
 function personal(dir, lines) {
   const secrets = [['the account name', os.userInfo().username], ['the home folder', os.homedir()], ['the home folder', slash(os.homedir())],
@@ -454,9 +452,12 @@ function decide(input, state) {
   return second.refuse || second.uses.length > first.uses.length ? second : first;
 }
 
-// The tree of a commit, null if git cannot read it.
-function treeAt(dir, commit) {
-  try { return git(dir, ['rev-parse', '--verify', `${commit}^{tree}`]); } catch { return null; }
+// What a push sends beside main: the tree of its last commit, undefined if git cannot read it, and the messages. One call of git, two take too long.
+function sent(dir, src) {
+  try {
+    const [tree, ...lines] = git(dir, ['log', '--format=%T%n%B', `origin/main..${src}`]).split('\n');
+    return { tree, lines };
+  } catch { return {}; }
 }
 
 const NOT_FOR_AGENTS = 'Not for an agent: commits, branches, GitHub and starting TrueStart belong to the chat, so report what is needed. Somebody else\'s code is read outside this project.';
@@ -523,10 +524,10 @@ function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, commands,
         if (!src && !f.events.some(e => e.type === 'work' && e.branch === name)) return `${name} is no branch of this feature, so it is not deleted. If it has to go, the user does it.`;
         if (!src) continue;
         if ([src, name].some(n => /(^|\/)proto\//i.test(n))) return 'A prototype (proto/) is never pushed. Bring what is worth keeping into the copy of the feature.';
-        const tree = treeAt(dir, src);
+        const { tree, lines } = sent(dir, src);
         if (!tree || !f.events.some(e => e.type === 'check' && e.tree === tree))
           return `No check has seen what ${src} holds. Run ${step} check --chat ${chat.id}, commit, then push in a command of its own from the copy.`;
-        const tells = personal(dir, messages(dir, 'origin/main', src));
+        const tells = personal(dir, lines);
         if (tells.length) return `The messages of the commits would be public for ever:\n${tells.join('\n')}\nRewrite the last one with git commit --amend, an older one after git reset --soft to the commit before it. The files stay the same, so no new check is needed.`;
       }
       continue;
@@ -767,5 +768,5 @@ function standing(f, plugin, chatId) {
 }
 
 module.exports = { TEXTS, added, answered, approved, changes, chat, commandsOf, copyOf, decide, feature, features, featuresDir, findRoot, git, gitDir, guides, hollow, inside, isOpen, isWork, lastWork,
-  messages, named, onlyStep, personal, phrase, planHash, planLacks, product, programs, proven, readEvents, record, recordChat, report, results, scenarios, sha, since, slash, standing, state, stub, tells, toPath, treeAt, treeOf, unfinished,
+  named, onlyStep, personal, phrase, planHash, planLacks, product, programs, proven, readEvents, record, recordChat, report, results, scenarios, sha, since, slash, standing, state, stub, tells, toPath, treeOf, unfinished,
   unlocked, unready };
