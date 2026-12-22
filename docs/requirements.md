@@ -21,6 +21,7 @@ invented facts, no skipped step. **[user]**
 - G7. Everything the user says about behaviour goes into the requirements at once. **[assumption]**
 - G8. Research is a step of the workflow, done in the feature's chat. No research on today's TrueStart is wanted now.
   **[user]**
+- G9. The plugin serves every project, not only TrueStart. **[user]** Said 2026-12-22, how is not decided yet.
 
 ## Step 1. Brainstorm: the most important step, the quality of the code comes from it [user]
 
@@ -62,6 +63,9 @@ invented facts, no skipped step. **[user]**
   **[user]** Until the list is empty; after three failed attempts at one bug Claude stops and asks. **[assumption]**
 - C9. Descriptions and scripts of manual tests are public in the repository; plans stay in `specs/`. **[user]** They are part of the
   project and lie in the project, not in the skill. **[user]**
+- C10. No TODO and no stub gets through: the most important thing to take over from `obra/superpowers`. **[user]** Said 2026-12-22, how is
+  not decided yet.
+- C11. A new `shortcut:` stays in the code only with the user's consent. **[user]** Said 2026-12-22.
 
 ## Steps 9-12. Documents, GitHub, release
 

@@ -14,6 +14,7 @@ All chosen by the user on 2026-12-22.
 | D8 | Switching off | "Сними замки", typed by the user, for this chat; pushing to `main` and releasing stay locked | No way in the chat |
 | D9 | History of the private files | A separate local git | A private GitHub repository; none |
 | D10 | Manual tests | Part of the project, they lie in the project | Tests or their scripts in the skill |
+| D11 | A new `shortcut:` in the code | Only with the user's consent, each one | Free, as ponytail has it; never |
 
 D2 and D9 were completed by the user the same day: everything lies in the folder `Projector`, which has its own git.
 
