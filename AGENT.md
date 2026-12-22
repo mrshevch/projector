@@ -11,7 +11,7 @@ that refuse what is out of order. Private: it is never published and has no remo
 | `docs/plan.md` | How this was built |
 | `skills/feature/` | The skill, one chapter per part, and the templates of a feature's documents |
 | `agents/coder.md` | The only agent that may write TrueStart's code |
-| `hooks/`, `locks/` | The locks, `node --test locks/` |
+| `hooks/`, `locks/` | The locks, `node --test "locks/*.test.js"` |
 | `history.git/` | History of TrueStart's `specs/` and `TODOS.md`, written by `step.js`. Never delete it |
 
 - Work on this folder in its own chat. In a TrueStart chat the locks refuse to change it.

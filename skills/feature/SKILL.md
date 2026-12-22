@@ -78,7 +78,9 @@ Steps 1.2, 1.3, 1.4, 1.5, 1.7, 1.9, 12.1, 12.2. And: leaving the plan; three fai
 project forbids without a yes. Nowhere else: between the steps go on by yourself.
 
 An approval is the whole message or button "Утверждаю план", "Устанавливай" or "Выпускай". The hook records it, you never do.
-"Ок, но ..." is a change, not an approval. End the message that needs one with a button of exactly this text. "Сними замки" switches
+"Ок, но ..." is a change, not an approval. Offer it as the button of the
+app's next-step box, with exactly this text: that arrives as a message. A choice in the question dialog is only an answer and
+approves nothing. "Сними замки" switches
 the locks off for this chat; pushing to `main`, installing and releasing stay locked. Never propose it.
 
 ## Talking to the user

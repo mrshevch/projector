@@ -31,9 +31,10 @@ The approved plan is the permission. `gh` is at `C:\Program Files\GitHub CLI\gh.
 3. Wait for the checks through the app, without polling. Red: read the log, find the cause, repair it by step 7, `check`, commit, push.
    Never switch a check off or go past it.
 4. `main` has moved on: merge `origin/main` into the branch, run `check` and the feature's manual tests again.
-5. `gh pr merge <number> --squash --delete-branch --author-email <noreply address> --match-head-commit <sha>`.
-6. `main` on GitHub: checks green, the site serves the new text. Update the local `main`. Remove the copy with
-   `git worktree remove` once nothing uncommitted is in it.
+5. `gh pr merge <number> --squash --author-email <noreply address> --match-head-commit <sha>`, with the number of this branch's pull
+   request. Without `--delete-branch`: it fails while the copy still holds the branch.
+6. `main` on GitHub: checks green, the site serves the new text. Update the local `main`. Once nothing uncommitted
+   is in the copy: `git worktree remove`, then delete the branch here (`git branch -D`) and on GitHub (`git push origin --delete`).
 7. `done 11`.
 
 Never: a push to `main`, a forced push, `--admin`, a comment or issue in the user's name that the plan does not name.

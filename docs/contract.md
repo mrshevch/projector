@@ -28,7 +28,7 @@ refuse and name the file and line.
 
 ## lock.js
 
-Reads the hook input from stdin as UTF-8 bytes, writes UTF-8. Answers in under 100 ms. An error of its own: PreToolUse refuses
+Reads the hook input from stdin as UTF-8 bytes, writes UTF-8. Answers in under 100 ms; `git commit` takes about 230 ms, because the tree is computed. An error of its own: PreToolUse refuses
 with "The lock is broken: ... Repair it in a chat of the Projector folder"; the other events print the same text as context.
 `hooks.json` calls it through the shell with `|| exit 2` for PreToolUse, so that a missing Node or a syntax error refuses too.
 
@@ -43,9 +43,11 @@ Always, also after "Сними замки":
    shell command that mentions them, or `claude plugin ...`. Calls of `step.js` are allowed. Reading goes through the Read tool.
 3. `git push`: to `main` in any spelling (`main`, `x:main`, `refs/heads/main`), without a named branch, with `--force`, `-f`,
    `--force-with-lease`, `+ref`, `--all`, `--mirror` -> never.
-4. `gh pr merge --admin`; `gh api` that writes (`-X`/`--method` other than GET, `-f`, `-F`, `--input`) -> never.
+   `HEAD`, a variable or a pattern in place of the name counts as unnamed.
+4. `gh pr merge --admin`; `gh api` that writes (`-X`/`--method` other than GET; `-f`, `-F`, `--input` without an explicit GET) -> never.
 5. Publishing: a push of a tag (`--tags`, `--follow-tags`, `refs/tags/`, a name like `v1.2.3`), `gh release create|edit|delete|upload`,
-   `gh workflow run` -> only with an unused `approve release`; allowing it writes `used`.
+   `gh workflow run` -> only with an unused `approve release`; allowing it writes `used`, one approval for each command, also when the
+   command then fails.
 6. Running the installed-program commands (`truestart.exe --install|--uninstall`, also through Start-Process; running
    `TrueStart-Setup*.exe` or `unins000.exe`) -> only with an unused `approve install`; allowing it writes `used`. Mentioning the
    names (checksum, download, grep) is allowed.
@@ -77,7 +79,7 @@ Matcher: `Edit|Write|NotebookEdit|Skill|AskUserQuestion`.
 - Phrases: the whole text, trimmed, without a final `.` or `!`, any case. "Утверждаю план": runs the checks of 1.9; passes -> `approve`
   with the sha256 of `plan.md` and `done 1.9`; fails -> nothing is written, the context says what is missing. "Устанавливай" ->
   `approve install`. "Выпускай" -> `approve release`. "Сними замки" -> `unlock`.
-- Every other text in a chat with a feature: `user {text}` (first 500 characters).
+- Every other text in a chat with a feature, and "Устанавливай" and "Выпускай" too: `user {text}` (first 500 characters).
 - Prints one short line of context. With a feature: its name, the current step and its name, the chapter to read (absolute path),
   the command that finishes the step (absolute path of `step.js`). Without: the chat id, that no feature is open, the command to start.
 
@@ -96,7 +98,7 @@ missing, one line each. `--chat <id>` is needed by `start` and `resume`.
 |---|---|
 | `start <feature\|bug> <name> --chat <id>` | Name: lower-case Latin letters, digits, `-`. Creates the folder with the templates of its kind, `events.jsonl`, links the chat |
 | `resume <folder name> --chat <id>` | Links the chat to an existing feature |
-| `work [branch]` | Needs an approved plan. Fetches `origin/main`, creates the copy with a new branch from it. Default `feat/<name>` or `fix/<name>`; a later branch (`release/0.2.0`) gets its own copy |
+| `work [branch]` | Needs an approved plan. Fetches `origin/main`, creates the copy with a new branch from it. Default `feat/<name>` or `fix/<name>`; a later branch (`release/0.2.0`) gets its own copy, `<name>-release-0.2.0` |
 | `check` | See below |
 | `done <step> [reason]` | Runs the checks of the step, writes `done`, saves the private history, prints the next step. Steps go in order; a finished step may be finished again |
 | `skip <step> <reason>` | Only 1.5 for a feature, 1.4 and 1.5 for a bug |
@@ -141,7 +143,7 @@ refused. "Filled" means not empty after trimming. Tables are found by their head
 | 6 | `audit.md` | Filled; a `skill` event `ponytail:ponytail-audit` later than step 5 |
 | 7 | – | No bug is `open`, or a `code` event is later than step 6 |
 | 8 | `bugs.md`, `results.md` | No bug is `open`; the test of every `fixed` bug has a `pass` in `results.md`; a bug `left by user` is named by its id in a `user` event (question or answer). An open bug with `Tries` 3 or more: "stop and show the user" |
-| 9 | copy | `CHANGELOG.md` differs from `origin/main`. A feature also changes `README.md` and `README.ru.md`, or gives a reason |
+| 9 | copy | `CHANGELOG.md` differs from the merge base with `origin/main`. A feature also changes `README.md` and `README.ru.md`, or gives a reason |
 | 10 | copy | Nothing uncommitted; `HEAD^{tree}` equals the last `check`; 4 and 8 still hold |
 | 11 | – | `gh pr view <branch> --json state` says `MERGED` |
 | 12.1, 12.2 | – | User |

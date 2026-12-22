@@ -68,7 +68,8 @@ stop: that sentence once ended the search for a better way to draw this menu bef
 4. Similar projects: how do the popular ones do it? Read their code or documentation, link it.
 5. At least three candidates. `C0` is always "do without it". Read the current documentation of each library, API and algorithm.
 6. Prototypes of the best ones under equal conditions: same PC, same data, several runs, median and worst, cold and warm. They are
-   thrown away; an agent in ponytail ultra writes them in `specs/features/<...>/prototypes/`. Cannot be tried? "forecast", with the
+   thrown away; an agent in ponytail ultra writes them in `specs/features/<...>/prototypes/`, their build output goes to the
+   session's scratch folder (`CARGO_TARGET_DIR`), because everything in `specs/` lands in the private history. Cannot be tried? "forecast", with the
    reason.
 
 Several questions that do not depend on each other: several agents at once. Check what they bring before you use it.

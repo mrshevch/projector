@@ -13,7 +13,7 @@ there one append-only `events.jsonl` replaces `state.json` and `answers.jsonl`, 
 **Architecture:** the skill `feature` tells Claude what to do. `lock.js` runs as a hook and refuses. `step.js` is the only way
 to finish a step: it checks the step's result and writes the state. What the user says is recorded by the hook, never by Claude.
 
-**Tech:** Node.js without packages, tests with `node --test`. **Spec:** `workflow.md`, `decisions.md`.
+**Tech:** Node.js without packages, tests with `node --test "locks/*.test.js"`. **Spec:** `workflow.md`, `decisions.md`.
 
 ## Global constraints
 
