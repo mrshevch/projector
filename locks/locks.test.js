@@ -638,7 +638,10 @@ test('work: an approved plan, a copy from origin/main, a later branch, found fro
   for (const branch of [[], ['release/0.2.0'], ['prototype']]) assert.match(go('work', ...branch).lines.join(), /not approved/);
   assert.equal(sh(prototype(), 'branch', '--show-current'), `proto/${f.name}`);
   assert.equal(core.copyOf(reload()), undefined);
+  const old = sh(root, 'rev-parse', 'origin/main'); write(root, 'docs/theirs.md', 'x\n');
+  sh(root, 'add', '-A'); sh(root, 'commit', '-q', '-m', 'theirs'); sh(root, 'push', '-q', 'origin', 'main'); sh(root, 'update-ref', 'refs/remotes/origin/main', old);
   work();
+  assert.notEqual(sh(copy, 'rev-parse', 'HEAD'), old, 'main has moved on, on GitHub only');
   assert.equal(copy, path.join(root, '.claude', 'worktrees', f.name));
   assert.equal(sh(copy, 'branch', '--show-current'), `feat/${f.name}`);
   assert.equal(sh(copy, 'rev-parse', 'HEAD'), sh(root, 'rev-parse', 'origin/main'));
@@ -651,12 +654,44 @@ test('work: an approved plan, a copy from origin/main, a later branch, found fro
   assert.equal(sh(core.copyOf(f), 'branch', '--show-current'), 'release/0.2.0');
 });
 
+test('work brings a removed copy back', () => {
+  prove('feature', GOOD.replace('Checker: no, one line changes', 'Checker: yes')); skill('ultra'); add({ type: 'review', failed: [] });
+  const own = `feat/${f.name}`, first = copy, works = (branch, why) => { const r = go('work', ...branch); assert.ok(r.ok, r.lines.join('\n')); assert.match(r.lines[0], why); copy = core.copyOf(reload()); };
+  const app = () => fs.readFileSync(path.join(copy, 'src/app.rs'), 'utf8'), gone = () => sh(root, 'worktree', 'remove', '--force', copy);
+  works([], /has its copy/); works([own], /has its copy/); assert.equal(events('work').length, 1, 'nothing is written');
+  sh(copy, 'add', '-A'); sh(copy, 'commit', '-q', '-m', 'mine'); sh(copy, 'push', '-q', 'origin', own); checked();
+  sh(root, 'remote', 'set-url', 'origin', 'nowhere'); // a branch that is still here needs no GitHub
+  fs.renameSync(copy, `${copy}-gone`); works([], /back/); sh(root, 'remote', 'set-url', 'origin', path.join(base, 'origin.git'));
+  assert.equal(copy, first); assert.match(app(), /opens_at_once/); assert.equal(events('work').length, 2);
+  assert.deepEqual(proven(), [], 'neither a new checker'); assert.match(say('x').out, /3-ship\.md/, 'nor a new check');
+  assert.equal(go('status').lines.filter(l => l.startsWith('Copy: ')).length, 1);
+  allowed(bash(`git commit -m x`, { cwd: copy })); allowed(tool('Edit', { file_path: path.join(copy, 'src/app.rs') }));
+
+  gone(); sh(root, 'branch', '-D', own); sh(root, 'update-ref', '-d', `refs/remotes/origin/${own}`); works([own], /back/); assert.match(app(), /opens_at_once/, 'from GitHub');
+  assert.deepEqual(proven(), []);
+  gone(); sh(root, 'branch', '-D', own); sh(base, '--git-dir=origin.git', 'branch', '-D', own); works([], /^Branch [^,]*, copy/);
+  assert.equal(app(), 'src/app.rs\n', 'gone everywhere: a new beginning');
+  assert.match(proven().join('\n'), /checker has reported/); assert.match(say('x').out, /2-work\.md/);
+
+  const later = 'fix/later', before_ = copy; works([later], /fix\/later/); assert.notEqual(copy, before_);
+  gone(); assert.equal(core.copyOf(reload()), before_, 'the copy that still exists');
+  sh(root, 'branch', 'theirs'); assert.match(go('work', 'theirs').lines.join(), /theirs.*exists/, 'a branch of somebody else is not taken');
+  prototype(); const proto = path.join(root, '.claude/worktrees', `${f.name}-proto-${f.name}`); sh(root, 'worktree', 'remove', '--force', proto); prototype(); assert.ok(fs.existsSync(proto));
+});
+
 test('check also runs the unit tests in tests/, if there are any', () => {
   const dir = path.join(base, 'cargo');
   write(dir, 'tests/manual/run.py', 'x');
   assert.deepEqual(unitTests(dir), []);
   write(dir, 'tests/menu/main.rs', 'x');
   assert.deepEqual(unitTests(dir), [['cargo', 'test', '--test', '*']]);
+
+  ready(); const log = () => fs.readFileSync(path.join(f.dir, 'check.log'), 'utf8'), real = core.programs.tests;
+  core.programs.tests = [process.execPath, '-e', 'console.log("unit " + "tests")'];
+  passes(); assert.doesNotMatch(log(), /^unit tests$/m);
+  write(copy, 'tests/x.rs', 'x\n'); write(copy, 'tests/AGENTS.md', 'x\n'); write(copy, 'tests/CLAUDE.md', '@AGENTS.md\n');
+  passes(); assert.match(log(), /^checked$[^]*^unit tests$/m);
+  core.programs.tests = real;
 });
 
 // Everything `check` asks for.
@@ -755,6 +790,18 @@ test('check: product code needs ponytail and a test that stays, nothing else doe
 
   put('proof.md', none + guide); skill('ultra'); assert.ok(go('work', 'release/0.2.0').ok); copy = core.copyOf(reload());
   write(copy, 'Cargo.toml', 'version 0.2.0\n'); write(copy, 'CHANGELOG.md', '0.2.0\n'); passes(); // a release brings nothing new
+});
+
+test('check: main has moved on and is being merged with a conflict', () => {
+  ready();
+  write(root, 'src/theirs/a.rs', '// shortcut: one of somebody else, allowed there\n'); write(root, 'CHANGELOG.md', 'theirs\n');
+  sh(root, 'add', '-A'); sh(root, 'commit', '-q', '-m', 'theirs, by private@example.org'); sh(root, 'push', '-q', 'origin', 'main');
+  passes(); sh(copy, 'add', '-A'); sh(copy, 'commit', '-q', '-m', 'mine');
+  assert.equal(spawnSync('git', ['merge', 'origin/main'], { cwd: copy }).status, 1);
+  write(copy, 'CHANGELOG.md', 'new\ntheirs\n'); passes();
+  allowed(bash('git commit --no-edit', { cwd: copy }));
+  write(copy, 'src/mine.rs', '// shortcut: my own, nobody has allowed it\n'); refuses(/mine\.rs:1, shortcut/);
+  fs.rmSync(path.join(copy, 'src/mine.rs')); sh(copy, 'add', '-A'); sh(copy, 'commit', '-q', '--no-edit'); passes();
 });
 
 // ---- What is unfinished
@@ -1113,9 +1160,32 @@ test('one feature from start to close', () => {
   core.programs.gh = answer('OPEN'); assert.match(closes(), /OPEN/); assert.ok(core.isOpen(reload()));
   sh(root, 'worktree', 'remove', '--force', copy);
   core.programs.gh = answer('MERGED'); assert.equal(closes(), true);
-  assert.deepEqual(events('close').map(e => e.branch), [own]);
+  assert.deepEqual(events('close').map(e => [e.branch, e.merged]), [[own, true]]);
   assert.ok(go('resume', folder).ok); assert.match(say('x').out, /closed/); assert.match(go('status').lines.join('\n'), /Copy: none/);
   allowed(bash(`git push origin --delete ${own}`));
   assert.ok(go('work', `fix/${f.name}`).ok);
   assert.match(say('x').out, /plan approved.*2-work\.md/s);
+});
+
+test('close: a branch by its name, and a feature that is given up', () => {
+  const close = (...args) => { const { ok, lines } = go('close', ...args); reload(); return ok || lines.join('\n'); }, answer = (q, text) => add({ type: 'user', q, text });
+  const real = core.programs.gh, gives = /question dialog.*"Закрыть"/s;
+  open(); approve(); assert.match(close(), gives);
+  assert.ok(go('work').ok); assert.ok(go('work', 'fix/mistake').ok); reload();
+  core.programs.gh = [process.execPath, '-e', 'if (process.argv[3] === "fix/mistake") { console.error("no pull requests found"); process.exit(1); } console.log(JSON.stringify({ state: "MERGED" }))', '--'];
+  assert.match(close(), /no pull requests found/); assert.match(close(), gives); assert.match(close(), new RegExp(`feat/${f.name}`));
+  for (const other of ['feat/other', `proto/${f.name}`]) assert.match(close(other), /no branch of this feature/);
+  assert.equal(close(`feat/${f.name}`), true); assert.deepEqual(events('close').map(e => [e.branch, e.merged]), [[`feat/${f.name}`, true]]);
+  assert.match(say('x').out, /: merged and closed\./);
+  for (let i = 0; i < 2; i++) sh(root, 'worktree', 'remove', core.copyOf(f)); assert.match(go('work').lines.join(), /already exists/, 'what is merged does not come back');
+  sh(root, 'branch', '-D', `feat/${f.name}`); assert.match(go('work').lines[0], /^Branch [^,]*, copy/); assert.equal(events('work').at(-1).again, undefined);
+
+  open(); approve(); assert.ok(go('work').ok); core.programs.gh = ['no-such-program'];
+  say('Закрыть'); answer(`Close ${f.name}?`, 'Оставить'); answer(`Close ${f.name}0?`, 'Закрыть'); answer(`Close ${f.name}-x?`, 'Закрыть'); assert.match(close(), gives);
+  answer(`Close ${f.name}?`, 'Закрыть, но позже'); assert.match(close(), gives);
+  answer(`Close ${f.name}?`, 'Закрыть'); assert.equal(close(), true);
+  assert.deepEqual(events('close').map(e => e.merged), [false]); assert.equal(core.isOpen(f), false); assert.match(say('x').out, /: closed\. Something new/);
+  sh(root, 'worktree', 'remove', core.copyOf(f)); assert.match(go('work').lines[0], /is back/); assert.equal(core.isOpen(reload()), true, 'what was given up goes on');
+  add({ type: 'close', branch: 'x' }); assert.match(say('x').out, /: merged and closed\./, 'an event from before');
+  core.programs.gh = real;
 });

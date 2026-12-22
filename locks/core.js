@@ -16,6 +16,7 @@ const SETUP = /^(truestart-setup.*|unins000)$/;
 // An object, so that the tests can put something fast in its place.
 const programs = {
   checks: [['cargo', 'test', '--lib'], ['cargo', 'clippy', '--all-targets', '--', '-D', 'warnings'], ['cargo', 'build', '--release']],
+  tests: ['cargo', 'test', '--test', '*'],
   gh: ['C:/Program Files/GitHub CLI/gh.exe'], // not in the PATH of Git Bash on this PC
 };
 
@@ -110,8 +111,8 @@ const approved = f => approval(f) >= 0 && f.events[approval(f)].hash === planHas
 const isWork = e => e.type === 'work' && !e.branch.startsWith('proto/');
 const lastWork = f => f.events.findLast(isWork);
 const isOpen = f => f.events.findLast(e => e.type === 'close' || isWork(e))?.type !== 'close';
-// Where the work on the code last began, -1 for never: a release adds none.
-const since = f => f.events.findLastIndex(e => e.type === 'work' && !/^(proto|release)\//.test(e.branch));
+// Where the work on the code last began, -1 for never: a release adds none, a removed copy that came back goes on.
+const since = f => f.events.findLastIndex(e => e.type === 'work' && !e.again && !/^(proto|release)\//.test(e.branch));
 const latest = (f, type) => f.events.slice(since(f) + 1).findLast(e => e.type === type);
 const lastCheck = f => f.events.findLast(e => e.type === 'check')?.tree;
 // The last work whose copy still exists.
@@ -149,7 +150,9 @@ function treeOf(copy) {
 
 // What the branch changes, committed or not, new files too, deleted ones not.
 function changes(copy) {
-  const from = git(copy, ['merge-base', 'HEAD', 'origin/main']), tree = treeOf(copy);
+  // With several commits git takes the base of the first one and of a merge of the others: so it sees the merge that is under way as made.
+  const merging = fs.existsSync(path.join(gitDir(copy), 'MERGE_HEAD')) ? ['MERGE_HEAD'] : [];
+  const from = git(copy, ['merge-base', 'origin/main', 'HEAD', ...merging]), tree = treeOf(copy);
   const files = git(copy, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=d', from, tree]).split('\0').filter(Boolean);
   return { from, tree, files };
 }
@@ -729,7 +732,7 @@ function tells(f, seen) {
 // ---- Where a feature stands. It runs at every message of the user, so a half-written file must not make it throw.
 
 function state(f) {
-  if (!isOpen(f)) return 'merged and closed. Something new gets a new chat.';
+  if (!isOpen(f)) return `${f.events.findLast(e => e.type === 'close').merged === false ? '' : 'merged and '}closed. Something new gets a new chat.`;
   if (!approved(f)) return 'the plan is not approved.';
   const all = results(f), counts = [...RESULTS, 'open'].map(r => [all.filter(s => s.result === r).length, r]).filter(([n]) => n);
   return `plan approved; ${all.length} scenarios: ${counts.map(c => c.join(' ')).join(', ')}${unreviewed(f) ? "; no checker's report yet" : ''}.`;
@@ -740,6 +743,6 @@ function standing(f, plugin, chatId) {
   return `Feature ${f.name}: ${state(f)} Chapter: ${dir}/skills/feature/${chapter}.md. Commands: node "${dir}/locks/step.js" status|work|check|close${chatId ? ` --chat ${chatId}` : ''}`;
 }
 
-module.exports = { TEXTS, added, approved, changes, chat, commandsOf, copyOf, decide, feature, features, featuresDir, findRoot, git, gitDir, guides, hollow, inside, isOpen, lastWork,
-  phrase, planHash, planLacks, product, programs, proven, readEvents, record, recordChat, report, results, scenarios, sha, since, slash, standing, state, stub, tells, toPath, treeOf, unfinished,
+module.exports = { TEXTS, added, answered, approved, changes, chat, commandsOf, copyOf, decide, feature, features, featuresDir, findRoot, git, gitDir, guides, hollow, inside, isOpen, isWork, lastWork,
+  named, phrase, planHash, planLacks, product, programs, proven, readEvents, record, recordChat, report, results, scenarios, sha, since, slash, standing, state, stub, tells, toPath, treeAt, treeOf, unfinished,
   unlocked, unready };

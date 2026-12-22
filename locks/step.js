@@ -6,7 +6,7 @@ const os = require('node:os');
 const path = require('node:path');
 const core = require('./core.js');
 
-const USAGE = ['start <feature|bug> <name> --chat <id>', 'resume <folder name> --chat <id>', 'work [branch]', 'check', 'close', 'status',
+const USAGE = ['start <feature|bug> <name> --chat <id>', 'resume <folder name> --chat <id>', 'work [branch]', 'check', 'close [branch]', 'status',
   'With several unfinished features each command needs --chat <id>.'];
 
 // Everything that is missing, one entry each.
@@ -42,12 +42,22 @@ const COMMANDS = {
     const own = `${f.kind === 'bug' ? 'fix' : 'feat'}/${f.name}`;
     branch ??= own;
     if (!branch.startsWith('proto/') && !core.approved(f)) fail('the plan is not approved, or plan.md was changed since: the user says "Утверждаю план". Only proto/<name> goes before it');
-    const dir = `.claude/worktrees/${f.name}${branch === own ? '' : `-${branch.replace(/\//g, '-')}`}`;
-    core.git(root, ['fetch', '--quiet', 'origin', 'main']);
-    // --no-track: the branch must not push to main by itself.
-    core.git(root, ['worktree', 'add', '--quiet', '--no-track', '-b', branch, path.join(root, dir), 'origin/main']);
-    core.record(f, { type: 'work', branch, dir });
-    return [`Branch ${branch}, copy: ${core.slash(path.join(root, dir))}`, ...saveHistory(plugin, f, 'work')];
+    const dir = `.claude/worktrees/${f.name}${branch === own ? '' : `-${branch.replace(/\//g, '-')}`}`, copy = path.join(root, dir);
+    // What is merged is over: the same name begins anew.
+    const known = f.events.findLast(e => e.branch === branch && (e.type === 'work' || e.merged))?.type === 'work';
+    const add = (...args) => core.git(root, ['worktree', 'add', '--quiet', ...args]);
+    if (known && fs.existsSync(copy)) return [`Branch ${branch} has its copy: ${core.slash(copy)}`];
+    core.git(root, ['worktree', 'prune']); // a folder that was deleted by hand is still in git's list
+    let again = known;
+    if (known && core.treeAt(root, `refs/heads/${branch}`)) add(copy, branch);
+    else {
+      core.git(root, ['fetch', '--quiet', 'origin', 'main']);
+      again = known && onGitHub(root, branch);
+      // --no-track: the branch must not push to main by itself.
+      add('--no-track', '-b', branch, copy, `origin/${again ? branch : 'main'}`);
+    }
+    core.record(f, { type: 'work', branch, dir, ...(again && { again }) });
+    return [`Branch ${branch}${again ? ' is back' : ''}, copy: ${core.slash(copy)}`, ...saveHistory(plugin, f, 'work')];
   },
 
   check({ plugin, f }) {
@@ -76,18 +86,16 @@ const COMMANDS = {
     }
   },
 
-  close({ root, plugin, f }) {
-    const { branch } = core.lastWork(f) ?? fail('there is no branch yet: step.js work'), [gh, ...args] = core.programs.gh;
-    const r = spawnSync(gh, [...args, 'pr', 'view', branch, '--json', 'state'], { cwd: root, encoding: 'utf8', windowsHide: true });
-    if (r.error || r.status) fail(`gh pr view ${branch}: ${r.error?.message ?? r.stderr.trim()}`);
-    const { state } = JSON.parse(r.stdout);
-    if (state !== 'MERGED') fail(`the pull request of ${branch} is ${state}, not MERGED`);
-    core.record(f, { type: 'close', branch });
-    return [`The pull request of ${branch} is merged, the feature is closed.`, ...saveHistory(plugin, f, 'close')];
+  close({ root, plugin, f, rest: [branch] }) {
+    branch ??= core.lastWork(f)?.branch;
+    const merged = !core.answered(f, q => core.named(q, f.name), 'закрыть');
+    if (merged) onlyMerged(root, f, branch);
+    core.record(f, { type: 'close', branch, merged });
+    return [`${merged ? `The pull request of ${branch} is merged` : 'The user gives it up'}, the feature is closed.`, ...saveHistory(plugin, f, 'close')];
   },
 
   status({ root, plugin, chat, f }) {
-    const copies = f.events.filter(e => e.type === 'work' && fs.existsSync(path.resolve(root, e.dir))).map(e => `Copy: ${core.slash(path.resolve(root, e.dir))}, branch ${e.branch}`);
+    const copies = [...new Set(f.events.filter(e => e.type === 'work' && fs.existsSync(path.resolve(root, e.dir))).map(e => `Copy: ${core.slash(path.resolve(root, e.dir))}, branch ${e.branch}`))];
     return [...core.planLacks(f), ...core.results(f).map(s => `${s.Id}, ${s.result}: ${s.Do}`), ...(copies.length ? copies : ['Copy: none']), core.standing(f, plugin, chat?.id)];
   },
 };
@@ -102,11 +110,29 @@ function pick(root, chat, cwd) {
   return open[0];
 }
 
+// Whether GitHub still has the branch; if so origin/<branch> is now as it is there.
+function onGitHub(root, branch) {
+  try { core.git(root, ['fetch', '--quiet', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`]); return true; } catch { return false; }
+}
+
+// Refuses unless the pull request of the branch is merged.
+function onlyMerged(root, f, branch) {
+  const no = why => fail(why, ...(own.size ? [`Its branches: ${[...own].join(', ')}. One of them: step.js close <branch>`] : []),
+    `Given up: ask in the question dialog whether to close ${f.name}, with this name in the question. The answer "Закрыть" closes it as it is`);
+  const own = new Set(f.events.filter(core.isWork).map(e => e.branch)), [gh, ...args] = core.programs.gh;
+  if (!branch) no('there is no branch yet: step.js work');
+  if (!own.has(branch)) no(`${branch} is no branch of this feature`);
+  const r = spawnSync(gh, [...args, 'pr', 'view', branch, '--json', 'state'], { cwd: root, encoding: 'utf8', windowsHide: true });
+  if (r.error || r.status) no(`gh pr view ${branch}: ${r.error?.message ?? r.stderr.trim()}`);
+  const { state } = JSON.parse(r.stdout);
+  if (state !== 'MERGED') no(`the pull request of ${branch} is ${state}, not MERGED`);
+}
+
 // Cargo runs each tests/*.rs and tests/*/main.rs as a test of its own; `cargo test --lib` leaves them out.
 function unitTests(copy) {
   const tests = path.join(copy, 'tests');
   const any = fs.existsSync(tests) && fs.readdirSync(tests).some(n => n.endsWith('.rs') || fs.existsSync(path.join(tests, n, 'main.rs')));
-  return any ? [['cargo', 'test', '--test', '*']] : [];
+  return any ? [core.programs.tests] : [];
 }
 
 function personalData(copy, { from, tree }) {
