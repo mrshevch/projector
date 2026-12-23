@@ -24,6 +24,7 @@ All chosen by the user on 2026-12-22.
 | D21 | Where the plugin is published | In a public repository of its own, `mrshevch/projector`. Replaces the "only on the user's PC" of D2; `history.git/` stays on the PC | A private repository |
 | D22 | Where Apple's design guidelines go | In a second skill, `projector:apple-design`; `feature` stays one skill with chapters (D6). Proposed by Claude and accepted: in the panel Windows wins over Apple, speed goes before decoration, no lock checks design | A chapter in `feature` |
 | D23 | How a release of the whole project is prepared | A third skill, `projector:release`: audit, every test, repairs, the same again, new version. Asked for by the user. Proposed by Claude: it runs as one feature through the four gates and reuses the chapters, templates, checker and locks of `feature`, so neither the workflow nor the locks change | A copy of the steps in the new skill; new locks |
+| D24 | Name of a chat in the panel | `<prefix>: <description>` for every command that starts a chat: `feat:` for a feature and `fix:` for a bug, both started with `/feature`, as the user asked. Chosen by Claude: `release: <version>` for `/release`, the description in Russian. The skill asks for it, no lock checks it | A hook |
 
 D12 to D14 belong to the stopped branch `feat/no-stubs`.
 

@@ -9,6 +9,8 @@ The version that goes out has been looked at as a whole, not only feature by fea
 
 A release is one feature of `projector:feature`: its gates, its locks, its documents. Load that skill first and read its chapters when they are due. Here stands only what is different.
 
+The chat is named `release: <version>`, for example `release: 0.2.0`, not `feat:`. No number yet? Name it when step 1 gives one.
+
 ## Before the plan: what is the state?
 
 1. **The version.** `CHANGELOG.md`, `Unreleased`, and the commits since the last tag. The rule for the number is in `3-ship.md`. Nothing new there? Say so, and ask whether the audit is still wanted.
