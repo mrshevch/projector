@@ -9,7 +9,7 @@
 4. `gh pr merge <number> --squash --author-email <noreply address> --match-head-commit <full sha>`, without `--delete-branch`.
 5. Look at `main` and the site. `git worktree remove`, delete the branch here and on GitHub, `proto/` copies too. `node "<step.js>" close`.
 
-Never: a push to `main`, a forced push, `--admin`, a check switched off, a comment in the user's name.
+Never: a check switched off, a comment in the user's name.
 
 ## Installation on the user's PC
 

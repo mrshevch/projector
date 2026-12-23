@@ -45,7 +45,7 @@ Then open a **new** chat in the folder of TrueStart and ask: "Что сейча�
 
 | You want to | Command, in the folder of TrueStart |
 |---|---|
-| Get a change of this folder | Nothing: it is loaded in place. Open a new chat, or type `/reload-plugins` |
+| Get a change of this folder | Nothing: it is loaded in place. The locks and chapters change at once, also in a running chat; for the rest open a new chat, or type `/reload-plugins` |
 | Switch it off for a while | `claude plugin disable projector@projector --scope local` |
 | Switch it on again | `claude plugin enable projector@projector --scope local` |
 | Remove it | `claude plugin uninstall projector@projector --scope local`, then `claude plugin marketplace remove projector` |
@@ -101,7 +101,7 @@ Claude calls the commands of `step.js` (`start`, `resume`, `work`, `check`, `clo
 
 **Read three parts of the plan twice:** `May get worse`, `Will not be` and `Decided by Claude`. Turn any line you do not like into a question. A change costs a minute now and an hour later.
 
-**Choose with your eyes and with numbers.** For anything visible ask for two or three pictures at real size. For anything about speed or memory ask for prototypes measured under the same conditions.
+**Choose with your eyes and with numbers.** Anything visible comes to you as two or three pictures at real size before the code is written, with a question about the look alone. "None of them, change this" is a good answer. A plan with a picture you were never asked about is not approved. For anything about speed or memory ask for prototypes measured under the same conditions.
 
 **Leave the checker on** (`Checker: yes`) for everything you can see or that has several paths. It did not write the code, so it looks for what the author did not think of. For a one-line change `no` is right.
 

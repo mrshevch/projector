@@ -653,6 +653,22 @@ function ownFile(f, name) {
   return inside(f.dir, file) && fs.existsSync(file) && fs.statSync(file).isFile() ? file : undefined;
 }
 
+// The pictures in mockups/ whose file name stands in the text, each with its hash. Undefined for none.
+function shown(f, text) {
+  const files = filesIn(path.join(f.dir, 'mockups')).filter(file => named(text, path.basename(file)));
+  return files.length ? Object.fromEntries(files.map(file => [inside(f.dir, file), sha(file)])) : undefined;
+}
+
+// What is wrong with "Look:". That the user liked the picture is not seen, only that they answered a question about it.
+function lookLacks(f, look) {
+  if (/^unchanged, *\S/i.test(look)) return [];
+  const file = ownFile(f, look), asked = f.events.flatMap(e => Object.entries(e.shown ?? {}));
+  if (!file || !inside(path.join(f.dir, 'mockups'), file)) return [`"Look: ${look}" must be "unchanged, <reason>" or a file in mockups/ of the feature's folder`];
+  if (asked.some(([, hash]) => hash === sha(file))) return [];
+  return [asked.some(([name]) => path.join(f.dir, name) === file) ? `Look: ${look}: the picture was changed after the user's answer, show it and ask again`
+    : `Look: ${look}: the user was never asked about this picture. Show it and ask in the question dialog, with its file name in the question`];
+}
+
 const label = (f, name) => field(read(f, 'plan.md'), name).split('\n')[0];
 
 function planLacks(f) {
@@ -667,7 +683,6 @@ function planLacks(f) {
   const wrong = [], choices = rows(part('Your decisions'), DECISIONS, wrong, { none: true });
   const said = f.events.filter(e => e.type === 'user').map(e => plain(e.text));
   const unsaid = r => r.Chosen && !(plain(r.Chosen) && said.some(s => named(s, plain(r.Chosen))));
-  const look = label(f, 'Look');
   return [
     ...empty(part('Goal'), ['Was', 'Will be']),
     ...(f.kind === 'bug' ? bare('Cause') : []),
@@ -681,7 +696,7 @@ function planLacks(f) {
     ...wrong,
     ...choices.filter(unsaid).map(r => `${r.Id}: the user has not said "${r.Chosen}" in this feature, Chosen repeats their answer letter for letter`),
     ...bare('Decided by Claude', 'May get worse', 'Will not be'),
-    ...(/^unchanged$/i.test(look) || ownFile(f, look) ? [] : [`"Look: ${look}" must be "unchanged" or a file in the feature's folder`]),
+    ...lookLacks(f, label(f, 'Look')),
     ...(/^(yes|no, *\S.*)$/i.test(label(f, 'Checker')) ? [] : ['"Checker:" must be "yes" or "no, <reason>"']),
     ...hollow(text),
   ].map(m => `plan.md: ${m}`);
@@ -804,5 +819,5 @@ function standing(f, plugin, chatId) {
 }
 
 module.exports = { TEXTS, added, answered, approved, changes, chat, commandsOf, copyOf, decide, feature, features, featuresDir, findRoot, git, gitDir, guides, hollow, inside, isOpen, isWork, lastWork,
-  named, onlyStep, personal, phrase, planHash, planLacks, product, programs, proven, readEvents, record, recordChat, report, results, scenarios, sha, since, slash, standing, state, stub, tells, toPath, treeOf, unfinished,
+  named, onlyStep, personal, phrase, planHash, planLacks, product, programs, proven, readEvents, record, recordChat, report, results, scenarios, sha, shown, since, slash, standing, state, stub, tells, toPath, treeOf, unfinished,
   unlocked, unready };

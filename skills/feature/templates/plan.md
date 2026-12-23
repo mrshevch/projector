@@ -1,6 +1,6 @@
 # Plan
 
-Look: {{unchanged, or the mockup the user chose: mockups/<file>}}
+Look: {{unchanged, <reason>; or the mockup the user chose: mockups/<file>}}
 Checker: {{yes, or: no, <reason>}}
 
 ## Goal

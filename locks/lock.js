@@ -21,7 +21,7 @@ const EVENTS = {
       if (f) core.record(f, { type: 'search', query: tool_input.query });
     } else if (tool_name === 'AskUserQuestion') {
       const answers = tool_response?.answers;
-      if (answers) Object.entries(answers).filter(([, text]) => String(text)).forEach(([q, text]) => hear(chat, f, { q, text: String(text) }));
+      if (answers) Object.entries(answers).filter(([, text]) => String(text)).forEach(([q, text]) => hear(chat, f, { q, text: String(text), shown: f && core.shown(f, `${q}\n${text}`) }));
       // Any other object may hold options the user did not pick.
       else if (typeof tool_response === 'string') hear(chat, f, { text: tool_response });
     }

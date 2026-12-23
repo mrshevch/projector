@@ -31,7 +31,9 @@ The gates come in this order. Inside a gate the model chooses the order, the dep
   proposed by an agent that did not plan the feature.*
 - **The user decides** what can be seen or felt, is hard to undo, adds a dependency, makes something worse or goes against their word. Everything else Claude decides and lists with the reason; the user sees the list before approving.*
 - Research with a search on the web before every plan, its sources in the plan. Before a technical choice also for the least use of resources and the best speed, measured or called a forecast.* Prototypes in copies of their own, thrown away.*
-- What changes the look is shown as pictures first; the user chooses.*
+- What changes the look goes through a mockup stage before any code: pictures of every changed place, two or three different variants, a question of its own about the look; the same for visible changes after the approval of
+  the plan. Drawings come before any prototype; a prototype for the look only where a drawing would lie, such as real blur; technical prototypes after the look is chosen. (Decided by the user on 2026-12-23, "Да, заменить"
+  and "Сначала рисунки", in place of "What changes the look is shown as pictures first; the user chooses".)
 - The look changes: load `projector:apple-design`. (Approved by the user on 2026-12-22, "План подходит".)
 - No code of the feature before the approval.* A changed plan is approved again.*
 
@@ -60,6 +62,6 @@ The gates come in this order. Inside a gate the model chooses the order, the dep
 
 ## Where Claude stops and waits
 
-At its questions while planning, at the four gates' phrases, when the plan has to change, about an unfinished line somebody wants to keep, after three failed attempts, and where the project's `AGENTS.md` demands a yes. Nowhere else.*
+At its questions while planning, at the four gates' phrases, when the plan has to change, about the look of a visible change, about an unfinished line somebody wants to keep, after three failed attempts, and where the project's `AGENTS.md` demands a yes. Nowhere else.*
 
 Limit: a lock sees that something was proven, not that the proof is good.

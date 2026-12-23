@@ -23,7 +23,7 @@ that ask for the proof at four gates. Public since 2026-12-22 (D21 in `docs/deci
 - A format is written down three times: in `docs/contract.md`, in the template and in the check. Change all three.
 - The skill, not the lock, says what is good work. A lock only sees that something was proven.
 - A new rule needs a reason: something that went wrong without it. A frontier model does better with a goal and the means to see its result than with more steps.
-- A change takes effect in the next chat of TrueStart, no installation is needed.
+- No installation is needed. A saved change in `locks/`, in a chapter or in a template takes effect at once, also in the chats of TrueStart that are running: look first whether a feature is open. `SKILL.md` counts from the next time it is loaded.
 - The tests of TrueStart belong to TrueStart. Here are only the tests of the locks themselves.
 - Code is written by an agent in ponytail ultra. Files are in English, the user is spoken to in Russian.
 - Local settings of Claude Code are the user's: never install, switch on or switch off the plugin yourself.

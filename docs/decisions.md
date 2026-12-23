@@ -1,6 +1,6 @@
 # Decisions about the skill and its locks
 
-All chosen by the user on 2026-12-22.
+All chosen by the user on 2026-12-22, D25 on 2026-12-23.
 
 | # | Question | Choice | Rejected |
 |---|---|---|---|
@@ -25,6 +25,7 @@ All chosen by the user on 2026-12-22.
 | D22 | Where Apple's design guidelines go | In a second skill, `projector:apple-design`; `feature` stays one skill with chapters (D6). Proposed by Claude and accepted: in the panel Windows wins over Apple, speed goes before decoration, no lock checks design | A chapter in `feature` |
 | D23 | How a release of the whole project is prepared | A third skill, `projector:release`: audit, every test, repairs, the same again, new version. Asked for by the user. Proposed by Claude: it runs as one feature through the four gates and reuses the chapters, templates, checker and locks of `feature`, so neither the workflow nor the locks change | A copy of the steps in the new skill; new locks |
 | D24 | Name of a chat in the panel | `<prefix>: <description>` for every command that starts a chat: `feat:` for a feature and `fix:` for a bug, both started with `/feature`, as the user asked. Chosen by Claude: `release: <version>` for `/release`, the description in Russian. The skill asks for it, no lock checks it | A hook |
+| D25 | How the user comes to choose the look | A mockup stage before any code, drawings first; a prototype for the look only where a drawing would lie. Chosen by the user on 2026-12-23, after `flyout-style` was approved with a picture nobody had asked them about. Proposed by Claude: the lock takes `Look:` only when the user answered a question that names this very picture (sha256), or with `unchanged, <reason>` | A lock that only sees that the file exists; photos of a running prototype as the mockup |
 
 D12 to D14 belong to the stopped branch `feat/no-stubs`.
 

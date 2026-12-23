@@ -33,7 +33,7 @@ Name the chat at once: `set_session_title`, `self`, `feat:` or `fix: <what, in R
    wrote it down, and a later repair broke it.)
 4. **Results as they are.** "Passed" needs a picture or output from this chat. "Within the limit" is not "best": that once ended the search for a faster menu before it began.
 5. **Nothing outside the plan.** What you find elsewhere: tell the user.
-6. **After the approval ask only** at a gate, when the plan has to change, about an unfinished line somebody wants to keep, after three failed attempts at one bug, or where the project's `AGENTS.md`
+6. **After the approval ask only** at a gate, when the plan has to change, about a new look, an unfinished line somebody wants to keep, after three failed attempts at one bug, or where the project's `AGENTS.md`
    demands a yes. Otherwise go on.
 
 An approval is the whole message "Утверждаю план", "Устанавливай" or "Выпускай", typed or as a next-step button with exactly this text. The hook records it, never you. "Ок, но ..." is a change.

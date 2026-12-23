@@ -43,7 +43,8 @@ invented facts, no skipped step. **[user]**
   neighbouring cases itself: again, past it, cancel, empty, very many, keyboard, touch. **[assumption]**
 - B5. Golden path: every screen the user meets, what they see, understand and do, and what happens on an error. The setup
   is the bad example: it finishes so fast that nobody understands what happened. **[user]** **Now:** these are the first rows of the table of scenarios.
-- B6. Whatever is visible is shown as a mockup first. **[assumption]**
+- B6. Whatever is visible is shown as a mockup first, before any prototype. **[user]** Said 2026-12-23, after a feature skipped the stage; until then an [assumption]. Every changed place with its states, two or three clearly different
+  variants, a question of its own, the same for visible changes after the approval: proposed by Claude, agreed by the user. **Now:** the lock compares the file in `Look:` with the answers (D25 in `decisions.md`).
 - B7. Research before any technical choice. The tools must give the least use of resources and the best speed, and this
   must be proven. **[user]** Lower bound, where the resources go now, at least three candidates (one of them "do without
   it"), prototypes under equal conditions. "Within the limit" is no reason to stop looking. **[assumption]** **Now:** a search on the web is obligatory for every plan, a bug's too **[user]** (2026-12-22), and the lock looks for it; the rest is held by the skill, the number of candidates is free.

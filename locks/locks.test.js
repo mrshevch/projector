@@ -93,7 +93,7 @@ const chatEvents = type => core.chat(root, chat).events.filter(e => e.type === t
 
 // Fills in a document from the real template.
 const complete = name => {
-  const file = path.join(f.dir, name), values = { 'unchanged, or': 'unchanged', 'yes, or': 'no, small', 'user or': 'user', 'the link': 'https://example.org/a', "the user's": 'Два потока' };
+  const file = path.join(f.dir, name), values = { 'unchanged, <reason>': 'unchanged, no pixel moves', 'yes, or': 'no, small', 'user or': 'user', 'the link': 'https://example.org/a', "the user's": 'Два потока' };
   const value = hole => Object.entries(values).find(([start]) => hole.startsWith(start))?.[1] ?? 'filled 1';
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/\{\{([^}]*)\}\}/g, (_, hole) => value(hole)));
 };
@@ -1019,7 +1019,7 @@ Will be: y
 
 sorting
 
-Look: unchanged
+Look: unchanged, no pixel moves
 Checker: no, one line changes
 `;
 const PROOF = `## Added
@@ -1081,9 +1081,9 @@ test('a plan lacks a single thing', () => {
   lacks('sorting', 'TBD', /TBD/);
   lacks('sorting', '{{x}}', /placeholder/);
   lacks('src/a.rs:3 (evidence/a.txt)', '', /Cause/, 'bug');
-  lacks('Look: unchanged', 'Look: mockups/a.html', /a\.html/);
-  lacks('Look: unchanged', 'Look: ../../../TODOS.md', /TODOS/);
-  lacks('Look: unchanged', 'Look:', /Look/);
+  lacks('Look: unchanged, no pixel moves', 'Look: mockups/a.html', /a\.html/);
+  lacks('Look: unchanged, no pixel moves', 'Look: ../../../TODOS.md', /TODOS/);
+  lacks('Look: unchanged, no pixel moves', 'Look:', /Look/);
   lacks('Checker: no, one line changes', 'Checker: no', /Checker/);
   lacks('Checker: no, one line changes', 'Checker: maybe', /Checker/);
 });
@@ -1099,7 +1099,7 @@ test('a row that stands apart from its table is refused, never dropped', () => {
   plan(choice, `${choice}\n\n| D2 | Which engine? | never said | c |`, /no blank line.*\| D2/);
   plan(/\| Id \| Question[^]*one \|/.exec(GOOD)[0], 'None: nothing to choose\n\n| D1 | Which engine? | never said | c |', /no row/);
   plan(row, `\n### Awkward\n\n${head}${row}`); assert.equal(core.scenarios(f).length, 3, 'a second table with its own header counts');
-  plan('Look: unchanged', `## Scenarios\n\n${head}| S7 | x | y | user |\n\nLook: unchanged`); assert.equal(core.scenarios(f).at(-2).Id, 'S7', 'so does a second part with the same heading');
+  plan('Look: unchanged, no pixel moves', `## Scenarios\n\n${head}| S7 | x | y | user |\n\nLook: unchanged, no pixel moves`); assert.equal(core.scenarios(f).at(-2).Id, 'S7', 'so does a second part with the same heading');
   put('plan.md', GOOD);
 
   const proof = (from, to, ...whys) => { put('proof.md', PROOF.replace(from, () => to)); const m = proven(); assert.equal(m.length, whys.length, m.join(' / ')); whys.forEach((why, i) => assert.match(m[i], why)); };
@@ -1118,13 +1118,31 @@ test('a plan is also complete with other words', () => {
   passes(GOOD.replace('- the list opens (source: docs/a.md:3)', 'None: nothing near it'), 'no promise');
   passes(GOOD.replace(/\| Id \| Question[^]*one \|/, 'None: nothing to choose'), 'no decision');
   passes(`\uFEFF${GOOD.replace(/\n/g, '\r\n')}`, 'CRLF and a BOM');
-  passes(`Look: Unchanged\nChecker: Yes\n\n${GOOD.replace(/Look:[^]*/, '')}`, 'both labels at the top');
-  put('mockups/a.html', 'a');
-  passes(GOOD.replace('Look: unchanged', 'Look: `mockups/a.html`'), 'a mockup');
+  passes(`Look: Unchanged, no pixel moves\nChecker: Yes\n\n${GOOD.replace(/Look:[^]*/, '')}`, 'both labels at the top');
   put('plan.md', GOOD.replace('sorting', '').replace('Was: x', 'Was: {{x}}'));
   assert.deepEqual(core.planLacks(f), ['plan.md: the placeholder {{x}} is still there'], 'first the placeholders');
   fs.rmSync(path.join(f.dir, 'plan.md'));
   assert.notEqual(core.planLacks(f).length, 0, 'no file');
+});
+
+test('the look: the user was asked about this very picture', () => {
+  open(); say('Два потока'); for (const name of ['look', 'other-menus', 'chosen', 'a', 'data']) put(`mockups/${name}.png`, name);
+  const ask = (q, text) => post('AskUserQuestion', {}, { tool_response: text === undefined ? {} : { answers: { [q]: text } } });
+  const look = (value, why) => {
+    put('plan.md', GOOD.replace('Look: unchanged, no pixel moves', `Look: ${value}`)); const m = core.planLacks(reload());
+    if (!why) return assert.deepEqual(m, [], value);
+    assert.equal(m.length, 1, `${value}: ${m.join(' / ')}`); assert.match(m[0], why);
+    assert.match(say('Утверждаю план').out, /NOT approved/);
+  };
+  // The feature flyout-style: two pictures were asked about, a third one became the look.
+  ask('Меню сейчас тёмные (other-menus.png). Что делать с ними?', 'Все меню'); ask('Оба варианта на картинке look.png.', 'B');
+  look('mockups/chosen.png', /mockups\/chosen\.png.*never asked/); look('mockups/look.png');
+  ask('Какой вид: data.png?', 'Этот'); look('mockups/a.png', /never asked/);
+  ask('Какой вид: mockups/a.png?'); ask('Какой вид: mockups/a.png?', ''); look('mockups/a.png', /never asked/);
+  ask('Какой вид?', 'Вариант a.png'); look('`mockups/a.png`');
+  put('mockups/a.png', 'redrawn'); look('mockups/a.png', /mockups\/a\.png.*changed after/);
+  ask('А теперь mockups/a.png?', 'Да'); look('mockups/a.png');
+  look('unchanged', /reason/); look('unchanged, ', /reason/); look('unchanged, only the log file differs');
 });
 
 test('the proof lacks a single thing', () => {
