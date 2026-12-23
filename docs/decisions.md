@@ -1,6 +1,6 @@
 # Decisions about the skill and its locks
 
-All chosen by the user on 2026-12-22, D25 to D27 on 2026-12-23.
+All chosen by the user on 2026-12-22, D25 to D28 on 2026-12-23.
 
 | # | Question | Choice | Rejected |
 |---|---|---|---|
@@ -9,7 +9,7 @@ All chosen by the user on 2026-12-22, D25 to D27 on 2026-12-23.
 | D3 | Language of the locks | Node.js (29 ms a call, measured) | Python 39 ms; PowerShell 136-220 ms |
 | D4 | What counts as an approval | The whole message is the phrase | The phrase anywhere in a message |
 | D5 | Ponytail ultra | The lock checks that this very agent has started it | Rules copied into the agent; a request in the task |
-| D6 | Form of the skill | One skill, chapters read when their step begins | One big file; a skill per step |
+| D6 | Form of the skill (replaced by D28) | One skill, chapters read when their step begins | One big file; a skill per step |
 | D7 | A broken lock | Refuses and says so | Lets through with a warning |
 | D8 | Switching off | "Сними замки", typed by the user, for this chat; pushing to `main` and releasing stay locked | No way in the chat |
 | D9 | History of the private files | A separate local git | A private GitHub repository; none |
@@ -28,6 +28,7 @@ All chosen by the user on 2026-12-22, D25 to D27 on 2026-12-23.
 | D25 | How the user comes to choose the look | A mockup stage before any code, drawings first; a prototype for the look only where a drawing would lie. Chosen by the user on 2026-12-23, after `flyout-style` was approved with a picture nobody had asked them about. Proposed by Claude: the lock takes `Look:` only when the user answered a question that names this very picture (sha256), or with `unchanged, <reason>` | A lock that only sees that the file exists; photos of a running prototype as the mockup |
 | D26 | When the design rules apply | At the mockup stage, for everything visible that is new, redesigned or reworked, before the main work. Asked for by the user on 2026-12-23. Proposed by Claude: the lock takes a picture in `Look:` only when `projector:apple-design` was loaded before the question about it, because in `flyout-style` the line "load it first" stood in the skill and was not followed. Whether the picture follows the rules is still judged by the user (D22) | The line in the skill alone; a lock that judges design |
 | D27 | What runs again after repairs | Only the scenarios that failed. Asked for by the user on 2026-12-23. Proposed by Claude: `check` keeps running the code tests, linter and build whole, because it proves the very files of the commit and `cargo test` took 0.6 to 3 s in six features; `release` keeps its full second round (D23) | Every scenario again; only the failed code tests in `check` |
+| D28 | Form of the skill, in place of D6 | A base, `projector:feature`, and four stage skills it always loads: `plan`, `mockup`, `work`, `ship`. Asked for by the user so that nothing has to be cut to fit 12,000 characters for all together. Proposed by Claude: the lock refuses the approval, a picture in `Look:`, the first change of code, the commit, the push and the merge until the skill of the stage was loaded; that limit now holds for each skill, because Claude Code brings back at most 5,000 tokens of each after a compaction | Three skills, with the mockup inside `plan`: it was skipped once already as a part of a long text |
 
 D12 to D14 belong to the stopped branch `feat/no-stubs`.
 

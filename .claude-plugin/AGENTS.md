@@ -7,7 +7,7 @@ What Claude Code reads first: it makes the folder Projector a plugin and a local
 | `plugin.json` | The plugin: its name, its description, its agents |
 | `marketplace.json` | The marketplace the user installs it from |
 
-- Do not rename `projector`. The name is part of `projector:feature`, `projector:coder` and `projector:checker`, which the locks and the skill write out.
+- Do not rename `projector`. The name is part of `projector:feature` and its stages, `projector:coder` and `projector:checker`, which the locks and the skill write out.
 - `agents` lists the agents by file. Without it Claude Code takes every `.md` in `agents/` for an agent, the guides too (tried
   2026-12-22). A new agent has to be added there.
 - `skills/` and `hooks/hooks.json` are found by their place, they need no line here.

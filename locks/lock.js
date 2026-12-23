@@ -1,5 +1,5 @@
 'use strict';
-// The hook: refuses what is out of order, records what the user says, who has started ponytail, that the design rules were loaded and what the checker reports. See docs/contract.md.
+// The hook: refuses what is out of order, records what the user says, which skills were loaded and what the checker reports. See docs/contract.md.
 const fs = require('node:fs');
 const path = require('node:path');
 const core = require('./core.js');
@@ -17,7 +17,8 @@ const EVENTS = {
   PostToolUse({ tool_name, tool_input = {}, tool_response, agent_id }, { chat, f }) {
     if (tool_name === 'Skill') {
       if (f && tool_input.skill === 'ponytail:ponytail' && /\bultra\b/i.test(tool_input.args)) core.record(f, { type: 'ponytail', agent: agent_id || chat.id });
-      if (f && tool_input.skill === 'projector:apple-design') core.record(f, { type: 'design' });
+      const own = /^projector:(.+)$/.exec(tool_input.skill)?.[1];
+      if (f && own) core.record(f, { type: 'skill', name: own, agent: agent_id || chat.id });
     } else if (tool_name === 'WebSearch') {
       if (f) core.record(f, { type: 'search', query: tool_input.query });
     } else if (tool_name === 'AskUserQuestion') {
@@ -44,7 +45,7 @@ const EVENTS = {
     const { chat, f } = state;
     if (prompt.trim() === 'Tool loaded.' || NOT_THE_USER.test(prompt)) return standing(state);
     const said = core.phrase(prompt);
-    if (said === 'plan') return `${approvePlan(f)}\n${standing(state)}`;
+    if (said === 'plan') return `${approvePlan(f, chat)}\n${standing(state)}`;
     if (said === 'unlock') core.recordChat(chat, { type: 'unlock' });
     else if (said) core.recordChat(chat, { type: 'approve', what: said });
     else hear(chat, f, { text: prompt.slice(0, 5000) });
@@ -53,7 +54,7 @@ const EVENTS = {
 
   SessionStart({ source }, state) {
     const { root, plugin, chat, f } = state, lost = [];
-    if (f && source !== 'startup' && source !== 'clear') return `${standing(state)}\nRead the skill projector:feature and this chapter again before going on.`;
+    if (f && source !== 'startup' && source !== 'clear') return `${standing(state)}\nLoad the skill projector:feature and the one named here again before going on.`;
     const step = `node "${core.slash(plugin)}/locks/step.js"`;
     const open = core.features(root, lost).filter(core.isOpen);
     return ['This project works by the skill projector:feature. Load it first; only a plain question needs no feature.',
@@ -70,9 +71,9 @@ function standing({ plugin, chat, f }) {
     : `No feature is open in this chat (id ${chat.id}). A feature or a bug starts with: node "${core.slash(plugin)}/locks/step.js" start <feature|bug> <short-name> --chat ${chat.id}`;
 }
 
-function approvePlan(f) {
+function approvePlan(f, chat) {
   if (!f) return 'Nothing is approved: no feature is open in this chat.';
-  const missing = core.planLacks(f);
+  const missing = [...(core.loaded(f, chat.id, 'plan') ? [] : [core.load('plan')]), ...core.planLacks(f)];
   if (missing.length) return `The plan is NOT approved, it is incomplete. Repair this, show the plan and ask again:\n${missing.join('\n')}`;
   core.record(f, { type: 'approve', what: 'plan', hash: core.planHash(f) });
   return 'The plan is approved.';

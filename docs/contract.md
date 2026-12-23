@@ -25,7 +25,7 @@ refuse and name the file and line.
 `feature {dir}` (last one wins) · `user {text, q?}`, what the user said while no feature was open · `unlock` · `approve {what: install|release}` · `used {what}`
 
 `<feature folder>/events.jsonl`:
-`start {kind: feature|bug, name}` · `user {text, q?, shown?}`, `shown`: `{"mockups/a.png": <sha256>}` · `approve {what: plan, hash}` · `work {branch, dir, again?}`, `again: true` for a removed copy that was brought back · `ponytail {agent}`, the id of the agent or, for the chat itself, of the chat · `design`, the design rules were loaded ·
+`start {kind: feature|bug, name}` · `user {text, q?, shown?}`, `shown`: `{"mockups/a.png": <sha256>}` · `approve {what: plan, hash}` · `work {branch, dir, again?}`, `again: true` for a removed copy that was brought back · `ponytail {agent}`, the id of the agent or, for the chat itself, of the chat · `skill {name, agent}`, a skill of this plugin was loaded, `agent` as in `ponytail` ·
 `review {failed: [ids], unseen: [ids]}` · `check {tree}` · `close {branch, merged}`
 
 `<feature folder>/review.md`: the last report of the checker, word for word. `<feature folder>/check.log`: what the last `check` printed.
@@ -61,12 +61,12 @@ Always, also after "Сними замки":
 
 Unless the chat is unlocked:
 7. Changing product code with a file tool: the chat has a feature; the file lies in a copy of this feature; if the copy is no prototype, the plan is approved and `plan.md` still has the approved
-   hash; this agent, or this chat itself, has a `ponytail` event.
+   hash; this agent, or this chat itself, has a `ponytail` event; if the copy is no prototype, the chat has loaded `work`, also when an agent makes the change.
 8. An agent: no `gh`, no `git push`, no `cargo run`, no `set_auto_merge`, no start of `truestart.exe` or its setup, anywhere; no `git` with `commit tag merge rebase reset checkout switch stash cherry-pick revert pull am restore clean` in the root, in a copy or
    in anything inside.
-9. `git commit`: in the copy of the feature (its folder or the command names it); nothing is missing from the **proof** (below); the tree of the copy equals the last `check`.
-10. `git push` of a branch: the tree of what is sent is that of some `check` of this feature; nothing called `proto/`; no personal data (as in `check`) in the messages of `origin/main..<src>`. Deleting a branch on the remote: only one of this feature's `work` events.
-11. `gh pr merge`: nothing is missing from the proof, `HEAD^{tree}` of the copy equals the last `check`, and the command holds `--match-head-commit` with the full sha of that `HEAD`, written out: GitHub is meant to refuse if the pull request
+9. `git commit`: the chat has loaded `work` and `ship`; in the copy of the feature (its folder or the command names it); nothing is missing from the **proof** (below); the tree of the copy equals the last `check`.
+10. `git push` of a branch: the chat has loaded `ship`; the tree of what is sent is that of some `check` of this feature; nothing called `proto/`; no personal data (as in `check`) in the messages of `origin/main..<src>`. Deleting a branch on the remote: only one of this feature's `work` events.
+11. `gh pr merge`: the chat has loaded `ship`; nothing is missing from the proof, `HEAD^{tree}` of the copy equals the last `check`, and the command holds `--match-head-commit` with the full sha of that `HEAD`, written out: GitHub is meant to refuse if the pull request
     holds anything else.
 12. `set_auto_merge` with `enabled` other than `false`: refused.
 
@@ -78,7 +78,8 @@ line runs, so what the same line commits before it pushes is not seen. The merge
 
 Matcher: `Skill|AskUserQuestion|WebSearch`.
 - Skill `ponytail:ponytail` with `ultra` in its arguments: `ponytail {agent}`. A `/ponytail` the user types does not come through this tool and is not seen.
-- Skill `projector:apple-design`, by the chat or an agent of it: `design`. Loaded before `start`, or typed by the user, it is not seen.
+- Skill `projector:<name>`: `skill {name, agent}`. Loaded before `start`, or typed by the user, it is not seen; that is why the stage skills have `user-invocable: false`. Below, "the chat has loaded" means such an event with the id
+  of this very chat: a reopened chat loads its own. What the chat then does with the text is not seen, nor whether a compaction dropped it.
 - AskUserQuestion: one `user {q, text}` for each answered question. `shown` holds each file under `mockups/` whose file name, as whole words, stands in the question or the answer, with its
   sha256 at the time of the answer. A dismissed question records nothing, and a plain text no `shown`. The answers are in `tool_response.answers` (question ->
   answer). Without it a plain text is recorded as it is; any other form is not, because it may hold options the user did not pick.
@@ -96,7 +97,7 @@ Matcher: `(^|:)checker$`. Reads the last message of the checker.
 
 - Not the user's words, nothing is recorded: the text is "Tool loaded." or contains `<agent-message`, `<cross-session-message`,
   `<ci-monitor-event`, `<side-sessions-event`, `<task-notification`.
-- Phrases: the whole text, trimmed, without a final `.` or `!`, any case. "Утверждаю план": looks at the plan (below); complete -> `approve` with the sha256 of `plan.md`; otherwise nothing is
+- Phrases: the whole text, trimmed, without a final `.` or `!`, any case. "Утверждаю план": looks at the plan (below) and whether the chat has loaded `plan`; both right -> `approve` with the sha256 of `plan.md`; otherwise nothing is
   written and the context says what is missing. "Устанавливай" -> `approve install`. "Выпускай" -> `approve release`. "Сними замки" -> `unlock`.
 - Every other text: `user {text}` (first 5,000 characters), into the feature or, without one, into the file of the chat.
 - Prints where the feature stands (below). Without a feature: the chat id, that no feature is open, the command to start.
@@ -105,7 +106,7 @@ Matcher: `(^|:)checker$`. Reads the last message of the checker.
 
 - `startup`, `clear`, or a chat without a feature: this project works by the skill `projector:feature`; load it first; only a plain
   question needs no feature; the chat id; the open features with the command to resume them.
-- `resume`, `compact` in a chat with a feature: where it stands, and "read the skill and this chapter again".
+- `resume`, `compact` in a chat with a feature: where it stands, and "load `projector:feature` and the skill named here again".
 
 ## step.js
 
@@ -125,7 +126,7 @@ The feature is the one of the chat (`--chat`) or, without it, the one whose copy
 only open one; with several, it asks for `--chat`. Where there is no `specs/features/`, every command but `start` says that this is the wrong folder.
 
 **Where a feature stands**, one line: its name; "the plan is not approved", or "plan approved" with the number of scenarios by result (`open`: no row, or a result that cannot be read) and whether a checker's report is missing, or "merged and closed" or "closed"; the
-chapter to read: `1-plan.md` until the approval, `2-work.md` until a `check` has passed since the last work, then `3-ship.md`; the path of `step.js`. It never fails on a half-written file.
+skill of the stage: `projector:plan` until the approval, `projector:work` until a `check` has passed since the last work, then `projector:ship`, and whether this chat still has to load it; the path of `step.js`. It never fails on a half-written file.
 
 **Private history**: `git --git-dir=<plugin>/history.git --work-tree=<root>`, `add -f -A specs TODOS.md`, after `start`, `work`, `check` and `close` have succeeded.
 Creates the repository when it is missing. A failure is a warning, not a refusal.
@@ -190,7 +191,7 @@ Refused with a placeholder anywhere, or with words that stand in place of a deci
 
 | Part | Passes when |
 |---|---|
-| `Look:` | `unchanged, <reason>`; or a file under `mockups/` whose present sha256 stands in `shown` of some `user` event: the user answered a question that named this very picture, after the first `design` event. Not seen: whether the picture follows the design rules, whether the picture was displayed, whether they liked it, what an HTML file loads, which of two files with one name in different folders was meant, whether `unchanged` is true |
+| `Look:` | `unchanged, <reason>`; or a file under `mockups/` whose present sha256 stands in `shown` of some `user` event: the user answered a question that named this very picture, after the first `skill` events of `mockup` and of `apple-design` in this feature. Not seen: whether the picture follows the design rules, whether the picture was displayed, whether they liked it, what an HTML file loads, which of two files with one name in different folders was meant, whether `unchanged` is true |
 | `Checker:` | `yes`, or `no, <reason>` |
 | `## Goal` | `Was:` and `Will be:` filled |
 | `## Cause` | Filled. Only a bug has it |

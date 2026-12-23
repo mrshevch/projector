@@ -75,6 +75,8 @@ invented facts, no skipped step. **[user]**
   to them; the rest is only shown. **[assumption]** **Now:** the checker runs it. Not when the approved plan says `Checker: no`.
 - C8. Fixes, again only with ponytail ultra; then the bugs are checked by hand again, and what is left is fixed again.
   **[user]** Until the list is empty; after three failed attempts at one bug Claude stops and asks. **[assumption]**
+- C14. The skill `feature` is split into subskills that it always runs, so that the pipeline is never cut to fit a number of characters. **[user]** Said 2026-12-23, four of them chosen (D28 in `decisions.md`). That a lock asks for them: proposed by Claude, agreed by
+  the user.
 - C13. In the second round, after the fixes, only the failed tests run again: the whole takes too long. **[user]** Said 2026-12-23. `check` stays whole, it takes seconds (D27 in `decisions.md`). **[assumption]**
 - C12. Manual tests are divided into files, so that an agent does not read one big one. **[user]** (2026-12-22)
 - C9. Descriptions and scripts of manual tests are public in the repository; plans stay in `specs/`. **[user]** They are part of the

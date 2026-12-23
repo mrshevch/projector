@@ -537,7 +537,7 @@ function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, commands,
 
   if (unlocked(chat)) return;
 
-  if (fileTool && product(root, file)) return codeRefusal(file, { f, step, who: agent_id || chat.id });
+  if (fileTool && product(root, file)) return codeRefusal(file, { f, step, who: agent_id || chat.id, chat });
   if (/__set_auto_merge$/.test(tool_name)) {
     if (agent_id) return NOT_FOR_AGENTS;
     if (tool_input.enabled !== false) return 'GitHub would merge later what no check has seen. Wait until the checks are green, then: gh pr merge <number> --squash --match-head-commit <sha>.';
@@ -550,6 +550,8 @@ function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, commands,
       return NOT_FOR_AGENTS;
     if (agent_id || (sub !== 'commit' && !merge && !branches.length)) continue;
     if (!f) return `No feature is open in this chat, so nothing is committed or pushed. Start or resume one: ${step} start|resume ...`;
+    const unread = (sub === 'commit' ? ['work', 'ship'] : ['ship']).filter(name => !loaded(f, chat.id, name));
+    if (unread.length) return unread.map(load).join(' ');
     if (sub === 'push') {
       // shortcut: what the same line commits before the push is not seen, when that sends something unchecked refuse the two in one line. The merge looks again.
       for (const { name, src } of branches) {
@@ -577,14 +579,20 @@ function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, commands,
   }
 }
 
+// Whether the chat, or the agent, has loaded a skill of this plugin for this feature.
+const loaded = (f, who, name) => f.events.some(e => e.type === 'skill' && e.name === name && e.agent === who);
+const load = name => `Call the Skill tool in the chat: skill "projector:${name}". If it does not know the skill, the user has to type /reload-plugins once.`;
+const stage = f => !isOpen(f) ? 'ship' : !approved(f) ? 'plan' : latest(f, 'check') ? 'ship' : 'work';
+
 // `who`: the agent, or the chat itself.
-function codeRefusal(file, { f, step, who }) {
+function codeRefusal(file, { f, step, who, chat }) {
   if (!f) return `No feature is open in this chat, so the code stays as it is. Start or resume one: ${step} start|resume ...`;
   const holds = dir => fs.existsSync(dir) && inside(dir, file) !== null, copy = copyOf(f);
   const own = f.events.findLast(e => e.type === 'work' && holds(path.resolve(f.root, e.dir)));
   if (!own) return `This file lies outside the copies of the feature. ${copy ? `Work in ${slash(copy)}` : `Make one: ${step} work, or before the approval ${step} work proto/<name>`}`;
   if (!own.branch.startsWith('proto/') && !approved(f))
     return 'The plan is not approved, or plan.md was changed after the approval. Show the user the plan and what changed, and ask for "Утверждаю план".';
+  if (!own.branch.startsWith('proto/') && !loaded(f, chat.id, 'work')) return load('work');
   if (!f.events.some(e => e.type === 'ponytail' && e.agent === who)) return 'First call the Skill tool: skill "ponytail:ponytail", args "ultra". Then try again.';
 }
 
@@ -664,9 +672,10 @@ function lookLacks(f, look) {
   if (/^unchanged, *\S/i.test(look)) return [];
   const file = ownFile(f, look), asked = f.events.flatMap((e, i) => Object.entries(e.shown ?? {}).map(([name, hash]) => [name, hash, i]));
   if (!file || !inside(path.join(f.dir, 'mockups'), file)) return [`"Look: ${look}" must be "unchanged, <reason>" or a file in mockups/ of the feature's folder`];
-  const same = asked.filter(([, hash]) => hash === sha(file)), design = f.events.findIndex(e => e.type === 'design');
-  if (design >= 0 && same.some(([, , i]) => i > design)) return [];
-  if (same.length) return [`Look: ${look}: the user was asked before the design rules were loaded. Call the Skill tool: skill "projector:apple-design", bring the picture in line with it, show it and ask again`];
+  const same = asked.filter(([, hash]) => hash === sha(file)), first = name => f.events.findIndex(e => e.type === 'skill' && e.name === name);
+  const late = ['mockup', 'apple-design'].filter(name => first(name) < 0 || !same.some(([, , i]) => i > first(name)));
+  if (same.length && !late.length) return [];
+  if (same.length) return [`Look: ${look}: the user was asked before this was loaded. ${late.map(load).join(' ')} Bring the picture in line with it, show it and ask again`];
   return [asked.some(([name]) => path.join(f.dir, name) === file) ? `Look: ${look}: the picture was changed after the user's answer, show it and ask again`
     : `Look: ${look}: the user was never asked about this picture. Show it and ask in the question dialog, with its file name in the question`];
 }
@@ -816,10 +825,10 @@ function state(f) {
 }
 
 function standing(f, plugin, chatId) {
-  const dir = slash(plugin), chapter = !isOpen(f) ? '3-ship' : !approved(f) ? '1-plan' : latest(f, 'check') ? '3-ship' : '2-work';
-  return `Feature ${f.name}: ${state(f)} Chapter: ${dir}/skills/feature/${chapter}.md. Commands: node "${dir}/locks/step.js" status|work|check|close${chatId ? ` --chat ${chatId}` : ''}`;
+  const dir = slash(plugin), name = stage(f), missing = chatId && !loaded(f, chatId, name);
+  return `Feature ${f.name}: ${state(f)} Skill: projector:${name}${missing ? ', not loaded in this chat yet, load it now' : ''}. Commands: node "${dir}/locks/step.js" status|work|check|close${chatId ? ` --chat ${chatId}` : ''}`;
 }
 
 module.exports = { TEXTS, added, answered, approved, changes, chat, commandsOf, copyOf, decide, feature, features, featuresDir, findRoot, git, gitDir, guides, hollow, inside, isOpen, isWork, lastWork,
-  named, onlyStep, personal, phrase, planHash, planLacks, product, programs, proven, readEvents, record, recordChat, report, results, scenarios, sha, shown, since, slash, standing, state, stub, tells, toPath, treeOf, unfinished,
+  load, loaded, named, onlyStep, personal, phrase, planHash, planLacks, product, programs, proven, readEvents, record, recordChat, report, results, scenarios, sha, shown, since, slash, standing, state, stub, tells, toPath, treeOf, unfinished,
   unlocked, unready };

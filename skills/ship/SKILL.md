@@ -1,3 +1,9 @@
+---
+name: ship
+description: Gates 3 and 4 of projector:feature. Load it when check has passed, before the commit, the pull request, the merge, an installation or a release. Not on its own.
+user-invocable: false
+---
+
 # Gates 3 and 4. Merge, installation, release
 
 ## Commit and merge

@@ -23,6 +23,7 @@ The gates come in this order. Inside a gate the model chooses the order, the dep
 4. What the user says about behaviour is written down in the same turn.*
 5. Nothing outside the plan is added or repaired. Findings elsewhere are listed for the user.*
 6. This workflow replaces the S/M/L tiers and the superpowers process skills in this project.*
+7. Each stage has a skill of its own, `plan`, `mockup`, `work`, `ship`, always loaded when the stage begins: the lock asks for it. (Decided by the user on 2026-12-23, "4 подскилла".)
 
 ## Gate 1. The plan
 

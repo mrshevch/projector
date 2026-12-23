@@ -7,13 +7,13 @@ description: Prepares and publishes a release of TrueStart - audit of the whole 
 
 The version that goes out has been looked at as a whole, not only feature by feature: what the audit and the tests found is repaired or known to the user.
 
-A release is one feature of `projector:feature`: its gates, its locks, its documents. Load that skill first and read its chapters when they are due. Here stands only what is different.
+A release is one feature of `projector:feature`: its gates, its locks, its documents. Load that skill first and the skills of its stages when they are due. Here stands only what is different.
 
 The chat is named `release: <version>`, for example `release: 0.2.0`, not `feat:`. No number yet? Name it when step 1 gives one.
 
 ## Before the plan: what is the state?
 
-1. **The version.** `CHANGELOG.md`, `Unreleased`, and the commits since the last tag. The rule for the number is in `3-ship.md`. Nothing new there? Say so, and ask whether the audit is still wanted.
+1. **The version.** `CHANGELOG.md`, `Unreleased`, and the commits since the last tag. The rule for the number is in `projector:ship`. Nothing new there? Say so, and ask whether the audit is still wanted.
 2. `step.js start feature release-<0-2-0> --chat <id>` (no dots in the name), then `step.js work proto/before`: a copy of `origin/main` that needs no approval. All of the following
    happens there and changes no code.
 3. **Audit:** the Skill tool, `ponytail:ponytail-audit`, for the whole project. Keep the report word for word in the feature's folder, `audit.md`.
@@ -31,7 +31,7 @@ The chat is named `release: <version>`, for example `release: 0.2.0`, not `feat:
 
 ## Repairs, then everything again
 
-As in `2-work.md`, on the branch of `step.js work`. Nothing to repair? Skip it and go straight to `release/<version>`; the second round runs there, and
+As in `projector:work`, on the branch of `step.js work`. Nothing to repair? Skip it and go straight to `release/<version>`; the second round runs there, and
 ponytail ultra is started all the same: the number stands in `Cargo.toml`, which counts as code.
 
 The second round begins when the last repair is in, because a repair can break what passed before. The checker does it: tell it to audit the whole project, not only the changed files, and to
@@ -40,7 +40,7 @@ more: do not go round again for less.
 
 ## The new version
 
-As in `3-ship.md`: merge the repairs, offer the installation, propose the release. The user sees what was repaired, what was left and everything not checked before "Выпускай".
+As in `projector:ship`: merge the repairs, offer the installation, propose the release. The user sees what was repaired, what was left and everything not checked before "Выпускай".
 
 On `release/<version>` also search the project for the old number. What means "the current version" changes, history stays: in TrueStart the list of links at the end of `CHANGELOG.md` gets a
 new line.

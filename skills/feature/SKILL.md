@@ -7,19 +7,19 @@ description: The binding workflow of TrueStart, from idea to release through fou
 
 The user decides what counts as done. You decide how to get there, alone or with agents. A lock asks for the proof.
 
-| Gate | Opens with | Chapter |
+| Gate | Opens with | Skill |
 |---|---|---|
-| 1. Plan | The user's "Утверждаю план" on a complete `plan.md` | [1-plan.md](1-plan.md) |
-| 2. Commit | `step.js check` passes on exactly these files | [2-work.md](2-work.md) |
-| 3. Merge | The pull request holds what `check` has seen | [3-ship.md](3-ship.md) |
-| 4. Installation, release | "Устанавливай", "Выпускай" | [3-ship.md](3-ship.md) |
+| 1. Plan | The user's "Утверждаю план" on a complete `plan.md` | `projector:plan`, with `projector:mockup` for whatever is visible |
+| 2. Commit | `step.js check` passes on exactly these files | `projector:work` |
+| 3. Merge | The pull request holds what `check` has seen | `projector:ship` |
+| 4. Installation, release | "Устанавливай", "Выпускай" | `projector:ship` |
 
 This replaces the S/M/L tiers and the process skills of superpowers here. Ponytail ultra governs the code.
 
 ## Start
 
 A question gets no feature. Everything else: `node "<step.js>" start <feature|bug> <short-name> --chat <id>`; path and id stand under each message of the user.
-A bug is something promised or obviously meant that does not happen. That line names the chapter: read it whole, again after a compaction. A second feature gets a new chat. One that is given up: a question with its name, answered exactly "Закрыть", then `close`.
+A bug is something promised or obviously meant that does not happen. That line names the skill of the stage: load it with the Skill tool at once, again after a compaction. Every chat loads its own; without it the lock refuses the approval, the first change of code, the commit. A second feature gets a new chat. One that is given up: a question with its name, answered exactly "Закрыть", then `close`.
 
 Name the chat at once: `set_session_title`, `self`, `feat:` or `fix: <what, in Russian>`.
 
