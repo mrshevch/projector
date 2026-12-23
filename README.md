@@ -15,7 +15,7 @@ It is made for this one project. Everything in it is in English; Claude speaks R
 
 Between the gates Claude is free: it chooses the order, tries prototypes, writes code itself or with agents. The locks are hooks, so they hold even when Claude forgets a rule.
 
-A second skill, `projector:apple-design`, holds the design rules: Apple's guidelines translated to Windows, for the panel and the site. Claude loads it when the look changes; you can also ask for a review: "Проверь дизайн сайта". No lock checks design, you judge it.
+A second skill, `projector:apple-design`, holds the design rules: Apple's guidelines translated to Windows, for the panel and the site. It is part of `feature`: Claude loads it before it draws the first mockup of anything visible that is new or reworked, and a plan whose picture you were asked about without these rules is not approved. You can also ask for a review: "Проверь дизайн сайта". Whether the design is good no lock checks, you judge it.
 
 A third skill, `projector:release`, gets the whole project ready for a release: "Подготовь релиз". Claude audits all of the code, runs every test, shows you in a plan what it wants to repair, repairs it, runs everything again and raises the version. The gates and phrases are the same.
 

@@ -1134,6 +1134,8 @@ test('the look: the user was asked about this very picture', () => {
     assert.equal(m.length, 1, `${value}: ${m.join(' / ')}`); assert.match(m[0], why);
     assert.match(say('Утверждаю план').out, /NOT approved/);
   };
+  ask('Какой вид: look.png?', 'B'); look('mockups/look.png', /apple-design/);
+  post('Skill', { skill: 'projector:apple-design' }); look('mockups/look.png', /apple-design/);
   // The feature flyout-style: two pictures were asked about, a third one became the look.
   ask('Меню сейчас тёмные (other-menus.png). Что делать с ними?', 'Все меню'); ask('Оба варианта на картинке look.png.', 'B');
   look('mockups/chosen.png', /mockups\/chosen\.png.*never asked/); look('mockups/look.png');

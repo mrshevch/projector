@@ -30,6 +30,7 @@ invented facts, no skipped step. **[user]**
   `AGENTS.md` everywhere, also where a project says `AGENT.md` today. **[user]**
 - G11. Apple's guidelines for graphics and design are part of the plugin, after the example of https://github.com/dickwu/apple-design-skill, as a skill of
   their own. **[user]** Said 2026-12-22. In the panel Windows wins where the two disagree, speed goes before decoration, no lock checks design. **[assumption]**
+  They are part of `feature`: applied at the mockup stage to whatever visible is new, redesigned or reworked, before the main work. **[user]** Said 2026-12-23 (D26 in `decisions.md`).
 - G12. A release has a skill of its own: it runs the audit of ponytail and all tests, makes the changes, checks again and raises the version. Work with the repository and the documents is
   taken from `feature`. **[user]** Said 2026-12-22. Must fix and Should fix are repaired, Nice to have is only listed; the second round is one round. **[assumption]**
 
@@ -74,6 +75,7 @@ invented facts, no skipped step. **[user]**
   to them; the rest is only shown. **[assumption]** **Now:** the checker runs it. Not when the approved plan says `Checker: no`.
 - C8. Fixes, again only with ponytail ultra; then the bugs are checked by hand again, and what is left is fixed again.
   **[user]** Until the list is empty; after three failed attempts at one bug Claude stops and asks. **[assumption]**
+- C13. In the second round, after the fixes, only the failed tests run again: the whole takes too long. **[user]** Said 2026-12-23. `check` stays whole, it takes seconds (D27 in `decisions.md`). **[assumption]**
 - C12. Manual tests are divided into files, so that an agent does not read one big one. **[user]** (2026-12-22)
 - C9. Descriptions and scripts of manual tests are public in the repository; plans stay in `specs/`. **[user]** They are part of the
   project and lie in the project, not in the skill. **[user]**

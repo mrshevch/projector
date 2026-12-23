@@ -1,5 +1,5 @@
 'use strict';
-// The hook: refuses what is out of order, records what the user says, who has started ponytail and what the checker reports. See docs/contract.md.
+// The hook: refuses what is out of order, records what the user says, who has started ponytail, that the design rules were loaded and what the checker reports. See docs/contract.md.
 const fs = require('node:fs');
 const path = require('node:path');
 const core = require('./core.js');
@@ -17,6 +17,7 @@ const EVENTS = {
   PostToolUse({ tool_name, tool_input = {}, tool_response, agent_id }, { chat, f }) {
     if (tool_name === 'Skill') {
       if (f && tool_input.skill === 'ponytail:ponytail' && /\bultra\b/i.test(tool_input.args)) core.record(f, { type: 'ponytail', agent: agent_id || chat.id });
+      if (f && tool_input.skill === 'projector:apple-design') core.record(f, { type: 'design' });
     } else if (tool_name === 'WebSearch') {
       if (f) core.record(f, { type: 'search', query: tool_input.query });
     } else if (tool_name === 'AskUserQuestion') {

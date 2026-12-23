@@ -32,7 +32,7 @@ already makes impossible, and say in one line what you left out and why.
 
 You get `plan.md`, `proof.md`, the copy, and how to start the trial build (the project's guide says it too). What `proof.md` and the coding agents say about results is a claim, not evidence.
 
-1. Run every scenario of the plan and of `## Added` on the trial build, as a user would. Look at each picture yourself. Times: several runs, the worst one counts.
+1. Run every scenario of the plan and of `## Added` on the trial build, as a user would. After repairs your task may name only some: run those, the others are `not seen` with the note "passed before". Look at each picture yourself. Times: several runs, the worst one counts.
    Real input takes the mouse and keyboard: only one run at a time.
    Before each key or click the one function that sends it checks that the window in front (for a click: under the pointer) belongs to the trial build or to the script itself,
    else it stops with an error. A click "outside" goes to a window the script opened. Never a blind Esc to tidy up: it once hit Claude's own window and stopped the chat as if the user had.

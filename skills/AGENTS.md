@@ -1,7 +1,7 @@
 # skills: guide for coding agents
 
 Today it holds three skills: [feature/](feature/AGENTS.md), the workflow itself, [apple-design/](apple-design/SKILL.md), the design rules that
-`feature` loads when the look changes, and [release/](release/SKILL.md), a release of the whole project through the gates of `feature`.
+`feature` loads before the first mockup, and [release/](release/SKILL.md), a release of the whole project through the gates of `feature`.
 
 - Claude Code makes a skill of every folder here with a `SKILL.md`. The hook tells each new chat to load `projector:feature` by this
   name, so do not rename it.

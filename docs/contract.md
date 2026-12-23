@@ -25,7 +25,7 @@ refuse and name the file and line.
 `feature {dir}` (last one wins) · `user {text, q?}`, what the user said while no feature was open · `unlock` · `approve {what: install|release}` · `used {what}`
 
 `<feature folder>/events.jsonl`:
-`start {kind: feature|bug, name}` · `user {text, q?, shown?}`, `shown`: `{"mockups/a.png": <sha256>}` · `approve {what: plan, hash}` · `work {branch, dir, again?}`, `again: true` for a removed copy that was brought back · `ponytail {agent}`, the id of the agent or, for the chat itself, of the chat ·
+`start {kind: feature|bug, name}` · `user {text, q?, shown?}`, `shown`: `{"mockups/a.png": <sha256>}` · `approve {what: plan, hash}` · `work {branch, dir, again?}`, `again: true` for a removed copy that was brought back · `ponytail {agent}`, the id of the agent or, for the chat itself, of the chat · `design`, the design rules were loaded ·
 `review {failed: [ids], unseen: [ids]}` · `check {tree}` · `close {branch, merged}`
 
 `<feature folder>/review.md`: the last report of the checker, word for word. `<feature folder>/check.log`: what the last `check` printed.
@@ -78,6 +78,7 @@ line runs, so what the same line commits before it pushes is not seen. The merge
 
 Matcher: `Skill|AskUserQuestion|WebSearch`.
 - Skill `ponytail:ponytail` with `ultra` in its arguments: `ponytail {agent}`. A `/ponytail` the user types does not come through this tool and is not seen.
+- Skill `projector:apple-design`, by the chat or an agent of it: `design`. Loaded before `start`, or typed by the user, it is not seen.
 - AskUserQuestion: one `user {q, text}` for each answered question. `shown` holds each file under `mockups/` whose file name, as whole words, stands in the question or the answer, with its
   sha256 at the time of the answer. A dismissed question records nothing, and a plain text no `shown`. The answers are in `tool_response.answers` (question ->
   answer). Without it a plain text is recorded as it is; any other form is not, because it may hold options the user did not pick.
@@ -189,7 +190,7 @@ Refused with a placeholder anywhere, or with words that stand in place of a deci
 
 | Part | Passes when |
 |---|---|
-| `Look:` | `unchanged, <reason>`; or a file under `mockups/` whose present sha256 stands in `shown` of some `user` event: the user answered a question that named this very picture. Not seen: whether the picture was displayed, whether they liked it, what an HTML file loads, which of two files with one name in different folders was meant, whether `unchanged` is true |
+| `Look:` | `unchanged, <reason>`; or a file under `mockups/` whose present sha256 stands in `shown` of some `user` event: the user answered a question that named this very picture, after the first `design` event. Not seen: whether the picture follows the design rules, whether the picture was displayed, whether they liked it, what an HTML file loads, which of two files with one name in different folders was meant, whether `unchanged` is true |
 | `Checker:` | `yes`, or `no, <reason>` |
 | `## Goal` | `Was:` and `Will be:` filled |
 | `## Cause` | Filled. Only a bug has it |

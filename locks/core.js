@@ -662,9 +662,11 @@ function shown(f, text) {
 // What is wrong with "Look:". That the user liked the picture is not seen, only that they answered a question about it.
 function lookLacks(f, look) {
   if (/^unchanged, *\S/i.test(look)) return [];
-  const file = ownFile(f, look), asked = f.events.flatMap(e => Object.entries(e.shown ?? {}));
+  const file = ownFile(f, look), asked = f.events.flatMap((e, i) => Object.entries(e.shown ?? {}).map(([name, hash]) => [name, hash, i]));
   if (!file || !inside(path.join(f.dir, 'mockups'), file)) return [`"Look: ${look}" must be "unchanged, <reason>" or a file in mockups/ of the feature's folder`];
-  if (asked.some(([, hash]) => hash === sha(file))) return [];
+  const same = asked.filter(([, hash]) => hash === sha(file)), design = f.events.findIndex(e => e.type === 'design');
+  if (design >= 0 && same.some(([, , i]) => i > design)) return [];
+  if (same.length) return [`Look: ${look}: the user was asked before the design rules were loaded. Call the Skill tool: skill "projector:apple-design", bring the picture in line with it, show it and ask again`];
   return [asked.some(([name]) => path.join(f.dir, name) === file) ? `Look: ${look}: the picture was changed after the user's answer, show it and ask again`
     : `Look: ${look}: the user was never asked about this picture. Show it and ask in the question dialog, with its file name in the question`];
 }
@@ -795,7 +797,7 @@ function tells(f, seen) {
   const old = r => { const file = ownFile(f, r.Evidence); return file && modified(file) < code; };
   const readmes = f.kind === 'bug' ? [] : fs.readdirSync(copy).filter(name => /^readme.*\.md$/i.test(name) && !seen.files.includes(name));
   return [
-    ['The evidence is older than the code', ids(old), 'Run them again, unless the last changes cannot touch them.'],
+    ['The evidence is older than the code', ids(old), 'After repairs only what failed runs again. Name the others in the pull request.'],
     ['The checker has not seen', review?.unseen ?? [], 'Say so to the user and in the pull request.'],
     ['Changed since the report of the checker', review ? seen.files.filter(name => time(name) > Date.parse(review.t)) : [], 'It has not seen this.'],
     ['Not changed', readmes, 'Right only if a reader of them learns nothing new.'],

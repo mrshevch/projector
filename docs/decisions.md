@@ -1,6 +1,6 @@
 # Decisions about the skill and its locks
 
-All chosen by the user on 2026-12-22, D25 on 2026-12-23.
+All chosen by the user on 2026-12-22, D25 to D27 on 2026-12-23.
 
 | # | Question | Choice | Rejected |
 |---|---|---|---|
@@ -26,6 +26,8 @@ All chosen by the user on 2026-12-22, D25 on 2026-12-23.
 | D23 | How a release of the whole project is prepared | A third skill, `projector:release`: audit, every test, repairs, the same again, new version. Asked for by the user. Proposed by Claude: it runs as one feature through the four gates and reuses the chapters, templates, checker and locks of `feature`, so neither the workflow nor the locks change | A copy of the steps in the new skill; new locks |
 | D24 | Name of a chat in the panel | `<prefix>: <description>` for every command that starts a chat: `feat:` for a feature and `fix:` for a bug, both started with `/feature`, as the user asked. Chosen by Claude: `release: <version>` for `/release`, the description in Russian. The skill asks for it, no lock checks it | A hook |
 | D25 | How the user comes to choose the look | A mockup stage before any code, drawings first; a prototype for the look only where a drawing would lie. Chosen by the user on 2026-12-23, after `flyout-style` was approved with a picture nobody had asked them about. Proposed by Claude: the lock takes `Look:` only when the user answered a question that names this very picture (sha256), or with `unchanged, <reason>` | A lock that only sees that the file exists; photos of a running prototype as the mockup |
+| D26 | When the design rules apply | At the mockup stage, for everything visible that is new, redesigned or reworked, before the main work. Asked for by the user on 2026-12-23. Proposed by Claude: the lock takes a picture in `Look:` only when `projector:apple-design` was loaded before the question about it, because in `flyout-style` the line "load it first" stood in the skill and was not followed. Whether the picture follows the rules is still judged by the user (D22) | The line in the skill alone; a lock that judges design |
+| D27 | What runs again after repairs | Only the scenarios that failed. Asked for by the user on 2026-12-23. Proposed by Claude: `check` keeps running the code tests, linter and build whole, because it proves the very files of the commit and `cargo test` took 0.6 to 3 s in six features; `release` keeps its full second round (D23) | Every scenario again; only the failed code tests in `check` |
 
 D12 to D14 belong to the stopped branch `feat/no-stubs`.
 

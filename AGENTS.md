@@ -11,7 +11,7 @@ that ask for the proof at four gates. Public since 2026-12-22 (D21 in `docs/deci
 | `docs/contract.md` | What the scripts check and the formats they read. Keep it true when the code changes |
 | `docs/design-four-gates.md` | Why it is built this way |
 | `skills/feature/` | The skill in three chapters, and the templates of a feature's documents |
-| `skills/apple-design/` | The second skill: design rules after Apple, translated to Windows, for TrueStart's panel and site. No lock checks them |
+| `skills/apple-design/` | The second skill: design rules after Apple, translated to Windows, for TrueStart's panel and site. `feature` applies them at the mockup stage; a lock sees only that they were loaded |
 | `skills/release/` | The third skill: audit, every test, repairs and the new version, through the gates of `feature` |
 | `agents/` | `coder` writes code, `checker` proposes awkward scenarios and runs them all |
 | `hooks/`, `locks/` | The locks, `node --test "locks/*.test.js"` |

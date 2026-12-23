@@ -34,7 +34,8 @@ The gates come in this order. Inside a gate the model chooses the order, the dep
 - What changes the look goes through a mockup stage before any code: pictures of every changed place, two or three different variants, a question of its own about the look; the same for visible changes after the approval of
   the plan. Drawings come before any prototype; a prototype for the look only where a drawing would lie, such as real blur; technical prototypes after the look is chosen. (Decided by the user on 2026-12-23, "Да, заменить"
   and "Сначала рисунки", in place of "What changes the look is shown as pictures first; the user chooses".)
-- The look changes: load `projector:apple-design`. (Approved by the user on 2026-12-22, "План подходит".)
+- `projector:apple-design` is part of the mockup stage: whenever something visible is new, redesigned or reworked, it is loaded before the first picture and the pictures follow it, before the main work. (Asked for by the user on
+  2026-12-23, in place of "The look changes: load `projector:apple-design`".)
 - No code of the feature before the approval.* A changed plan is approved again.*
 
 ## Gate 2. The commit
@@ -44,6 +45,7 @@ The gates come in this order. Inside a gate the model chooses the order, the dep
 - The model runs a trial build: an isolated copy of the program with scripted input and pictures.* It belongs to the project. Mouse and keyboard are taken without a question, after one line of warning.*
 - A bug is a scenario that fails. It is seen failing before the repair and kept as a test. After three failed attempts Claude stops and asks.* Only the user leaves a bug open.*
 - A checker that did not write the code runs the scenarios and the audit (`ponytail-audit`). Not when the approved plan says `Checker: no`.*
+- After repairs only what failed runs again, not every scenario. (Asked for by the user on 2026-12-23: the whole takes too long.) `check` still runs the code tests, linter and build whole.*
 - New tests stay in the project, manual ones and code tests: every bug and at least one scenario of each change.*
 - No TODO, no stub, no disabled test. A `shortcut:` stays only with the user's consent, each one.
 - `CHANGELOG.md` always, other documents when needed. The guide (`AGENTS.md`) of every touched folder is true, a new folder has one.

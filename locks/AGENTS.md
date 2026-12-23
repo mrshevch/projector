@@ -3,7 +3,7 @@
 | File | What it is |
 |---|---|
 | `core.js` | What both scripts share: paths, event files, git, what is unfinished, the guides, the shell parser, the refusals, the plan, the proof |
-| `lock.js` | The hook: refuses, and records what the user says, who has started ponytail and what the checker reports |
+| `lock.js` | The hook: refuses, and records what the user says, who has started ponytail, that the design rules were loaded and what the checker reports |
 | `step.js` | The command line: `start`, `resume`, `work`, `check`, `close`, `status` |
 | `locks.test.js` | The tests: `node --test "locks/*.test.js"` |
 

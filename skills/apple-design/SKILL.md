@@ -1,6 +1,6 @@
 ---
 name: apple-design
-description: Design rules for TrueStart's panel and site, taken from Apple's Human Interface Guidelines and translated to Windows. Use when their look, layout, colours, fonts, icons, motion or wording is planned, changed or reviewed. Not for code that nobody sees.
+description: Design rules for TrueStart's panel and site, taken from Apple's Human Interface Guidelines and translated to Windows. Use before the first mockup of anything visible that is new, redesigned or reworked, and when their look, layout, colours, fonts, icons, motion or wording is planned, changed or reviewed. Not for code that nobody sees.
 ---
 
 # Design after Apple, on Windows
@@ -89,7 +89,10 @@ How Windows behaves with our own window is documented, not tried: look at the pi
 
 ## Using it
 
-**Planning.** What the look must achieve becomes a scenario with a number: "dimmed text keeps 4.5:1 over a white window". The pictures for the user already follow these rules.
+**Planning.** What the look must achieve becomes a scenario with a number: "dimmed text keeps 4.5:1 over a white window".
+
+**Mockup.** Every variant follows these rules before the user sees it: contrast calculated, sizes measured, each state drawn. What breaks a rule is repaired, or named beside the picture with the
+reason; the user may still choose it.
 
 **Reviewing.** Look at the real thing, not only at the code: light, dark, a contrast theme, text at 200%, narrow, keyboard only. Read the code for sizes and colours. A finding:
 
@@ -100,7 +103,7 @@ How Windows behaves with our own window is documented, not tried: look at the pi
 What keeps people from reading or using it comes first, then what misleads, then polish. State the numbers that were checked and are fine in one line, and say what you did not look at. Nothing wrong is a result
 too. If a rule and a page differ, the page is right: Apple and Microsoft change them. Everything here was read on 2026-12-22.
 
-No lock checks design. The user judges it with their eyes.
+A lock sees only that this skill was loaded before the question about the look. The user judges the design with their eyes.
 
 [a11y]: https://developer.apple.com/design/human-interface-guidelines/accessibility
 [color]: https://developer.apple.com/design/human-interface-guidelines/color
