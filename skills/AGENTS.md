@@ -1,7 +1,9 @@
 # skills: guide for coding agents
 
-Today it holds one skill, [feature/](feature/AGENTS.md): the workflow itself.
+Today it holds [feature/](feature/AGENTS.md), the base of the workflow, its four stages [plan/](plan/AGENTS.md), [mockup/](mockup/AGENTS.md), [work/](work/AGENTS.md) and [ship/](ship/AGENTS.md), [apple-design/](apple-design/SKILL.md), the design rules that
+`feature` loads before the first mockup, and [release/](release/SKILL.md), a release of the whole project through the gates of `feature`.
 
 - Claude Code makes a skill of every folder here with a `SKILL.md`. The hook tells each new chat to load `projector:feature` by this
   name, so do not rename it.
-- One skill with chapters, not a skill per step, is the user's choice (D6 in `docs/decisions.md`). A second skill needs their word.
+- A skill that the user starts a chat with (today `feature` and `release`) names the chat `<prefix>: <description>` and says its prefix in its `SKILL.md` (D24).
+- The stages are the user's choice (D28 in `docs/decisions.md`), so are `apple-design` (D22) and `release` (D23). Another skill needs their word.

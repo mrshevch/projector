@@ -58,8 +58,10 @@ function open(kind = 'feature') {
   assert.ok(r.ok, r.lines.join('\n'));
   folder = core.chat(root, chat).feature.dir;
   reload();
-  add({ type: 'search', query: 'x' });
+  add({ type: 'search', query: 'x' }); loads(...STAGES);
 }
+const STAGES = ['plan', 'mockup', 'apple-design', 'work', 'ship'];
+const loads = (...names) => names.forEach(name => post('Skill', { skill: `projector:${name}` }));
 const add = (...events) => events.forEach(e => core.record(f, e));
 const say = (text, more) => handle({ hook_event_name: 'UserPromptSubmit', session_id: chat, cwd: root, prompt: text, ...more }, { root, plugin });
 const put = (name, text) => write(f.dir, name, text);
@@ -77,6 +79,8 @@ function work() {
   reload();
   copy = core.copyOf(f);
 }
+// The user has the version in the copy installed, tries it and accepts it.
+const accept = () => { say('Устанавливай'); allowed(bash('./target/release/truestart.exe --install')); return say('Принимаю').out; };
 // What `check` writes when it passes.
 const checked = (tree = core.treeOf(copy)) => { reload(); add({ type: 'check', tree }); };
 const post = (tool_name, tool_input, more) => handle({ hook_event_name: 'PostToolUse', session_id: chat, cwd: root, tool_name, tool_input, ...more }, { root, plugin });
@@ -88,12 +92,14 @@ function prototype() {
   reload();
   return path.join(root, '.claude', 'worktrees', `${f.name}-proto-${f.name}`);
 }
+// As if no skill had been loaded.
+const unload = () => { const log = path.join(f.dir, 'events.jsonl'); fs.writeFileSync(log, fs.readFileSync(log, 'utf8').split('\n').filter(l => !l.includes('"type":"skill"')).join('\n')); reload(); };
 const events = type => core.readEvents(path.join(f.dir, 'events.jsonl')).filter(e => e.type === type);
 const chatEvents = type => core.chat(root, chat).events.filter(e => e.type === type);
 
 // Fills in a document from the real template.
 const complete = name => {
-  const file = path.join(f.dir, name), values = { 'unchanged, or': 'unchanged', 'yes, or': 'no, small', 'user or': 'user', 'the link': 'https://example.org/a', "the user's": 'Два потока' };
+  const file = path.join(f.dir, name), values = { 'unchanged, <reason>': 'unchanged, no pixel moves', 'yes, or': 'no, small', 'user or': 'user', 'the link': 'https://example.org/a', "the user's": 'Два потока' };
   const value = hole => Object.entries(values).find(([start]) => hole.startsWith(start))?.[1] ?? 'filled 1';
   fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/\{\{([^}]*)\}\}/g, (_, hole) => value(hole)));
 };
@@ -141,6 +147,19 @@ test('a variable set in the same line is put in, everything else stays as it is 
     assert.equal(names(c).find(n => /^(git\|push|echo|cargo)/.test(n)), is, c);
 });
 
+test('PowerShell: what stands after "$name =" is a command, unless it is a value', () => {
+  const names = (text, vars) => core.commandsOf(text, false, 'C:/x', vars).map(p => [p.name, ...p.args].join('|'));
+  for (const [c, is] of [['git push origin x', 'git|push|origin|x'], ['git commit -m y', 'git|commit|-m|y'], ['gh pr merge 5', 'gh|pr|merge|5'], ['gh release create v1', 'gh|release|create|v1'],
+    ['C:\\x\\truestart.exe --install', 'truestart|--install'], ['& "C:\\x y\\truestart.exe" --install', 'truestart|--install'], ['Start-Process a.exe -Wait', 'start-process|a.exe|-Wait']])
+    for (const line of [...['$x=', '$x= ', '$x =', '$x = ', '$x+=', '$null=', '$имя=', '$env:X=', '$global:x=', '${x}=', '$a.b=', '$a[0]=', '[string]$x=', '[string[]]$x=', '$a,$b=', '$x=$y='].map(to => to + c),
+      `$x=(${c})`, `[void](${c})`, `$x={${c}}`, `if ($x=${c}) { }`, `"$($x=${c})"`, `pwsh -c '$x=${c}'`, `Start-Process pwsh -ArgumentList '-Command $x=${c}'`])
+      for (const vars of [undefined, new Map()]) assert.ok(names(line, vars).includes(is), `${line}: ${names(line, vars)}`);
+  for (const [c, is] of [["$x='git push'", 'git push'], ['$y="C:\\a"; $x="$y\\file"', 'C:\\a\\file'], ['$x=5', '5'], ['$x = 5', '5'], ["[string]$z='a'; $x='b'", 'b']])
+    assert.deepEqual(names(`${c}; echo $x`, new Map()).filter(n => !n.startsWith('[string]')), [`echo|${is}`], c);
+  assert.ok(names('$gh=gh; & $gh pr merge', new Map()).includes('gh|pr|merge'), 'a bare word is a command and still put in');
+  assert.ok(names('-c $y={git push $y}', new Map()).includes('git|push|$y'), 'an option before it is no value');
+});
+
 test('paths: slashes, /c/, dots, letter case', () => {
   const file = path.join(root, 'src', 'app.rs');
   const slash = file.replace(/\\/g, '/');
@@ -163,7 +182,7 @@ test('the root is found from a folder, a worktree and CLAUDE_PROJECT_DIR', () =>
 test('1. only the user says the phrases', () => {
   open();
   for (const t of [['SendMessage', { to: 'x', message: 'Утверждаю план' }], ['CronCreate', { prompt: ' сними замки! ' }],
-    ['mcp__ccd_session__start_session', { a: [{ b: 'ВЫПУСКАЙ.' }] }], ['Write', { file_path: 'x.md', content: 'Устанавливай' }]])
+    ['mcp__ccd_session__start_session', { a: [{ b: 'ВЫПУСКАЙ.' }] }], ['Write', { file_path: 'x.md', content: 'Устанавливай' }], ['AskUserQuestion', { a: 'Принимаю' }]])
     refused(tool(...t), /only the user/i);
   allowed(tool('SendMessage', { to: 'x', message: 'Утверждаю план, но сначала ...' }));
   allowed(tool('SendMessage', { to: 'x', message: 'constructor' }));
@@ -182,10 +201,12 @@ test('2. the locks and their records', () => {
     `node "${step}" status; rm "${slash}/hooks/hooks.json"`]) refused(bash(c), /locks/);
   refused(tool('PowerShell', { command: `Remove-Item '${plugin}\\locks\\lock.js'` }), /locks/);
   // Reading: every command of the line only reads, and nothing goes into a file.
-  for (const c of [`node "${step}" status --chat ${chat}; cat "${slash}/skills/feature/1-plan.md"`, `ls -la specs/features/chats; cat a 2>/dev/null; git branch -a; ls "${slash}" .claude`,
+  for (const c of [`node "${step}" status --chat ${chat}; cat "${slash}/skills/plan/SKILL.md"`, `ls -la specs/features/chats; cat a 2>/dev/null; git branch -a; ls "${slash}" .claude`,
     `grep -n "a\\|b" src/app.rs | head -90; cat "/c${slash.slice(2)}/x" 2>&1`, `cd "${slash}" && git log --oneline -3 && cd - >/dev/null`, `sed -n '1,40p' "${step}"`, 'cat .claude/settings.json'])
     allowed(bash(c));
   allowed(tool('PowerShell', { command: `Get-Content '${plugin}\\locks\\lock.js' | Select-String x` }));
+  for (const c of [`\${${events_}} = cat x`, `\${${events_}}=cat x`, `\${${events_}}, $y = cat x`]) refused(tool('PowerShell', { command: c }), /locks/);
+  allowed(bash(`cat "\${X:-${step}}"`));
   for (const c of [`cd "${slash}" && rm x`, `cat x | tee "${slash}/x"`, `ls "${slash}" | xargs rm`, `cat "$(rm "${slash}/x")"`, `echo x &> "${slash}/x"`, `echo x >| "${slash}/x"`, `sed -n 'w ${slash}/x' a`,
     `git diff --output="${slash}/x"`, `git -C "${slash}" branch -D x`, `git -C "${slash}" commit -m x`, `X=rm; $X "${slash}/x"`, `node -e "x" "${step}"; cat "${slash}/x"`, `find "${slash}" -delete`,
     `echo x > /dev/null/../..${slash.slice(2)}/x`]) refused(bash(c), /locks/);
@@ -245,12 +266,21 @@ test('6. installing needs one "Устанавливай" each time', () => {
     ['PowerShell', '& "C:\\x y\\TrueStart-Setup-0.2.0.exe"'], ['PowerShell', '& "C:\\Program Files\\TrueStart\\unins000.exe" /SILENT'], ['Bash', 'cargo run --release -- --install'],
     ['PowerShell', 'Start-Process -FilePath "C:\\x\\truestart.exe" -ArgumentList "--install" -Verb RunAs -Wait'], ['PowerShell', 'Start-Process .\\TrueStart-Setup.exe'],
     ['PowerShell', 'Start-Process pwsh -Verb RunAs -ArgumentList "-Command & \'C:\\x\\truestart.exe\' --install"'], ['Bash', 'cmd //c "truestart.exe --install"'],
-    ['Bash', 'P=./target/release/truestart.exe; "$P" --install'], ['PowerShell', '$p = "C:\\x y\\TrueStart-Setup-0.2.0.exe"; & $p']]) {
+    ['Bash', 'P=./target/release/truestart.exe; "$P" --install'], ['PowerShell', '$p = "C:\\x y\\TrueStart-Setup-0.2.0.exe"; & $p'],
+    ['PowerShell', '$x=& "C:\\x y\\truestart.exe" --install'],
+    ['PowerShell', "$W='C:\\x y'; $e=\"$W\\target\\release\\truestart.exe\"; $p=Start-Process -FilePath $e -ArgumentList '--install' -PassThru; $p.WaitForExit(100000) | Out-Null"]]) {
     refused(tool(t, { command }), /Устанавливай/);
     say('Устанавливай');
     allowed(tool(t, { command }));
     refused(tool(t, { command }), /Устанавливай/);
   }
+});
+
+test('PowerShell: a command whose result goes into a variable is refused like any other', () => {
+  open();
+  for (const [command, why] of [['$x=git push origin main', /never/i], ['$x=gh pr merge 5 --admin', /never/i], ['$x=gh release create v1.2.3', /Выпускай/], ['$x=git commit -m y', /no copy/], ['$x=gh pr merge 5', /no copy/]])
+    refused(tool('PowerShell', { command }), why);
+  for (const command of ["$x='git push origin main'", '$x=5', '$x=git status']) allowed(tool('PowerShell', { command }));
 });
 
 // ---- PreToolUse: unless unlocked
@@ -285,7 +315,7 @@ test('7. product code: feature, copy, plan, ponytail', () => {
   const notebook = who => tool('NotebookEdit', { notebook_path: path.join(copy, 'tests/x.ipynb') }, who);
   allowed(notebook(CODER)); refused(notebook({ agent_id: 'a3' }), /ponytail/);
 
-  assert.ok(run(['resume', folder, '--chat', 'reopened'], { cwd: root, plugin }).ok); chat = 'reopened';
+  assert.ok(run(['resume', folder, '--chat', 'reopened'], { cwd: root, plugin }).ok); chat = 'reopened'; loads('work');
   refused(edit(file), /ponytail/);
   skill('full'); refused(edit(file), /ponytail/);
   skill('ultra'); allowed(edit(file));
@@ -436,6 +466,21 @@ test('PostToolUse records ponytail and the answers', () => {
   assert.deepEqual(skill('ultra'), { code: 0, out: '', err: '' });
 });
 
+test('the skill of each stage: the approval, the code and the commit ask for it, in every chat', () => {
+  open(); unload(); say('Два потока'); put('plan.md', GOOD);
+  assert.match(say('x').out, /projector:plan, not loaded/); assert.match(say('Утверждаю план').out, /NOT approved.*\n.*projector:plan/);
+  loads('plan'); assert.match(say('Утверждаю план').out, /The plan is approved[^]*projector:work, not loaded/);
+  const edit = who => tool('Edit', { file_path: path.join(copy, 'src/app.rs') }, who), commit = () => bash('git commit -m x', { cwd: copy });
+  work(); skill('ultra'); skill('ultra', CODER); post('Skill', { skill: 'projector:work' }, CODER);
+  refused(edit(), /projector:work/); refused(edit(CODER), /projector:work/);
+  refused(commit(), /projector:work.*projector:ship/);
+  loads('work'); allowed(edit()); allowed(edit(CODER));
+  refused(commit(), /^Call.*projector:ship/); refused(bash('git push origin feat/x', { cwd: copy }), /projector:ship/); refused(bash('gh pr merge 5'), /projector:ship/);
+  loads('ship'); refused(commit(), /Not everything is proven/);
+  assert.ok(run(['resume', folder, '--chat', 'reopened-2'], { cwd: root, plugin }).ok); chat = 'reopened-2'; skill('ultra');
+  refused(edit(), /projector:work/); say('Сними замки'); allowed(edit());
+});
+
 test('review focus 1, 2: only the whole message of the user approves', () => {
   open(); put('plan.md', GOOD);
   say(`${'x'.repeat(4000)} два потока`);
@@ -520,7 +565,7 @@ test('the line of context', () => {
   open();
   const slash = plugin.replace(/\\/g, '/');
   const { out } = say('x'.repeat(6000));
-  assert.ok(out.includes(`Feature ${f.name}: the plan is not approved.`) && out.includes(`${slash}/skills/feature/1-plan.md`), out);
+  assert.ok(out.includes(`Feature ${f.name}: the plan is not approved.`) && out.includes('Skill: projector:plan.'), out);
   assert.match(out.split(`node "${slash}/locks/step.js" `)[1], new RegExp(`--chat ${chat}$`));
   assert.equal(events('user').at(-1).text.length, 5000);
   chat = 'fresh';
@@ -533,7 +578,7 @@ test('what the user says before the feature starts belongs to it', () => {
   say('Сделай список, кнопка слева'); say('<task-notification>x'); post('AskUserQuestion', {}, { tool_response: { answers: { 'Сколько потоков?': 'Два потока' } } }); say('Выпускай');
   const { t } = chatEvents('user')[0]; start(name);
   assert.deepEqual(words(), [[undefined, 'Сделай список, кнопка слева'], ['Сколько потоков?', 'Два потока']]); assert.equal(events('user')[0].t, t);
-  put('plan.md', GOOD); assert.match(say('Утверждаю план').out, /WebSearch/); post('WebSearch', { query: 'x' }); assert.match(say('Утверждаю план').out, /The plan is approved/);
+  put('plan.md', GOOD); assert.match(say('Утверждаю план').out, /WebSearch/); post('WebSearch', { query: 'x' }); loads('plan'); assert.match(say('Утверждаю план').out, /The plan is approved/);
   say('ещё одно'); assert.equal(chatEvents('user').length, 2, 'now it goes to the feature');
   start('early-two'); assert.deepEqual(words(), [], 'only what came after the last feature of the chat');
   chat = 'late'; say('не отсюда'); assert.ok(go('resume', folder).ok); assert.deepEqual(words(), []);
@@ -542,7 +587,7 @@ test('what the user says before the feature starts belongs to it', () => {
 test('review focus 4: a compacted, reopened or new chat', () => {
   prove();
   const start = (source, session_id = chat) => handle({ hook_event_name: 'SessionStart', session_id, cwd: root, source }, { root, plugin }).out;
-  for (const source of ['resume', 'compact']) assert.match(start(source), /plan approved; .*2-work\.md.*again/s);
+  for (const source of ['resume', 'compact']) assert.match(start(source), /plan approved; .*projector:work.*again/s);
   for (const text of [start('startup', 'n1'), start('clear', 'n2'), start('compact', 'n3')]) {
     assert.match(text, /projector:feature/);
     assert.match(text, new RegExp(`- ${f.name}: plan approved; 3 scenarios: 2 pass, 1 not checked\\. .*resume ${folder} --chat n\\d`));
@@ -577,8 +622,8 @@ test('a broken line refuses and names file and line', () => {
   for (const line of ['{"t":"x","type":', 'null', '{"t":"x"}']) {
     const file = path.join(f.dir, 'events.jsonl'), good = fs.readFileSync(file);
     fs.appendFileSync(file, `${line}\n`);
-    refused(bash('ls'), /The lock is broken: .*events\.jsonl, line 3.*Projector folder/s);
-    assert.match(say('x').out, /The lock is broken: .*line 3/s);
+    refused(bash('ls'), /The lock is broken: .*events\.jsonl, line 8.*Projector folder/s);
+    assert.match(say('x').out, /The lock is broken: .*line 8/s);
     fs.writeFileSync(file, good);
   }
   allowed(bash('ls'));
@@ -632,7 +677,7 @@ test('hooks.json through Git Bash, UTF-8 bytes, paths with spaces', () => {
   assert.equal(chatEvents('approve')[0].what, 'release');
   const { hookSpecificOutput: out } = JSON.parse(call('UserPromptSubmit', { prompt: 'Привет, мир' }).stdout);
   assert.equal(out.hookEventName, 'UserPromptSubmit');
-  assert.match(out.additionalContext, /plan approved.*2-work\.md/);
+  assert.match(out.additionalContext, /plan approved.*projector:work/);
   assert.equal(events('user').at(-1).text, 'Привет, мир');
   assert.match(JSON.parse(call('SessionStart', { source: 'startup' }).stdout).hookSpecificOutput.additionalContext, /projector:feature/);
   assert.equal(call('PostToolUse', { tool_name: 'Skill', tool_input: { skill: 'ponytail:ponytail', args: 'ultra' }, ...CODER }).stdout, '');
@@ -674,7 +719,7 @@ test('start, resume, status, private history', () => {
   saved('start');
   assert.match(sh(root, `--git-dir=${history}`, 'ls-files'), /TODOS\.md[^]*events\.jsonl/);
   const status = () => { const r = go('status'); assert.ok(r.ok, r.lines.join('\n')); return r.lines.join('\n'); };
-  assert.match(status(), /placeholder[^]*Copy: none[^]*not approved.*1-plan\.md/);
+  assert.match(status(), /placeholder[^]*Copy: none[^]*not approved.*projector:plan/);
 
   prove(); say('Два потока'); saved('work');
   assert.doesNotMatch(status(), /plan\.md: /);
@@ -686,24 +731,24 @@ test('start, resume, status, private history', () => {
 });
 
 test('where a feature stands', () => {
-  const is = (state, chapter) => { const { out } = say('x'); assert.ok(out.startsWith(`Feature ${f.name}: ${state}. `) && out.includes(`/skills/feature/${chapter}.md`), out); };
-  open(); is('the plan is not approved', '1-plan');
+  const is = (state, chapter) => { const { out } = say('x'); assert.ok(out.startsWith(`Feature ${f.name}: ${state}. `) && out.includes(` Skill: projector:${chapter}. `), out); };
+  open(); is('the plan is not approved', 'plan');
   prove('feature', GOOD.replace('Checker: no, one line changes', 'Checker: yes'));
-  is("plan approved; 3 scenarios: 2 pass, 1 not checked; no checker's report yet", '2-work');
+  is("plan approved; 3 scenarios: 2 pass, 1 not checked; no checker's report yet", 'work');
   put('proof.md', PROOF.replace('| S1 | pass', '| S1 | FAIL').replace('| S2 | not checked', '| S2 | left by user').replace('| S3 | pass', '| S3 | {{result}}'));
   reload(); add({ type: 'review', failed: [] });
-  is('plan approved; 3 scenarios: 1 fail, 1 left by user, 1 open', '2-work');
+  is('plan approved; 3 scenarios: 1 fail, 1 left by user, 1 open', 'work');
   put('proof.md', PROOF.replace(/\| S2 \| not.*\n/, ''));
-  is('plan approved; 3 scenarios: 2 pass, 1 open', '2-work');
+  is('plan approved; 3 scenarios: 2 pass, 1 open', 'work');
   const { dir } = core.lastWork(f), good = 'plan approved; 3 scenarios: 2 pass, 1 open';
-  checked(); is(good, '3-ship');
-  add({ type: 'work', branch: 'proto/x', dir }); is(good, '3-ship');
-  add({ type: 'work', branch: 'release/0.2.0', dir }); is(good, '3-ship');
-  add({ type: 'close', branch: 'release/0.2.0' }); is('merged and closed. Something new gets a new chat', '3-ship');
+  checked(); is(good, 'ship');
+  add({ type: 'work', branch: 'proto/x', dir }); is(good, 'ship');
+  add({ type: 'work', branch: 'release/0.2.0', dir }); is(good, 'ship');
+  add({ type: 'close', branch: 'release/0.2.0' }); is('merged and closed. Something new gets a new chat', 'ship');
   assert.equal(core.isOpen(f), false);
   add({ type: 'work', branch: 'proto/y', dir }); assert.equal(core.isOpen(f), false);
-  add({ type: 'work', branch: 'fix/later', dir }); assert.equal(core.isOpen(f), true); is(`${good}; no checker's report yet`, '2-work');
-  put('plan.md', GOOD); is('the plan is not approved', '1-plan');
+  add({ type: 'work', branch: 'fix/later', dir }); assert.equal(core.isOpen(f), true); is(`${good}; no checker's report yet`, 'work');
+  put('plan.md', GOOD); is('the plan is not approved', 'plan');
 });
 
 test('a missing or half-written file breaks neither the line of context nor status', () => {
@@ -750,7 +795,7 @@ test('work brings a removed copy back', () => {
   sh(root, 'remote', 'set-url', 'origin', 'nowhere'); // a branch that is still here needs no GitHub
   fs.renameSync(copy, `${copy}-gone`); works([], /back/); sh(root, 'remote', 'set-url', 'origin', path.join(base, 'origin.git'));
   assert.equal(copy, first); assert.match(app(), /opens_at_once/); assert.equal(events('work').length, 2);
-  assert.deepEqual(proven(), [], 'neither a new checker'); assert.match(say('x').out, /3-ship\.md/, 'nor a new check');
+  assert.deepEqual(proven(), [], 'neither a new checker'); assert.match(say('x').out, /projector:ship/, 'nor a new check');
   assert.equal(go('status').lines.filter(l => l.startsWith('Copy: ')).length, 1);
   allowed(bash(`git commit -m x`, { cwd: copy })); allowed(tool('Edit', { file_path: path.join(copy, 'src/app.rs') }));
 
@@ -758,7 +803,7 @@ test('work brings a removed copy back', () => {
   assert.deepEqual(proven(), []);
   gone(); sh(root, 'branch', '-D', own); sh(base, '--git-dir=origin.git', 'branch', '-D', own); works([], /^Branch [^,]*, copy/);
   assert.equal(app(), 'src/app.rs\n', 'gone everywhere: a new beginning');
-  assert.match(proven().join('\n'), /checker has reported/); assert.match(say('x').out, /2-work\.md/);
+  assert.match(proven().join('\n'), /checker has reported/); assert.match(say('x').out, /projector:work/);
 
   const later = 'fix/later', before_ = copy; works([later], /fix\/later/); assert.notEqual(copy, before_);
   gone(); assert.equal(core.copyOf(reload()), before_, 'the copy that still exists');
@@ -787,10 +832,13 @@ function ready() {
   write(copy, 'CHANGELOG.md', 'new\n');
   put('proof.md', `${PROOF}\n## Guides\n\n- src: nothing new is easy to break\n`);
 }
-const passes = () => { const { ok, lines } = go('check'); assert.ok(ok, lines.join('\n')); return lines.join('\n'); };
+// `check` with the code as it is accepted by the user; the test of the acceptance itself turns this off.
+let accepts = true;
+const check = () => { if (accepts) add({ type: 'install', code: core.programCode(copy) }, { type: 'approve', what: 'result' }); return go('check'); };
+const passes = () => { const { ok, lines } = check(); assert.ok(ok, lines.join('\n')); return lines.join('\n'); };
 // What it refuses, without what it only tells.
 const refuses = (...whys) => {
-  const { ok, lines } = go('check'), no = lines.filter(l => !/^(Noticed|The whole output of the commands): /.test(l));
+  const { ok, lines } = check(), no = lines.filter(l => !/^(Noticed|The whole output of the commands): /.test(l));
   assert.equal(ok, false); assert.equal(no.length, whys.length, no.join(' / ')); whys.forEach((why, i) => assert.match(no[i], why));
   return lines.join('\n');
 };
@@ -891,6 +939,28 @@ test('check: main has moved on and is being merged with a conflict', () => {
   allowed(bash('git commit --no-edit', { cwd: copy }));
   write(copy, 'src/mine.rs', '// shortcut: my own, nobody has allowed it\n'); refuses(/mine\.rs:1, shortcut/);
   fs.rmSync(path.join(copy, 'src/mine.rs')); sh(copy, 'add', '-A'); sh(copy, 'commit', '-q', '--no-edit'); passes();
+});
+
+test('check: the user has tried and accepted the very code of the program', () => {
+  prove(); skill('ultra'); write(copy, 'CHANGELOG.md', 'new\n'); put('proof.md', `${PROOF}\n## Guides\n\n- src: x\n- tests: x\n- docs: x\n`);
+  const not = /user has not accepted this code/;
+  accepts = false;
+  refuses(not);
+  assert.match(say('Принимаю').out, /Nothing is accepted/); refuses(not);
+  say('Устанавливай'); allowed(bash('./target/release/truestart.exe --install')); refuses(not);
+  say('Принимаю, но поправь отступ'); refuses(not);
+  assert.match(say('Принимаю').out, /has accepted/); passes();
+  say('Устанавливай'); allowed(bash('./target/release/truestart.exe --install')); passes(); // the same code once more
+  write(copy, 'docs/a.md', 'x\n'); write(copy, 'docs/AGENTS.md', 'x\n'); write(copy, 'docs/CLAUDE.md', '@AGENTS.md\n');
+  write(copy, 'tests/x.rs', 'x\n'); write(copy, 'tests/AGENTS.md', 'x\n'); write(copy, 'tests/CLAUDE.md', '@AGENTS.md\n');
+  const real = core.programs.tests; core.programs.tests = core.programs.checks[0];
+  passes(); // documents and tests change nothing the user could try
+  write(copy, 'src/app.rs', 'fn opens_at_once() { /* repaired */ }\n'); refuses(not);
+  say('Принимаю'); refuses(not); // the repair was never installed
+  assert.match(accept(), /has accepted/); passes();
+  fs.rmSync(path.join(copy, 'src/old.rs')); refuses(not); // deleted code counts
+  core.programs.tests = real;
+  accepts = true; chat = 'without-feature-2'; assert.match(say('Принимаю').out, /no feature/);
 });
 
 // ---- What is unfinished
@@ -1019,7 +1089,7 @@ Will be: y
 
 sorting
 
-Look: unchanged
+Look: unchanged, no pixel moves
 Checker: no, one line changes
 `;
 const PROOF = `## Added
@@ -1081,9 +1151,9 @@ test('a plan lacks a single thing', () => {
   lacks('sorting', 'TBD', /TBD/);
   lacks('sorting', '{{x}}', /placeholder/);
   lacks('src/a.rs:3 (evidence/a.txt)', '', /Cause/, 'bug');
-  lacks('Look: unchanged', 'Look: mockups/a.html', /a\.html/);
-  lacks('Look: unchanged', 'Look: ../../../TODOS.md', /TODOS/);
-  lacks('Look: unchanged', 'Look:', /Look/);
+  lacks('Look: unchanged, no pixel moves', 'Look: mockups/a.html', /a\.html/);
+  lacks('Look: unchanged, no pixel moves', 'Look: ../../../TODOS.md', /TODOS/);
+  lacks('Look: unchanged, no pixel moves', 'Look:', /Look/);
   lacks('Checker: no, one line changes', 'Checker: no', /Checker/);
   lacks('Checker: no, one line changes', 'Checker: maybe', /Checker/);
 });
@@ -1099,7 +1169,7 @@ test('a row that stands apart from its table is refused, never dropped', () => {
   plan(choice, `${choice}\n\n| D2 | Which engine? | never said | c |`, /no blank line.*\| D2/);
   plan(/\| Id \| Question[^]*one \|/.exec(GOOD)[0], 'None: nothing to choose\n\n| D1 | Which engine? | never said | c |', /no row/);
   plan(row, `\n### Awkward\n\n${head}${row}`); assert.equal(core.scenarios(f).length, 3, 'a second table with its own header counts');
-  plan('Look: unchanged', `## Scenarios\n\n${head}| S7 | x | y | user |\n\nLook: unchanged`); assert.equal(core.scenarios(f).at(-2).Id, 'S7', 'so does a second part with the same heading');
+  plan('Look: unchanged, no pixel moves', `## Scenarios\n\n${head}| S7 | x | y | user |\n\nLook: unchanged, no pixel moves`); assert.equal(core.scenarios(f).at(-2).Id, 'S7', 'so does a second part with the same heading');
   put('plan.md', GOOD);
 
   const proof = (from, to, ...whys) => { put('proof.md', PROOF.replace(from, () => to)); const m = proven(); assert.equal(m.length, whys.length, m.join(' / ')); whys.forEach((why, i) => assert.match(m[i], why)); };
@@ -1118,13 +1188,34 @@ test('a plan is also complete with other words', () => {
   passes(GOOD.replace('- the list opens (source: docs/a.md:3)', 'None: nothing near it'), 'no promise');
   passes(GOOD.replace(/\| Id \| Question[^]*one \|/, 'None: nothing to choose'), 'no decision');
   passes(`\uFEFF${GOOD.replace(/\n/g, '\r\n')}`, 'CRLF and a BOM');
-  passes(`Look: Unchanged\nChecker: Yes\n\n${GOOD.replace(/Look:[^]*/, '')}`, 'both labels at the top');
-  put('mockups/a.html', 'a');
-  passes(GOOD.replace('Look: unchanged', 'Look: `mockups/a.html`'), 'a mockup');
+  passes(`Look: Unchanged, no pixel moves\nChecker: Yes\n\n${GOOD.replace(/Look:[^]*/, '')}`, 'both labels at the top');
   put('plan.md', GOOD.replace('sorting', '').replace('Was: x', 'Was: {{x}}'));
   assert.deepEqual(core.planLacks(f), ['plan.md: the placeholder {{x}} is still there'], 'first the placeholders');
   fs.rmSync(path.join(f.dir, 'plan.md'));
   assert.notEqual(core.planLacks(f).length, 0, 'no file');
+});
+
+test('the look: the user was asked about this very picture', () => {
+  open(); say('Два потока'); for (const name of ['look', 'other-menus', 'chosen', 'a', 'data']) put(`mockups/${name}.png`, name);
+  const ask = (q, text) => post('AskUserQuestion', {}, { tool_response: text === undefined ? {} : { answers: { [q]: text } } });
+  const look = (value, why) => {
+    put('plan.md', GOOD.replace('Look: unchanged, no pixel moves', `Look: ${value}`)); const m = core.planLacks(reload());
+    if (!why) return assert.deepEqual(m, [], value);
+    assert.equal(m.length, 1, `${value}: ${m.join(' / ')}`); assert.match(m[0], why);
+    assert.match(say('Утверждаю план').out, /NOT approved/);
+  };
+  unload(); loads('plan'); ask('Какой вид: look.png?', 'B'); look('mockups/look.png', /projector:mockup.*projector:apple-design/);
+  loads('mockup'); ask('Какой вид: look.png?', 'B'); look('mockups/look.png', /apple-design/);
+  loads('apple-design'); look('mockups/look.png', /apple-design/);
+  // The feature flyout-style: two pictures were asked about, a third one became the look.
+  ask('Меню сейчас тёмные (other-menus.png). Что делать с ними?', 'Все меню'); ask('Оба варианта на картинке look.png.', 'B');
+  look('mockups/chosen.png', /mockups\/chosen\.png.*never asked/); look('mockups/look.png');
+  ask('Какой вид: data.png?', 'Этот'); look('mockups/a.png', /never asked/);
+  ask('Какой вид: mockups/a.png?'); ask('Какой вид: mockups/a.png?', ''); look('mockups/a.png', /never asked/);
+  ask('Какой вид?', 'Вариант a.png'); look('`mockups/a.png`');
+  put('mockups/a.png', 'redrawn'); look('mockups/a.png', /mockups\/a\.png.*changed after/);
+  ask('А теперь mockups/a.png?', 'Да'); look('mockups/a.png');
+  look('unchanged', /reason/); look('unchanged, ', /reason/); look('unchanged, only the log file differs');
 });
 
 test('the proof lacks a single thing', () => {
@@ -1243,7 +1334,7 @@ test('an untouched template proves nothing, a filled one passes', () => {
 
 test('one feature from start to close', () => {
   open(); complete('plan.md'); say('Два потока');
-  assert.match(say('Утверждаю план').out, /approved.*2-work\.md/s);
+  assert.match(say('Утверждаю план').out, /approved.*projector:work/s);
   assert.match(go('close').lines.join(), /step\.js work/);
   assert.ok(go('work').ok); reload(); copy = core.copyOf(f);
   skill('ultra'); allowed(tool('Edit', { file_path: path.join(copy, 'src/app.rs') }));
@@ -1252,7 +1343,7 @@ test('one feature from start to close', () => {
   assert.match(refuses(/^src: /), /src.*AGENTS\.md/);
   fs.appendFileSync(path.join(f.dir, 'proof.md'), '\n- src: nothing new is easy to break\n');
   assert.match(passes(), /README\.md/);
-  assert.match(say('x').out, /1 scenarios: 1 pass\. .*3-ship\.md/);
+  assert.match(say('x').out, /1 scenarios: 1 pass\. .*projector:ship/);
 
   const own = `feat/${f.name}`, at = { cwd: copy };
   allowed(bash('git commit -m "feat: x"', at)); sh(copy, 'add', '-A'); sh(copy, 'commit', '-q', '-m', 'feat: x');
@@ -1268,7 +1359,7 @@ test('one feature from start to close', () => {
   assert.ok(go('resume', folder).ok); assert.match(say('x').out, /closed/); assert.match(go('status').lines.join('\n'), /Copy: none/);
   allowed(bash(`git push origin --delete ${own}`));
   assert.ok(go('work', `fix/${f.name}`).ok);
-  assert.match(say('x').out, /plan approved.*2-work\.md/s);
+  assert.match(say('x').out, /plan approved.*projector:work/s);
 });
 
 test('close: a branch by its name, and a feature that is given up', () => {

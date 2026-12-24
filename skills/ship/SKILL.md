@@ -1,3 +1,9 @@
+---
+name: ship
+description: Gates 3 and 4 of projector:feature. Load it when check has passed, before the commit, the pull request, the merge, an installation or a release. Not on its own.
+user-invocable: false
+---
+
 # Gates 3 and 4. Merge, installation, release
 
 ## Commit and merge
@@ -9,12 +15,11 @@
 4. `gh pr merge <number> --squash --author-email <noreply address> --match-head-commit <full sha>`, without `--delete-branch`.
 5. Look at `main` and the site. `git worktree remove`, delete the branch here and on GitHub, `proto/` copies too. `node "<step.js>" close`.
 
-Never: a push to `main`, a forced push, `--admin`, a check switched off, a comment in the user's name.
+Never: a check switched off, a comment in the user's name.
 
 ## Installation on the user's PC
 
-Offer it: what changes, how long the menu is away, how to go back, and what only a person can check (`not checked`). After "Устанавливай": build from `main`, `--install` once, then see that
-the installed file is the built one and that both processes run. A bug: `work fix/<name>`, a new row in `Added`.
+The version the user accepted is already there (`projector:work`, "The user tries it"). Offer another installation only when `main` or the release holds more than that: the same way, built from `main`. A bug: `work fix/<name>`, a new row in `Added`.
 
 ## Release
 

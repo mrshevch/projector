@@ -28,6 +28,11 @@ invented facts, no skipped step. **[user]**
 - G10. A folder that is created in the project gets an `AGENTS.md` and a `CLAUDE.md` that points to it. When the work is done and before the
   commit, these files are brought in line with what the folder holds and what was done there. **[user]** Said 2026-12-22. The name is
   `AGENTS.md` everywhere, also where a project says `AGENT.md` today. **[user]**
+- G11. Apple's guidelines for graphics and design are part of the plugin, after the example of https://github.com/dickwu/apple-design-skill, as a skill of
+  their own. **[user]** Said 2026-12-22. In the panel Windows wins where the two disagree, speed goes before decoration, no lock checks design. **[assumption]**
+  They are part of `feature`: applied at the mockup stage to whatever visible is new, redesigned or reworked, before the main work. **[user]** Said 2026-12-23 (D26 in `decisions.md`).
+- G12. A release has a skill of its own: it runs the audit of ponytail and all tests, makes the changes, checks again and raises the version. Work with the repository and the documents is
+  taken from `feature`. **[user]** Said 2026-12-22. Must fix and Should fix are repaired, Nice to have is only listed; the second round is one round. **[assumption]**
 
 ## Step 1. Brainstorm: the most important step, the quality of the code comes from it [user]
 
@@ -39,7 +44,8 @@ invented facts, no skipped step. **[user]**
   neighbouring cases itself: again, past it, cancel, empty, very many, keyboard, touch. **[assumption]**
 - B5. Golden path: every screen the user meets, what they see, understand and do, and what happens on an error. The setup
   is the bad example: it finishes so fast that nobody understands what happened. **[user]** **Now:** these are the first rows of the table of scenarios.
-- B6. Whatever is visible is shown as a mockup first. **[assumption]**
+- B6. Whatever is visible is shown as a mockup first, before any prototype. **[user]** Said 2026-12-23, after a feature skipped the stage; until then an [assumption]. Every changed place with its states, two or three clearly different
+  variants, a question of its own, the same for visible changes after the approval: proposed by Claude, agreed by the user. **Now:** the lock compares the file in `Look:` with the answers (D25 in `decisions.md`).
 - B7. Research before any technical choice. The tools must give the least use of resources and the best speed, and this
   must be proven. **[user]** Lower bound, where the resources go now, at least three candidates (one of them "do without
   it"), prototypes under equal conditions. "Within the limit" is no reason to stop looking. **[assumption]** **Now:** a search on the web is obligatory for every plan, a bug's too **[user]** (2026-12-22), and the lock looks for it; the rest is held by the skill, the number of candidates is free.
@@ -69,6 +75,14 @@ invented facts, no skipped step. **[user]**
   to them; the rest is only shown. **[assumption]** **Now:** the checker runs it. Not when the approved plan says `Checker: no`.
 - C8. Fixes, again only with ponytail ultra; then the bugs are checked by hand again, and what is left is fixed again.
   **[user]** Until the list is empty; after three failed attempts at one bug Claude stops and asks. **[assumption]**
+- C14. The skill `feature` is split into subskills that it always runs, so that the pipeline is never cut to fit a number of characters. **[user]** Said 2026-12-23, four of them chosen (D28 in `decisions.md`). That a lock asks for them: proposed by Claude, agreed by
+  the user.
+- C13. In the second round, after the fixes, only the failed tests run again: the whole takes too long. **[user]** Said 2026-12-23. `check` stays whole, it takes seconds (D27 in `decisions.md`). **[assumption]**
+- C15. What is visible is drawn with surgical precision, from the first minutes and not only after the user complains. **[user]** Said 2026-12-23, in the chat of `power-menu` and after it. How: exactness as scenarios, states drawn before and after,
+  pixels measured before anything is shown (D29 in `decisions.md`). **[assumption]**
+- C16. Before the documents are updated the new version is installed, the user checks it by hand and leaves comments to repair or confirms that the work goes on. **[user]** Said 2026-12-23. The phrase "Принимаю", and that `check` asks for it: D30 in
+  `decisions.md`. **[assumption]**
+- C17. `ponytail` is named as a dependency and comes by itself when this plugin is installed. **[user]** Said 2026-12-24 (D31 in `decisions.md`).
 - C12. Manual tests are divided into files, so that an agent does not read one big one. **[user]** (2026-12-22)
 - C9. Descriptions and scripts of manual tests are public in the repository; plans stay in `specs/`. **[user]** They are part of the
   project and lie in the project, not in the skill. **[user]**
@@ -84,4 +98,4 @@ invented facts, no skipped step. **[user]**
   green checks. The merge uses the noreply address. **[assumption]**
 - D3. A release is proposed and needs the user's approval. First number: only when the user says so; second: a new
   feature; third: fixes. **[user]**
-- D4. Before the release question the new version is offered for installation on the user's PC. **[assumption]**
+- D4. Before the release question the new version is offered for installation on the user's PC. **[assumption]** **Now:** it is installed before the documents (C16), again only if something was added since.

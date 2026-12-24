@@ -9,11 +9,17 @@ It is made for this one project. Everything in it is in English; Claude speaks R
 | Gate | Opens with | What must be true |
 |---|---|---|
 | 1. Plan | You say **"Утверждаю план"** | The plan is complete: web research with links, scenarios, your decisions, what may get worse |
-| 2. Commit | `step.js check` passes | Every scenario has a result with evidence; tests, linter and build pass; nothing is left unfinished |
+| 2. Commit | You try the installed program and say **"Принимаю"**, then `step.js check` passes | Every scenario has a result with evidence; tests, linter and build pass; nothing is left unfinished |
 | 3. Merge | The pull request holds exactly what was checked | The same proof. Never a direct or forced push to `main` |
 | 4. Installation, release | You say **"Устанавливай"** or **"Выпускай"** | One approval for each installation and each release |
 
 Between the gates Claude is free: it chooses the order, tries prototypes, writes code itself or with agents. The locks are hooks, so they hold even when Claude forgets a rule.
+
+`/feature` is a base with four parts that Claude loads by itself, you do not see them in the menu: `plan`, `mockup`, `work`, `ship`. A lock makes sure of it: without `plan` no approval, without `work` no change of code, without `ship` no commit, push or merge.
+
+A second skill, `projector:apple-design`, holds the design rules: Apple's guidelines translated to Windows, for the panel and the site. It is part of `feature`: Claude loads it before it draws the first mockup of anything visible that is new or reworked, and a plan whose picture you were asked about without these rules is not approved. You can also ask for a review: "Проверь дизайн сайта". Whether the design is good no lock checks, you judge it.
+
+A third skill, `projector:release`, gets the whole project ready for a release: "Подготовь релиз". Claude audits all of the code, runs every test, shows you in a plan what it wants to repair, repairs it, runs everything again and raises the version. The gates and phrases are the same.
 
 ## Installation
 
@@ -22,10 +28,17 @@ You need, on Windows:
 - Claude Code (tried with 2.1.351) and a strong model. The gates leave the way open, and a weaker model may need more guidance than they give.
 - Node.js 24 or newer and Git with Git Bash.
 - GitHub CLI in `C:\Program Files\GitHub CLI\`, signed in.
-- The plugin `ponytail`, switched on. Without it nobody can change code: the locks wait for its level `ultra`.
 - What TrueStart itself needs to build: Rust with Cargo and Clippy.
 
-Open PowerShell **in the folder of TrueStart** and run:
+The plugin [ponytail](https://github.com/DietrichGebert/ponytail) by Dietrich Gebert holds the rules for writing code, and the locks wait for its level `ultra`. It is a dependency: **it is installed together with Projector**, you do not have to add it.
+
+Open PowerShell **in the folder of TrueStart** and put Projector beside it:
+
+```powershell
+git clone https://github.com/mrshevch/projector.git ../Projector
+```
+
+A clone, not the address of the repository in the next command: the plugin is then read in place and keeps its private history of your plans (`history.git/`) in that folder, where an update does not touch it.
 
 ```powershell
 claude plugin marketplace add "../Projector" --scope local
@@ -35,16 +48,22 @@ claude plugin marketplace add "../Projector" --scope local
 claude plugin install projector@projector --scope local
 ```
 
+The answer must end with `(+ 1 dependency: ponytail)`. If you had `ponytail` from its own marketplace before, you now have it twice. Switch the older one off here, in other projects it stays:
+
+```powershell
+claude plugin disable ponytail@ponytail --scope local
+```
+
 **Always `--scope local`.** With `user` the locks would hold every project on this PC, and `project` would write this plugin into TrueStart's public repository.
 
-Then open a **new** chat in the folder of TrueStart and ask: "Что сейчас в работе?" Claude should name the skill `projector:feature` and say whether a feature is unfinished. If it does not, run `claude plugin list` in that folder: `projector@projector` has to be `enabled`.
+Then open a **new** chat in the folder of TrueStart and ask: "Что сейчас в работе?" Claude should name the skill `projector:feature` and say whether a feature is unfinished. If it does not, run `claude plugin list` in that folder: `projector@projector` and `ponytail@projector` have to be `enabled`.
 
 | You want to | Command, in the folder of TrueStart |
 |---|---|
-| Get a change of this folder | Nothing: it is loaded in place. Open a new chat, or type `/reload-plugins` |
+| Get a new version | `git -C ../Projector pull`. It is loaded in place: the locks change at once, also in a running chat; for a new or changed skill open a new chat, or type `/reload-plugins` |
 | Switch it off for a while | `claude plugin disable projector@projector --scope local` |
 | Switch it on again | `claude plugin enable projector@projector --scope local` |
-| Remove it | `claude plugin uninstall projector@projector --scope local`, then `claude plugin marketplace remove projector` |
+| Remove it | `claude plugin uninstall projector@projector --scope local --prune`, which takes `ponytail@projector` with it, then `claude plugin marketplace remove projector` |
 
 ## Using it
 
@@ -52,8 +71,8 @@ Then open a **new** chat in the folder of TrueStart and ask: "Что сейча�
 2. **Answer the questions.** Usually three to five, about what you will see or feel, what is hard to undo, what gets worse. The rest Claude decides and lists for you.
 3. **Read the plan and approve it:** "Утверждаю план". This is also the permission to commit, push and merge this feature.
 4. **Let it work.** Mouse and keyboard may move by themselves for a while; Claude says so before. You can write at any time: something new becomes one more scenario.
-5. **Look at the result:** each scenario with "passed" or "not checked", and what the checker found.
-6. **"Устанавливай"** puts the new version on your PC. Try what is marked "not checked": only a person can.
+5. **"Устанавливай"** puts the new version on your PC, before anything is documented or merged. You see each scenario with "passed" or "not checked", and what the checker found.
+6. **Try it yourself,** first what is marked "not checked": only a person can. Write what you do not like; it is repaired and installed again. **"Принимаю"** lets Claude go on: documents, commit, merge.
 7. **"Выпускай"** publishes a release.
 
 ### What you can say
@@ -64,6 +83,7 @@ A phrase counts only as the whole message, or as a button with exactly this text
 |---|---|
 | "Утверждаю план" | The plan holds from now on. If it is incomplete, you see what is missing and nothing is approved. A changed plan needs it again |
 | "Устанавливай" | One installation on this PC |
+| "Принимаю" | You have tried the installed version and it is good: documents, commit and merge follow. If the program changes after that, you are asked again |
 | "Выпускай" | One release |
 | "Оставить" | Only as the answer to a question: this shortcut, or this bug, may stay |
 | "Закрыть" | Only as the answer to a question: this feature is given up |
@@ -97,7 +117,7 @@ Claude calls the commands of `step.js` (`start`, `resume`, `work`, `check`, `clo
 
 **Read three parts of the plan twice:** `May get worse`, `Will not be` and `Decided by Claude`. Turn any line you do not like into a question. A change costs a minute now and an hour later.
 
-**Choose with your eyes and with numbers.** For anything visible ask for two or three pictures at real size. For anything about speed or memory ask for prototypes measured under the same conditions.
+**Choose with your eyes and with numbers.** Anything visible comes to you as two or three pictures at real size before the code is written, with a question about the look alone. "None of them, change this" is a good answer. A plan with a picture you were never asked about is not approved. For anything about speed or memory ask for prototypes measured under the same conditions.
 
 **Leave the checker on** (`Checker: yes`) for everything you can see or that has several paths. It did not write the code, so it looks for what the author did not think of. For a one-line change `no` is right.
 
@@ -124,7 +144,8 @@ It says what happens, what should happen, what must not get worse and what is no
 | What you see | What to do |
 |---|---|
 | "The plan is NOT approved" | The lines below say what is missing. Claude repairs it and shows the plan again |
-| "First call the Skill tool ... ponytail" | Claude does this itself. If it cannot, `ponytail` is switched off |
+| `Dependency "ponytail@projector" is not installed` in `claude plugin list` | Projector is not loaded and **nothing is locked**. It was installed before it had a dependency. In the folder of TrueStart: `claude plugin install ponytail@projector --scope local`, then a new chat |
+| "First call the Skill tool ... ponytail" | Claude does this itself. If it cannot, `ponytail` is switched off: `claude plugin enable ponytail@projector --scope local` |
 | The chat got long or was closed | Open a new one and say "Продолжай <name>". The plan and the results are kept; the approval still holds |
 | "The lock is broken" | A mistake of the plugin. Open a chat in this folder and paste the message. If you cannot wait: "Сними замки" |
 | Claude does not follow the workflow at all | The chat was not opened in the folder of TrueStart, or the plugin is off: `claude plugin list` |

@@ -117,6 +117,11 @@ const isOpen = f => f.events.findLast(e => e.type === 'close' || isWork(e))?.typ
 // Where the work on the code last began, -1 for never: a release adds none, a removed copy that came back goes on.
 const since = f => f.events.findLastIndex(e => e.type === 'work' && !e.again && !/^(proto|release)\//.test(e.branch));
 const latest = (f, type) => f.events.slice(since(f) + 1).findLast(e => e.type === type);
+// The code the user has accepted: what was installed last before their last "Принимаю".
+function accepted(f) {
+  const own = f.events.slice(since(f) + 1), at = own.findLastIndex(e => e.type === 'approve' && e.what === 'result');
+  return own.slice(0, Math.max(at, 0)).findLast(e => e.type === 'install')?.code;
+}
 const lastCheck = f => f.events.findLast(e => e.type === 'check')?.tree;
 // The last work whose copy still exists.
 const currentWork = f => f.events.findLast(e => isWork(e) && fs.existsSync(path.resolve(f.root, e.dir)));
@@ -158,6 +163,13 @@ function changes(copy) {
   const from = git(copy, ['merge-base', 'origin/main', 'HEAD', ...merging]), tree = treeOf(copy);
   const files = git(copy, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=d', from, tree]).split('\0').filter(Boolean);
   return { from, tree, files };
+}
+
+// The changed code of the program itself as one hash, null if there is none. A new test changes nothing the user could try.
+function programCode(copy, { from, tree } = changes(copy)) {
+  const raw = git(copy, ['diff', '--raw', '-z', '--no-abbrev', '--no-renames', from, tree]).split('\0'), files = [];
+  for (let i = 0; i + 1 < raw.length; i += 2) if (written(copy, raw[i + 1]) && !/^(tests|\.github)\//i.test(raw[i + 1])) files.push(`${raw[i].split(' ')[3]} ${raw[i + 1]}`);
+  return files.length ? crypto.createHash('sha256').update(files.join('\n')).digest('hex') : null;
 }
 
 // ---- Personal data
@@ -257,10 +269,17 @@ function closing(text, i, until, escape) {
   return i;
 }
 
+// PowerShell: "$name =" with a command after it, not a value (a text, a number, a variable, a type or an operator).
+const RESULT = (() => {
+  const target = String.raw`(?:\[[\w.]+(?:\[[\w.,]*\])?\]\s*)*\$(?:\{[\p{L}\w:]+\}|[\p{L}\w:]+)(?:\.[\p{L}\w]+|\[[^\]()]*\])*`;
+  return new RegExp(String.raw`(?:${target}(?:\s*,\s*${target})*\s*(?:[-+*/%]|\?\?)?=\s*)+(?![\s'"$@[+!,=-]|\d[\w.]*(?![\w.\\/]))`, 'uy');
+})();
+
 // The commands of a shell line, each a list of words without quotes and redirections, and "(" and ")" where a subshell begins and ends.
 // `vars`: a Map that collects the variables the line sets to a plain text, and puts them in. Without it they stay as they are written.
 // shortcut: a text is read, not run: other variables, aliases, `cd -`, `popd`, `bash <<EOF` and scripts stay unseen, when Claude slips through that way
-// for real refuse that form.
+// for real refuse that form. Of PowerShell also: `try{...}` and `else{...}` without a space, `@{ }`, `. program`, `[Type]::Start(...)`, `${C:\file}=command`,
+// and a command after `return $x=`, `($x)=`, `[ValidateSet(...)]$x=`, `[A[B,C[]]]$x=`, `$a[(1)]=`, `$x=!` or `$x=<# #>`.
 function split(text, bash, vars) {
   text = text
     .replace(/(?<!<)<<-?\s*(['"]?)(\w+)\1(.*)\n(?:[^]*?\n)?\s*\2[ \t]*(?=[\r\n)]|$)/g, '$3') // the body of a heredoc is data
@@ -272,7 +291,7 @@ function split(text, bash, vars) {
     const name = vars && NAME.exec(text), value = name && vars.get((name[1] ?? name[2]).toLowerCase());
     return value && { value, end: NAME.lastIndex - 1 };
   };
-  let words = [], word = null, dropped = false;
+  let words = [], word = null, dropped = false, target = null;
   const endWord = () => {
     if (word !== null && !dropped) words.push(word);
     if (word !== null) dropped = false;
@@ -285,10 +304,22 @@ function split(text, bash, vars) {
       .map(w => /^\$?(\w+)=([^$`]+)$/.exec(w));
     if (vars && sets.every(Boolean)) for (const [, name, value] of sets) vars.set(name.toLowerCase(), value);
     else if (words.length) all.push(words);
+    if (vars && target && words.length === 1) vars.set(target, words[0]);
     words = [];
+    target = null;
   };
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
+    if (!bash && word === null && words.every(w => BEFORE.test(w))) {
+      RESULT.lastIndex = i;
+      const [set] = RESULT.exec(text) ?? [];
+      if (set) {
+        target = /\$(\w+)\s*=\s*$/.exec(set)?.[1].toLowerCase();
+        words = []; // only `if`, `-Command` and the like stood before it
+        i += set.length - 1;
+        continue;
+      }
+    }
     if (c === "'") {
       const end = text.indexOf("'", i + 1);
       word = (word ?? '') + text.slice(i + 1, end < 0 ? undefined : end);
@@ -430,7 +461,7 @@ function launched({ name, args }) {
 
 // ---- The refusals
 
-const PHRASES = new Map([['утверждаю план', 'plan'], ['устанавливай', 'install'], ['выпускай', 'release'], ['сними замки', 'unlock']]);
+const PHRASES = new Map([['утверждаю план', 'plan'], ['принимаю', 'result'], ['устанавливай', 'install'], ['выпускай', 'release'], ['сними замки', 'unlock']]);
 const phrase = text => PHRASES.get(text.trim().replace(/[.!]$/, '').trim().toLowerCase());
 const strings = value => typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : [];
 
@@ -455,6 +486,7 @@ const READERS = /^(cat|ls|dir|head|tail|grep|rg|wc|echo|pwd|stat|cd|get-content|
 // Whether a line only reads: every command does (step.js may stand among them), and nothing goes into a file.
 function onlyReads(text, commands, plugin) {
   if (/>/.test(text.replace(/\d?>&\d|[\d&*]?>>? *(\/dev\/null|\$null)(?=[\s;|&)]|$)/g, ''))) return false;
+  if (/\$\{[^}:]+:[^}=+?-][^}]*\}/.test(text)) return false; // PowerShell writes a file with `${C:\file} = ...`; `${X:-a}` is bash
   return commands.every(({ name, args, dir }) => {
     if (args.some(a => /^--(output|pre)\b/.test(a))) return false;
     if (name === 'node') return inside(plugin, toPath(dir, args[0] ?? ''))?.toLowerCase() === 'locks/step.js';
@@ -498,7 +530,7 @@ function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, commands,
   const { root, plugin, chat, f } = state;
   const step = `node "${slash(plugin)}/locks/step.js"`;
 
-  if (strings(tool_input).some(phrase)) return 'Only the user says "Утверждаю план", "Устанавливай", "Выпускай" or "Сними замки", in their own message. Ask them and wait.';
+  if (strings(tool_input).some(phrase)) return 'Only the user says "Утверждаю план", "Принимаю", "Устанавливай", "Выпускай" or "Сними замки", in their own message. Ask them and wait.';
 
   const fileTool = /^(Edit|Write|NotebookEdit)$/.test(tool_name);
   const file = fileTool && toPath(cwd, tool_input.file_path ?? tool_input.notebook_path ?? '');
@@ -537,7 +569,7 @@ function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, commands,
 
   if (unlocked(chat)) return;
 
-  if (fileTool && product(root, file)) return codeRefusal(file, { f, step, who: agent_id || chat.id });
+  if (fileTool && product(root, file)) return codeRefusal(file, { f, step, who: agent_id || chat.id, chat });
   if (/__set_auto_merge$/.test(tool_name)) {
     if (agent_id) return NOT_FOR_AGENTS;
     if (tool_input.enabled !== false) return 'GitHub would merge later what no check has seen. Wait until the checks are green, then: gh pr merge <number> --squash --match-head-commit <sha>.';
@@ -550,6 +582,8 @@ function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, commands,
       return NOT_FOR_AGENTS;
     if (agent_id || (sub !== 'commit' && !merge && !branches.length)) continue;
     if (!f) return `No feature is open in this chat, so nothing is committed or pushed. Start or resume one: ${step} start|resume ...`;
+    const unread = (sub === 'commit' ? ['work', 'ship'] : ['ship']).filter(name => !loaded(f, chat.id, name));
+    if (unread.length) return unread.map(load).join(' ');
     if (sub === 'push') {
       // shortcut: what the same line commits before the push is not seen, when that sends something unchecked refuse the two in one line. The merge looks again.
       for (const { name, src } of branches) {
@@ -577,14 +611,20 @@ function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, commands,
   }
 }
 
+// Whether the chat, or the agent, has loaded a skill of this plugin for this feature.
+const loaded = (f, who, name) => f.events.some(e => e.type === 'skill' && e.name === name && e.agent === who);
+const load = name => `Call the Skill tool in the chat: skill "projector:${name}". If it does not know the skill, the user has to type /reload-plugins once.`;
+const stage = f => !isOpen(f) ? 'ship' : !approved(f) ? 'plan' : latest(f, 'check') ? 'ship' : 'work';
+
 // `who`: the agent, or the chat itself.
-function codeRefusal(file, { f, step, who }) {
+function codeRefusal(file, { f, step, who, chat }) {
   if (!f) return `No feature is open in this chat, so the code stays as it is. Start or resume one: ${step} start|resume ...`;
   const holds = dir => fs.existsSync(dir) && inside(dir, file) !== null, copy = copyOf(f);
   const own = f.events.findLast(e => e.type === 'work' && holds(path.resolve(f.root, e.dir)));
   if (!own) return `This file lies outside the copies of the feature. ${copy ? `Work in ${slash(copy)}` : `Make one: ${step} work, or before the approval ${step} work proto/<name>`}`;
   if (!own.branch.startsWith('proto/') && !approved(f))
     return 'The plan is not approved, or plan.md was changed after the approval. Show the user the plan and what changed, and ask for "Утверждаю план".';
+  if (!own.branch.startsWith('proto/') && !loaded(f, chat.id, 'work')) return load('work');
   if (!f.events.some(e => e.type === 'ponytail' && e.agent === who)) return 'First call the Skill tool: skill "ponytail:ponytail", args "ultra". Then try again.';
 }
 
@@ -653,6 +693,25 @@ function ownFile(f, name) {
   return inside(f.dir, file) && fs.existsSync(file) && fs.statSync(file).isFile() ? file : undefined;
 }
 
+// The pictures in mockups/ whose file name stands in the text, each with its hash. Undefined for none.
+function shown(f, text) {
+  const files = filesIn(path.join(f.dir, 'mockups')).filter(file => named(text, path.basename(file)));
+  return files.length ? Object.fromEntries(files.map(file => [inside(f.dir, file), sha(file)])) : undefined;
+}
+
+// What is wrong with "Look:". That the user liked the picture is not seen, only that they answered a question about it.
+function lookLacks(f, look) {
+  if (/^unchanged, *\S/i.test(look)) return [];
+  const file = ownFile(f, look), asked = f.events.flatMap((e, i) => Object.entries(e.shown ?? {}).map(([name, hash]) => [name, hash, i]));
+  if (!file || !inside(path.join(f.dir, 'mockups'), file)) return [`"Look: ${look}" must be "unchanged, <reason>" or a file in mockups/ of the feature's folder`];
+  const same = asked.filter(([, hash]) => hash === sha(file)), first = name => f.events.findIndex(e => e.type === 'skill' && e.name === name);
+  const late = ['mockup', 'apple-design'].filter(name => first(name) < 0 || !same.some(([, , i]) => i > first(name)));
+  if (same.length && !late.length) return [];
+  if (same.length) return [`Look: ${look}: the user was asked before this was loaded. ${late.map(load).join(' ')} Bring the picture in line with it, show it and ask again`];
+  return [asked.some(([name]) => path.join(f.dir, name) === file) ? `Look: ${look}: the picture was changed after the user's answer, show it and ask again`
+    : `Look: ${look}: the user was never asked about this picture. Show it and ask in the question dialog, with its file name in the question`];
+}
+
 const label = (f, name) => field(read(f, 'plan.md'), name).split('\n')[0];
 
 function planLacks(f) {
@@ -667,7 +726,6 @@ function planLacks(f) {
   const wrong = [], choices = rows(part('Your decisions'), DECISIONS, wrong, { none: true });
   const said = f.events.filter(e => e.type === 'user').map(e => plain(e.text));
   const unsaid = r => r.Chosen && !(plain(r.Chosen) && said.some(s => named(s, plain(r.Chosen))));
-  const look = label(f, 'Look');
   return [
     ...empty(part('Goal'), ['Was', 'Will be']),
     ...(f.kind === 'bug' ? bare('Cause') : []),
@@ -681,7 +739,7 @@ function planLacks(f) {
     ...wrong,
     ...choices.filter(unsaid).map(r => `${r.Id}: the user has not said "${r.Chosen}" in this feature, Chosen repeats their answer letter for letter`),
     ...bare('Decided by Claude', 'May get worse', 'Will not be'),
-    ...(/^unchanged$/i.test(look) || ownFile(f, look) ? [] : [`"Look: ${look}" must be "unchanged" or a file in the feature's folder`]),
+    ...lookLacks(f, label(f, 'Look')),
     ...(/^(yes|no, *\S.*)$/i.test(label(f, 'Checker')) ? [] : ['"Checker:" must be "yes" or "no, <reason>"']),
     ...hollow(text),
   ].map(m => `plan.md: ${m}`);
@@ -756,8 +814,9 @@ function unready(f, seen) {
   const copy = copyOf(f), text = read(f, 'proof.md'), { bare, stale } = guides(copy, seen);
   // Deleted code counts too, `seen.files` leaves it out.
   const code = git(copy, ['diff', '--name-only', '-z', '--no-renames', seen.from, seen.tree]).split('\0').some(name => written(copy, name));
+  const release = currentWork(f).branch.startsWith('release/'), program = programCode(copy, seen);
   // A release brings nothing new. Otherwise the lines in which a new test could stand.
-  const news = code && !currentWork(f).branch.startsWith('release/')
+  const news = code && !release
     && added(copy, seen, file => /^(src|tests)\/|^docs\/manual-checks(\/|\.md$)/.test(file)).lines.map(l => l.text).join('\n');
   const still = [...section(text, 'Guides').matchAll(/^- *`?(.+?)[`/]* *: *\S/gm)].map(m => m[1]);
   return [
@@ -765,6 +824,9 @@ function unready(f, seen) {
       ? ['product code has changed, but ponytail ultra was not started since the last step.js work: call the Skill tool, skill "ponytail:ponytail", args "ultra", and go through the change with it'] : []),
     ...(news !== false && !rows(section(text, 'Proof'), PROOF).flatMap(kept).some(name => named(news, name))
       ? ['proof.md: product code has changed, so this branch brings at least one new test: a name under "Kept as" stands in a line it adds in src, tests, docs/manual-checks/ or docs/manual-checks.md'] : []),
+    ...(program && !release && accepted(f) !== program
+      ? ['the user has not accepted this code: offer the installation of the version in the copy ("Устанавливай"), let them try it, repair what they say. "Принимаю" accepts what was installed last, '
+        + 'a later change of the program needs both again'] : []),
     ...unfinished(f, seen),
     ...bare.map(dir => `${dir}: a new folder needs an AGENTS.md, and a CLAUDE.md with the line "@AGENTS.md"`),
     ...stale.filter(dir => !still.includes(dir)).map(dir => `${dir}: files have changed here, the guide (AGENTS.md or AGENT.md) has not. Bring it in line, or write "- ${dir}: <reason>" under "## Guides" of proof.md`),
@@ -780,7 +842,7 @@ function tells(f, seen) {
   const old = r => { const file = ownFile(f, r.Evidence); return file && modified(file) < code; };
   const readmes = f.kind === 'bug' ? [] : fs.readdirSync(copy).filter(name => /^readme.*\.md$/i.test(name) && !seen.files.includes(name));
   return [
-    ['The evidence is older than the code', ids(old), 'Run them again, unless the last changes cannot touch them.'],
+    ['The evidence is older than the code', ids(old), 'After repairs only what failed runs again. Name the others in the pull request.'],
     ['The checker has not seen', review?.unseen ?? [], 'Say so to the user and in the pull request.'],
     ['Changed since the report of the checker', review ? seen.files.filter(name => time(name) > Date.parse(review.t)) : [], 'It has not seen this.'],
     ['Not changed', readmes, 'Right only if a reader of them learns nothing new.'],
@@ -799,10 +861,10 @@ function state(f) {
 }
 
 function standing(f, plugin, chatId) {
-  const dir = slash(plugin), chapter = !isOpen(f) ? '3-ship' : !approved(f) ? '1-plan' : latest(f, 'check') ? '3-ship' : '2-work';
-  return `Feature ${f.name}: ${state(f)} Chapter: ${dir}/skills/feature/${chapter}.md. Commands: node "${dir}/locks/step.js" status|work|check|close${chatId ? ` --chat ${chatId}` : ''}`;
+  const dir = slash(plugin), name = stage(f), missing = chatId && !loaded(f, chatId, name);
+  return `Feature ${f.name}: ${state(f)} Skill: projector:${name}${missing ? ', not loaded in this chat yet, load it now' : ''}. Commands: node "${dir}/locks/step.js" status|work|check|close${chatId ? ` --chat ${chatId}` : ''}`;
 }
 
-module.exports = { TEXTS, added, answered, approved, changes, chat, commandsOf, copyOf, decide, feature, features, featuresDir, findRoot, git, gitDir, guides, hollow, inside, isOpen, isWork, lastWork,
-  named, onlyStep, personal, phrase, planHash, planLacks, product, programs, proven, readEvents, record, recordChat, report, results, scenarios, sha, since, slash, standing, state, stub, tells, toPath, treeOf, unfinished,
+module.exports = { TEXTS, accepted, added, answered, approved, changes, chat, commandsOf, copyOf, decide, feature, features, featuresDir, findRoot, git, gitDir, guides, hollow, inside, isOpen, isWork, lastWork,
+  load, loaded, named, onlyStep, personal, phrase, planHash, planLacks, product, programCode, programs, proven, readEvents, record, recordChat, report, results, scenarios, sha, shown, since, slash, standing, state, stub, tells, toPath, treeOf, unfinished,
   unlocked, unready };

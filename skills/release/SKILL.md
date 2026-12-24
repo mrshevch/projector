@@ -1,0 +1,46 @@
+---
+name: release
+description: Prepares and publishes a release of TrueStart - audit of the whole project, every test, repairs, the same tests again, new version. Use when the user asks for a release, a new version, or to get the project ready for one. Not for a single feature or bug.
+---
+
+# A release
+
+The version that goes out has been looked at as a whole, not only feature by feature: what the audit and the tests found is repaired or known to the user.
+
+A release is one feature of `projector:feature`: its gates, its locks, its documents. Load that skill first and the skills of its stages when they are due. Here stands only what is different.
+
+The chat is named `release: <version>`, for example `release: 0.2.0`, not `feat:`. No number yet? Name it when step 1 gives one.
+
+## Before the plan: what is the state?
+
+1. **The version.** `CHANGELOG.md`, `Unreleased`, and the commits since the last tag. The rule for the number is in `projector:ship`. Nothing new there? Say so, and ask whether the audit is still wanted.
+2. `step.js start feature release-<0-2-0> --chat <id>` (no dots in the name), then `step.js work proto/before`: a copy of `origin/main` that needs no approval. All of the following
+   happens there and changes no code.
+3. **Audit:** the Skill tool, `ponytail:ponytail-audit`, for the whole project. Keep the report word for word in the feature's folder, `audit.md`.
+4. **Every test:** tests, linter and build as the project's guide names them, then every part of the manual checks, `docs/manual-checks/` or `docs/manual-checks.md`. The user asked for the
+   whole set by asking for a release. The result of each check goes into `tests-before.md`: passed, failed, or not checked and why. What only the installed program shows is not checked.
+
+## The plan
+
+- **Must fix** and **Should fix** of the audit, and every test that failed: each a scenario, with the case that shows it. See it happen before you call it a bug.
+- **Nice to have** goes under `Will not be`, with its number in the audit. So does a repair that is riskier than the fault: say why.
+- A repair that changes what somebody sees, or is hard to undo, is a row in `Your decisions`.
+- **The second round is part of the plan:** one scenario for each part of the manual checks ("run it whole" - "as before or better, nothing new fails"), and one for the audit of the whole
+  project ("no Must fix is left"). So the lock asks for their proof after the repairs.
+- `Checker: yes`. `Decided by Claude` names the version and says: "Works by `projector:release`". After a compaction that line brings you back here.
+
+## Repairs, then everything again
+
+As in `projector:work`, on the branch of `step.js work`. Nothing to repair? Skip it and go straight to `release/<version>`; the second round runs there, and
+ponytail ultra is started all the same: the number stands in `Cargo.toml`, which counts as code.
+
+The second round begins when the last repair is in, because a repair can break what passed before. The checker does it: tell it to audit the whole project, not only the changed files, and to
+run every part of the manual checks. A new **Must fix** or a check that failed goes into `Added` and is repaired; other new findings you list for the user. An audit always finds something
+more: do not go round again for less.
+
+## The new version
+
+As in `projector:ship`: merge the repairs, which the user has tried and accepted before (`projector:work`), propose the release. The user sees what was repaired, what was left and everything not checked before "Выпускай".
+
+On `release/<version>` also search the project for the old number. What means "the current version" changes, history stays: in TrueStart the list of links at the end of `CHANGELOG.md` gets a
+new line.
