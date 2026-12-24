@@ -9,9 +9,9 @@ Rewritten to four gates on their word the same day ("Утверждаю диза
 | Gate | Opens with | The lock asks for |
 |---|---|---|
 | 1. Plan | "Утверждаю план" | A complete `plan.md` |
-| 2. Commit | `step.js check` passes on exactly these files | Everything in the plan is proven |
+| 2. Commit | `step.js check` passes on exactly these files | Everything in the plan is proven, and the user has accepted this very code: "Принимаю" |
 | 3. Merge | The pull request holds the checked files | The same proof, the checked commit |
-| 4. Installation, release | "Устанавливай", "Выпускай" | One approval for each |
+| 4. Installation, release | "Устанавливай", "Выпускай" | One approval for each; the installation for the user's own check comes in gate 2 |
 
 The gates come in this order. Inside a gate the model chooses the order, the depth and whether agents help.*
 
@@ -44,9 +44,14 @@ The gates come in this order. Inside a gate the model chooses the order, the dep
 - A branch in its own copy of the project. The chat or agents write the code, always in ponytail ultra.
 - Every scenario has a result with evidence from this feature: `pass`, `not checked` with the reason, or `left by user`.* A `fail` does not pass.
 - The model runs a trial build: an isolated copy of the program with scripted input and pictures.* It belongs to the project. Mouse and keyboard are taken without a question, after one line of warning.*
+- What is visible is exact to the pixel from the first build on, measured before the user sees it. (Asked for by the user on 2026-12-23: "Точность отрисовки элементов должна быть хирургическая", and that the design is built exactly
+  from the first minutes.) How it is measured is for the skill to say.*
 - A bug is a scenario that fails. It is seen failing before the repair and kept as a test. After three failed attempts Claude stops and asks.* Only the user leaves a bug open.*
 - A checker that did not write the code runs the scenarios and the audit (`ponytail-audit`). Not when the approved plan says `Checker: no`.*
 - After repairs only what failed runs again, not every scenario. (Asked for by the user on 2026-12-23: the whole takes too long.) `check` still runs the code tests, linter and build whole.*
+- The user tries the program before the documents are written: the new version is installed on their PC from the copy, they check it by hand and either leave comments, which are repaired, or confirm that the work goes on.
+  (Asked for by the user on 2026-12-23.) They get the version the checker has seen. After repairs it is installed and tried again. The confirmation is the phrase "Принимаю"; a later change of the program's code needs it again. A change
+  that does not touch the program, and a release branch, need none.*
 - New tests stay in the project, manual ones and code tests: every bug and at least one scenario of each change.*
 - No TODO, no stub, no disabled test. A `shortcut:` stays only with the user's consent, each one.
 - `CHANGELOG.md` always, other documents when needed. The guide (`AGENTS.md`) of every touched folder is true, a new folder has one.
@@ -59,12 +64,12 @@ The gates come in this order. Inside a gate the model chooses the order, the dep
 
 ## Gate 4. Installation and release
 
-- Claude offers to install the new version on the user's PC and lists what only a person can check.* A bug found there gets a new `fix/` branch.*
+- The accepted version is already on the user's PC, from gate 2. Claude offers another installation only when `main` or the release holds more than that.* A bug found after the merge gets a new `fix/` branch.*
 - Claude proposes a release: version, changes, everything not checked. Second number: a new feature; third: fixes only; first: only on the user's word.
 - One approval is one installation or one release. An approval is the whole message with exactly this phrase, written down by a script that sees the user's message, never by Claude.*
 
 ## Where Claude stops and waits
 
-At its questions while planning, at the four gates' phrases, when the plan has to change, about the look of a visible change, about an unfinished line somebody wants to keep, after three failed attempts, and where the project's `AGENTS.md` demands a yes. Nowhere else.*
+At its questions while planning, at the four gates' phrases, while the user tries the program, when the plan has to change, about the look of a visible change, about an unfinished line somebody wants to keep, after three failed attempts, and where the project's `AGENTS.md` demands a yes. Nowhere else.*
 
 Limit: a lock sees that something was proven, not that the proof is good.

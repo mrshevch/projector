@@ -1,6 +1,6 @@
 ---
 name: work
-description: Gate 2 of projector:feature, from the approved plan to a passed check. Load it before the first change of code, and again when a repair begins. Not on its own.
+description: Gate 2 of projector:feature, from the approved plan through the user's own check of the installed program to a passed check. Load it before the first change of code, and again when a repair begins. Not on its own.
 user-invocable: false
 ---
 
@@ -24,8 +24,19 @@ Use the trial build early and often: a copy of the program with scripted input, 
 - **Input only into your own windows.** The one function that sends it first checks the window in front, for a click the one under the pointer: the trial build's or the script's own, else it
   stops with an error. "Outside" is a window the script opened. No blind Esc. (It happened here: one hit Claude's window and stopped the chat like the user.)
 - Log each input and result at once, with its time. After "interrupted by user" compare: if the script did it, say so and ask whether to go on.
-- What only the installed program shows (the real Win key) is `not checked` until gate 4.
+- What only the installed program shows (the real Win key) is `not checked` until the user tries it.
 - Numbers: several runs, median and worst, against the scenario and the time before.
+
+## Exact to the pixel
+
+Before you show something visible or call it done, measure it on the trial build's own pictures:
+
+- Pixel rows across every edge and joint, corners enlarged, the state before laid over the state after, the pointer on the outermost pixels; at each scaling and in each look of the plan. A small picture of the whole
+  hides all of this, and the rectangle of a window says nothing about what is drawn in it.
+- The script compares and fails; it does not only print. (It happened here: the log showed a last row of 61 px over a button of 64, every time, and ended with "fails: []". The user found those 3 px.)
+- A number that does not fit is a bug, also when no scenario asks for it. "Windows does that" needs a measurement too.
+- Never move the measuring point or widen the tolerance until it passes. (It happened here: 1 px from the edge failed, so the test went to 4 px. The checker then found 3 dead pixels around the whole list.)
+- One such bug found: look for its like on every other edge, state and look before you report.
 
 ## `proof.md`
 
@@ -44,6 +55,18 @@ Tests lie in the project, never here. Manual ones: `docs/manual-checks/<part>.md
 `Checker: yes`: when done, start a new `projector:checker`, second job, with `plan.md`, `proof.md`, the copy and how to start the trial build. Do not tell it what you think. Each of its findings becomes a row in `Added`, or you tell the user why not.
 
 **After repairs run only what failed**, not every scenario again, and no new checker: the user waits too long. The other rows keep their evidence. After `work fix/<name>` a new checker is due: name the failed and new scenarios, the rest it reports as `not seen`, "passed before".
+
+## The user tries it
+
+Before any document is written the user has the new version on their PC and checks it by hand. (It happened here: in `design-consistency` they had to stop the work and ask for it.) Skip it only when the program itself has not changed.
+
+1. First make it worth their time: code tests, linter and the checker are done, its findings repaired.
+2. Offer the installation: what changes, how long the menu is away, how to go back, and what to try, the `not checked` scenarios first. After "Устанавливай": release build in the copy, `--install` once, then see that the
+   installed file is the built one and that both processes run.
+3. Stop and wait, with the button "Принимаю". Do not go on with documents meanwhile.
+4. **Comments:** each one a row in `Added`, repaired as above. When all are in, offer the installation again and say what to look at. As many rounds as they want.
+5. **"Принимаю"** holds for the code that was installed last: a later change of the program, also from `main`, needs both again. What they confirmed becomes `pass`, with their words in a file of `evidence/`; what they did not
+   mention stays `not checked`.
 
 ## Documents, then `check`
 

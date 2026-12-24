@@ -13,6 +13,8 @@ What `locks/lock.js` (the hook) and `locks/step.js` (the command line) do, and t
 - **Last work**: the last `work` event that is neither `proto/` nor `release/` and has no `again`.
 - **Product code**: under the root or a copy, `src/`, `installer/`, `tests/`, `.github/`, `.cargo/`, `build.rs`, `Cargo.toml`,
   `Cargo.lock`, `truestart.rc`, `app.manifest`. `AGENTS.md`, `AGENT.md` and `CLAUDE.md` inside them are texts, not code.
+- **Program code**: product code without `Cargo.lock`, `tests/` and `.github/`. `code` is one hash over the files of it that the branch changes, deleted ones too, `null` if there are none.
+- **Accepted code**: the `code` of the last `install` before the last `approve result`, both since the last work.
 - **Checker**: `agent_type` is `checker` or ends with `:checker`. **Agent**: a call with an `agent_id`.
 - Paths are compared without regard to case and slash direction, after resolving `..`; shell commands may also hold `/c/Users/...`.
 
@@ -26,7 +28,7 @@ refuse and name the file and line.
 
 `<feature folder>/events.jsonl`:
 `start {kind: feature|bug, name}` · `user {text, q?, shown?}`, `shown`: `{"mockups/a.png": <sha256>}` · `approve {what: plan, hash}` · `work {branch, dir, again?}`, `again: true` for a removed copy that was brought back · `ponytail {agent}`, the id of the agent or, for the chat itself, of the chat · `skill {name, agent}`, a skill of this plugin was loaded, `agent` as in `ponytail` ·
-`review {failed: [ids], unseen: [ids]}` · `check {tree}` · `close {branch, merged}`
+`review {failed: [ids], unseen: [ids]}` · `install {code}`, an installation was allowed while the copy existed, with the program code it then held · `approve {what: result}` · `check {tree}` · `close {branch, merged}`
 
 `<feature folder>/review.md`: the last report of the checker, word for word. `<feature folder>/check.log`: what the last `check` printed.
 
@@ -56,7 +58,7 @@ Always, also after "Сними замки":
    `gh workflow run` -> only with an unused `approve release`; allowing it writes `used`, one approval for each command, also when the
    command then fails.
 6. Running the installed-program commands (`truestart.exe --install|--uninstall`, also through Start-Process; running
-   `TrueStart-Setup*.exe` or `unins000.exe`) -> only with an unused `approve install`; allowing it writes `used`. Mentioning the
+   `TrueStart-Setup*.exe` or `unins000.exe`) -> only with an unused `approve install`; allowing it writes `used` and, if the feature has a copy, `install`. Mentioning the
    names (checksum, download, grep) is allowed.
 
 Unless the chat is unlocked:
@@ -71,7 +73,7 @@ Unless the chat is unlocked:
 12. `set_auto_merge` with `enabled` other than `false`: refused.
 
 `git` options before the subcommand (`-C "a b"`, `-c k=v`, `--git-dir`) and several commands in one line are understood; a `cd` inside `( )` ends with it. A variable the line itself sets to a plain text
-(`GH=...`, `export`, `$gh = ...`) is put in; the line is judged as written and with its variables, and one refusal is enough. Not seen: other variables, aliases, `iex`, scripts. Limit: a command is judged by the state before the
+(`GH=...`, `export`, `$gh = ...`) is put in; in PowerShell a command whose result goes into a variable (`$x=git push`) is a command like any other; the line is judged as written and with its variables, and one refusal is enough. Not seen: other variables, aliases, `iex`, scripts, and the forms of PowerShell named at `split` in `core.js`. Limit: a command is judged by the state before the
 line runs, so what the same line commits before it pushes is not seen. The merge looks again.
 
 ### PostToolUse
@@ -98,7 +100,7 @@ Matcher: `(^|:)checker$`. Reads the last message of the checker.
 - Not the user's words, nothing is recorded: the text is "Tool loaded." or contains `<agent-message`, `<cross-session-message`,
   `<ci-monitor-event`, `<side-sessions-event`, `<task-notification`.
 - Phrases: the whole text, trimmed, without a final `.` or `!`, any case. "Утверждаю план": looks at the plan (below) and whether the chat has loaded `plan`; both right -> `approve` with the sha256 of `plan.md`; otherwise nothing is
-  written and the context says what is missing. "Устанавливай" -> `approve install`. "Выпускай" -> `approve release`. "Сними замки" -> `unlock`.
+  written and the context says what is missing. "Устанавливай" -> `approve install`. "Выпускай" -> `approve release`. "Принимаю" -> `approve result` in the feature; the context says whether an installed version is accepted by it. "Сними замки" -> `unlock`.
 - Every other text: `user {text}` (first 5,000 characters), into the feature or, without one, into the file of the chat.
 - Prints where the feature stands (below). Without a feature: the chat id, that no feature is open, the command to start.
 
@@ -139,11 +141,12 @@ In the copy of the feature, everything into `check.log`. It refuses, all in one 
 2. What is missing from the **proof** (below).
 3. Product code has changed, deleted files too (`Cargo.lock` does not count), and no `ponytail` event is later than the last work, or no name in `Kept as` stands in a line the branch adds in `src`, `tests`, `docs/manual-checks/` or `docs/manual-checks.md` (not asked of a
    `release/` branch).
-4. Something **unfinished** (below).
-5. A new folder without its guide, a touched folder whose guide has not changed (below).
-6. `CHANGELOG.md` does not differ from the merge base with `origin/main`.
-7. Personal data in the added lines and in the commit messages of the branch: the name of the Windows account, the home folder in either slash direction, the global `user.email` of git.
-8. A file that changed while it ran.
+4. Program code has changed and is not the accepted code (not asked of a `release/` branch). Not seen: whether the installed file was built from the copy, and whether the installation succeeded.
+5. Something **unfinished** (below).
+6. A new folder without its guide, a touched folder whose guide has not changed (below).
+7. `CHANGELOG.md` does not differ from the merge base with `origin/main`.
+8. Personal data in the added lines and in the commit messages of the branch: the name of the Windows account, the home folder in either slash direction, the global `user.email` of git.
+9. A file that changed while it ran.
 
 While a merge is under way the merge base is that of the merge about to be made, so what comes from `main` is not this branch's.
 

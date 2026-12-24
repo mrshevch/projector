@@ -117,6 +117,11 @@ const isOpen = f => f.events.findLast(e => e.type === 'close' || isWork(e))?.typ
 // Where the work on the code last began, -1 for never: a release adds none, a removed copy that came back goes on.
 const since = f => f.events.findLastIndex(e => e.type === 'work' && !e.again && !/^(proto|release)\//.test(e.branch));
 const latest = (f, type) => f.events.slice(since(f) + 1).findLast(e => e.type === type);
+// The code the user has accepted: what was installed last before their last "Принимаю".
+function accepted(f) {
+  const own = f.events.slice(since(f) + 1), at = own.findLastIndex(e => e.type === 'approve' && e.what === 'result');
+  return own.slice(0, Math.max(at, 0)).findLast(e => e.type === 'install')?.code;
+}
 const lastCheck = f => f.events.findLast(e => e.type === 'check')?.tree;
 // The last work whose copy still exists.
 const currentWork = f => f.events.findLast(e => isWork(e) && fs.existsSync(path.resolve(f.root, e.dir)));
@@ -158,6 +163,13 @@ function changes(copy) {
   const from = git(copy, ['merge-base', 'origin/main', 'HEAD', ...merging]), tree = treeOf(copy);
   const files = git(copy, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=d', from, tree]).split('\0').filter(Boolean);
   return { from, tree, files };
+}
+
+// The changed code of the program itself as one hash, null if there is none. A new test changes nothing the user could try.
+function programCode(copy, { from, tree } = changes(copy)) {
+  const raw = git(copy, ['diff', '--raw', '-z', '--no-abbrev', '--no-renames', from, tree]).split('\0'), files = [];
+  for (let i = 0; i + 1 < raw.length; i += 2) if (written(copy, raw[i + 1]) && !/^(tests|\.github)\//i.test(raw[i + 1])) files.push(`${raw[i].split(' ')[3]} ${raw[i + 1]}`);
+  return files.length ? crypto.createHash('sha256').update(files.join('\n')).digest('hex') : null;
 }
 
 // ---- Personal data
@@ -257,10 +269,17 @@ function closing(text, i, until, escape) {
   return i;
 }
 
+// PowerShell: "$name =" with a command after it, not a value (a text, a number, a variable, a type or an operator).
+const RESULT = (() => {
+  const target = String.raw`(?:\[[\w.]+(?:\[[\w.,]*\])?\]\s*)*\$(?:\{[\p{L}\w:]+\}|[\p{L}\w:]+)(?:\.[\p{L}\w]+|\[[^\]()]*\])*`;
+  return new RegExp(String.raw`(?:${target}(?:\s*,\s*${target})*\s*(?:[-+*/%]|\?\?)?=\s*)+(?![\s'"$@[+!,=-]|\d[\w.]*(?![\w.\\/]))`, 'uy');
+})();
+
 // The commands of a shell line, each a list of words without quotes and redirections, and "(" and ")" where a subshell begins and ends.
 // `vars`: a Map that collects the variables the line sets to a plain text, and puts them in. Without it they stay as they are written.
 // shortcut: a text is read, not run: other variables, aliases, `cd -`, `popd`, `bash <<EOF` and scripts stay unseen, when Claude slips through that way
-// for real refuse that form.
+// for real refuse that form. Of PowerShell also: `try{...}` and `else{...}` without a space, `@{ }`, `. program`, `[Type]::Start(...)`, `${C:\file}=command`,
+// and a command after `return $x=`, `($x)=`, `[ValidateSet(...)]$x=`, `[A[B,C[]]]$x=`, `$a[(1)]=`, `$x=!` or `$x=<# #>`.
 function split(text, bash, vars) {
   text = text
     .replace(/(?<!<)<<-?\s*(['"]?)(\w+)\1(.*)\n(?:[^]*?\n)?\s*\2[ \t]*(?=[\r\n)]|$)/g, '$3') // the body of a heredoc is data
@@ -272,7 +291,7 @@ function split(text, bash, vars) {
     const name = vars && NAME.exec(text), value = name && vars.get((name[1] ?? name[2]).toLowerCase());
     return value && { value, end: NAME.lastIndex - 1 };
   };
-  let words = [], word = null, dropped = false;
+  let words = [], word = null, dropped = false, target = null;
   const endWord = () => {
     if (word !== null && !dropped) words.push(word);
     if (word !== null) dropped = false;
@@ -285,10 +304,22 @@ function split(text, bash, vars) {
       .map(w => /^\$?(\w+)=([^$`]+)$/.exec(w));
     if (vars && sets.every(Boolean)) for (const [, name, value] of sets) vars.set(name.toLowerCase(), value);
     else if (words.length) all.push(words);
+    if (vars && target && words.length === 1) vars.set(target, words[0]);
     words = [];
+    target = null;
   };
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
+    if (!bash && word === null && words.every(w => BEFORE.test(w))) {
+      RESULT.lastIndex = i;
+      const [set] = RESULT.exec(text) ?? [];
+      if (set) {
+        target = /\$(\w+)\s*=\s*$/.exec(set)?.[1].toLowerCase();
+        words = []; // only `if`, `-Command` and the like stood before it
+        i += set.length - 1;
+        continue;
+      }
+    }
     if (c === "'") {
       const end = text.indexOf("'", i + 1);
       word = (word ?? '') + text.slice(i + 1, end < 0 ? undefined : end);
@@ -430,7 +461,7 @@ function launched({ name, args }) {
 
 // ---- The refusals
 
-const PHRASES = new Map([['утверждаю план', 'plan'], ['устанавливай', 'install'], ['выпускай', 'release'], ['сними замки', 'unlock']]);
+const PHRASES = new Map([['утверждаю план', 'plan'], ['принимаю', 'result'], ['устанавливай', 'install'], ['выпускай', 'release'], ['сними замки', 'unlock']]);
 const phrase = text => PHRASES.get(text.trim().replace(/[.!]$/, '').trim().toLowerCase());
 const strings = value => typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : [];
 
@@ -455,6 +486,7 @@ const READERS = /^(cat|ls|dir|head|tail|grep|rg|wc|echo|pwd|stat|cd|get-content|
 // Whether a line only reads: every command does (step.js may stand among them), and nothing goes into a file.
 function onlyReads(text, commands, plugin) {
   if (/>/.test(text.replace(/\d?>&\d|[\d&*]?>>? *(\/dev\/null|\$null)(?=[\s;|&)]|$)/g, ''))) return false;
+  if (/\$\{[^}:]+:[^}=+?-][^}]*\}/.test(text)) return false; // PowerShell writes a file with `${C:\file} = ...`; `${X:-a}` is bash
   return commands.every(({ name, args, dir }) => {
     if (args.some(a => /^--(output|pre)\b/.test(a))) return false;
     if (name === 'node') return inside(plugin, toPath(dir, args[0] ?? ''))?.toLowerCase() === 'locks/step.js';
@@ -498,7 +530,7 @@ function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, commands,
   const { root, plugin, chat, f } = state;
   const step = `node "${slash(plugin)}/locks/step.js"`;
 
-  if (strings(tool_input).some(phrase)) return 'Only the user says "Утверждаю план", "Устанавливай", "Выпускай" or "Сними замки", in their own message. Ask them and wait.';
+  if (strings(tool_input).some(phrase)) return 'Only the user says "Утверждаю план", "Принимаю", "Устанавливай", "Выпускай" or "Сними замки", in their own message. Ask them and wait.';
 
   const fileTool = /^(Edit|Write|NotebookEdit)$/.test(tool_name);
   const file = fileTool && toPath(cwd, tool_input.file_path ?? tool_input.notebook_path ?? '');
@@ -782,8 +814,9 @@ function unready(f, seen) {
   const copy = copyOf(f), text = read(f, 'proof.md'), { bare, stale } = guides(copy, seen);
   // Deleted code counts too, `seen.files` leaves it out.
   const code = git(copy, ['diff', '--name-only', '-z', '--no-renames', seen.from, seen.tree]).split('\0').some(name => written(copy, name));
+  const release = currentWork(f).branch.startsWith('release/'), program = programCode(copy, seen);
   // A release brings nothing new. Otherwise the lines in which a new test could stand.
-  const news = code && !currentWork(f).branch.startsWith('release/')
+  const news = code && !release
     && added(copy, seen, file => /^(src|tests)\/|^docs\/manual-checks(\/|\.md$)/.test(file)).lines.map(l => l.text).join('\n');
   const still = [...section(text, 'Guides').matchAll(/^- *`?(.+?)[`/]* *: *\S/gm)].map(m => m[1]);
   return [
@@ -791,6 +824,9 @@ function unready(f, seen) {
       ? ['product code has changed, but ponytail ultra was not started since the last step.js work: call the Skill tool, skill "ponytail:ponytail", args "ultra", and go through the change with it'] : []),
     ...(news !== false && !rows(section(text, 'Proof'), PROOF).flatMap(kept).some(name => named(news, name))
       ? ['proof.md: product code has changed, so this branch brings at least one new test: a name under "Kept as" stands in a line it adds in src, tests, docs/manual-checks/ or docs/manual-checks.md'] : []),
+    ...(program && !release && accepted(f) !== program
+      ? ['the user has not accepted this code: offer the installation of the version in the copy ("Устанавливай"), let them try it, repair what they say. "Принимаю" accepts what was installed last, '
+        + 'a later change of the program needs both again'] : []),
     ...unfinished(f, seen),
     ...bare.map(dir => `${dir}: a new folder needs an AGENTS.md, and a CLAUDE.md with the line "@AGENTS.md"`),
     ...stale.filter(dir => !still.includes(dir)).map(dir => `${dir}: files have changed here, the guide (AGENTS.md or AGENT.md) has not. Bring it in line, or write "- ${dir}: <reason>" under "## Guides" of proof.md`),
@@ -829,6 +865,6 @@ function standing(f, plugin, chatId) {
   return `Feature ${f.name}: ${state(f)} Skill: projector:${name}${missing ? ', not loaded in this chat yet, load it now' : ''}. Commands: node "${dir}/locks/step.js" status|work|check|close${chatId ? ` --chat ${chatId}` : ''}`;
 }
 
-module.exports = { TEXTS, added, answered, approved, changes, chat, commandsOf, copyOf, decide, feature, features, featuresDir, findRoot, git, gitDir, guides, hollow, inside, isOpen, isWork, lastWork,
-  load, loaded, named, onlyStep, personal, phrase, planHash, planLacks, product, programs, proven, readEvents, record, recordChat, report, results, scenarios, sha, shown, since, slash, standing, state, stub, tells, toPath, treeOf, unfinished,
+module.exports = { TEXTS, accepted, added, answered, approved, changes, chat, commandsOf, copyOf, decide, feature, features, featuresDir, findRoot, git, gitDir, guides, hollow, inside, isOpen, isWork, lastWork,
+  load, loaded, named, onlyStep, personal, phrase, planHash, planLacks, product, programCode, programs, proven, readEvents, record, recordChat, report, results, scenarios, sha, shown, since, slash, standing, state, stub, tells, toPath, treeOf, unfinished,
   unlocked, unready };

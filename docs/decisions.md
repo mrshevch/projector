@@ -1,6 +1,6 @@
 # Decisions about the skill and its locks
 
-All chosen by the user on 2026-12-22, D25 to D28 on 2026-12-23.
+All chosen by the user on 2026-12-22, D25 to D30 on 2026-12-23.
 
 | # | Question | Choice | Rejected |
 |---|---|---|---|
@@ -29,6 +29,8 @@ All chosen by the user on 2026-12-22, D25 to D28 on 2026-12-23.
 | D26 | When the design rules apply | At the mockup stage, for everything visible that is new, redesigned or reworked, before the main work. Asked for by the user on 2026-12-23. Proposed by Claude: the lock takes a picture in `Look:` only when `projector:apple-design` was loaded before the question about it, because in `flyout-style` the line "load it first" stood in the skill and was not followed. Whether the picture follows the rules is still judged by the user (D22) | The line in the skill alone; a lock that judges design |
 | D27 | What runs again after repairs | Only the scenarios that failed. Asked for by the user on 2026-12-23. Proposed by Claude: `check` keeps running the code tests, linter and build whole, because it proves the very files of the commit and `cargo test` took 0.6 to 3 s in six features; `release` keeps its full second round (D23) | Every scenario again; only the failed code tests in `check` |
 | D28 | Form of the skill, in place of D6 | A base, `projector:feature`, and four stage skills it always loads: `plan`, `mockup`, `work`, `ship`. Asked for by the user so that nothing has to be cut to fit 12,000 characters for all together. Proposed by Claude: the lock refuses the approval, a picture in `Look:`, the first change of code, the commit, the push and the merge until the skill of the stage was loaded; that limit now holds for each skill, because Claude Code brings back at most 5,000 tokens of each after a compaction | Three skills, with the mockup inside `plan`: it was skipped once already as a part of a long text |
+| D29 | How the drawing becomes exact from the first build | A rule in the base skill, and what follows from it in `plan` (exactness as scenarios), `mockup` (states before and after, every line and arrow named in the question), `work` (pixels measured before anything is shown) and the checker. Asked for by the user on 2026-12-23 after `power-menu`: three flaws and a strip of 3 px were found by them, not by Claude, though the log already held the wrong height. The form is proposed by Claude | A lock: it cannot see whether a picture is exact. The rule only in `apple-design`, which is loaded for the mockup and not for the code |
+| D30 | When the user tries the program | Before the documents: the version of the copy is installed, the user checks it by hand, comments or confirms. Asked for by the user on 2026-12-23, after they had to stop `design-consistency` for it by hand. Proposed by Claude: the phrase "Принимаю", and `check` refuses until it was said about the very code of the program that is committed. The lock does not refuse to write documents earlier: it asks for proof, not for an order (D15) | Only after the merge, as before: every comment then cost a new `fix/` branch. A line in the skill alone |
 
 D12 to D14 belong to the stopped branch `feat/no-stubs`.
 

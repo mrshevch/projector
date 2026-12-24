@@ -31,6 +31,8 @@ One row: what somebody does, what they then see, with a number where one is poss
   flashed by, nobody knew what had changed.
 - **Then the awkward ones.** Give goal, promises and main path to a new `projector:checker`, first job. A small change: do it yourself.
 - **Resources** too: time to the first frame, memory, size, against today's numbers.
+- **Exactness** of whatever is visible: fill and pointer reach every edge, what stays between two states moves 0 px, at each scaling. A tolerance needs a reason. (It happened here: "edges differ by 1 pixel at
+  most" was measured on the window. The fill inside it ended 3 px short, and no scenario asked.)
 
 `From` is `user` only if the user said it. `Checker: yes` unless the change is small; then `no, <reason>`: nobody else runs it, no audit.
 

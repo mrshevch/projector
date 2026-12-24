@@ -10,6 +10,9 @@ const EVENTS = {
   PreToolUse(input, state) {
     const { refuse, uses } = core.decide(input, state);
     if (refuse) throw Object.assign(Error(refuse), { refusal: true });
+    // Which code the user is about to try. After the merge the copy is gone and nothing is left to accept.
+    const copy = uses.includes('install') && state.f && core.copyOf(state.f);
+    if (copy) core.record(state.f, { type: 'install', code: core.programCode(copy) });
     // shortcut: an approval is used up even if the command then fails or the user declines it, they have to say the word again.
     for (const what of uses) core.recordChat(state.chat, { type: 'used', what });
   },
@@ -46,6 +49,7 @@ const EVENTS = {
     if (prompt.trim() === 'Tool loaded.' || NOT_THE_USER.test(prompt)) return standing(state);
     const said = core.phrase(prompt);
     if (said === 'plan') return `${approvePlan(f, chat)}\n${standing(state)}`;
+    if (said === 'result') return `${acceptResult(f)}\n${standing(state)}`;
     if (said === 'unlock') core.recordChat(chat, { type: 'unlock' });
     else if (said) core.recordChat(chat, { type: 'approve', what: said });
     else hear(chat, f, { text: prompt.slice(0, 5000) });
@@ -77,6 +81,13 @@ function approvePlan(f, chat) {
   if (missing.length) return `The plan is NOT approved, it is incomplete. Repair this, show the plan and ask again:\n${missing.join('\n')}`;
   core.record(f, { type: 'approve', what: 'plan', hash: core.planHash(f) });
   return 'The plan is approved.';
+}
+
+function acceptResult(f) {
+  if (!f) return 'Nothing is accepted: no feature is open in this chat.';
+  core.record(f, { type: 'approve', what: 'result' });
+  if (core.accepted(f)) return 'The user has accepted the installed version. Next: the documents, then check.';
+  return 'Nothing is accepted: since the last step.js work no version with changed code was installed from the copy. Offer the installation, then ask again.';
 }
 
 // The answer to one hook call: { code, out, err }, and `block` when the checker may not stop yet.

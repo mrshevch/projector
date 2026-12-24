@@ -78,6 +78,10 @@ invented facts, no skipped step. **[user]**
 - C14. The skill `feature` is split into subskills that it always runs, so that the pipeline is never cut to fit a number of characters. **[user]** Said 2026-12-23, four of them chosen (D28 in `decisions.md`). That a lock asks for them: proposed by Claude, agreed by
   the user.
 - C13. In the second round, after the fixes, only the failed tests run again: the whole takes too long. **[user]** Said 2026-12-23. `check` stays whole, it takes seconds (D27 in `decisions.md`). **[assumption]**
+- C15. What is visible is drawn with surgical precision, from the first minutes and not only after the user complains. **[user]** Said 2026-12-23, in the chat of `power-menu` and after it. How: exactness as scenarios, states drawn before and after,
+  pixels measured before anything is shown (D29 in `decisions.md`). **[assumption]**
+- C16. Before the documents are updated the new version is installed, the user checks it by hand and leaves comments to repair or confirms that the work goes on. **[user]** Said 2026-12-23. The phrase "Принимаю", and that `check` asks for it: D30 in
+  `decisions.md`. **[assumption]**
 - C12. Manual tests are divided into files, so that an agent does not read one big one. **[user]** (2026-12-22)
 - C9. Descriptions and scripts of manual tests are public in the repository; plans stay in `specs/`. **[user]** They are part of the
   project and lie in the project, not in the skill. **[user]**
@@ -93,4 +97,4 @@ invented facts, no skipped step. **[user]**
   green checks. The merge uses the noreply address. **[assumption]**
 - D3. A release is proposed and needs the user's approval. First number: only when the user says so; second: a new
   feature; third: fixes. **[user]**
-- D4. Before the release question the new version is offered for installation on the user's PC. **[assumption]**
+- D4. Before the release question the new version is offered for installation on the user's PC. **[assumption]** **Now:** it is installed before the documents (C16), again only if something was added since.

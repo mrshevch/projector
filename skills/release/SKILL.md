@@ -40,7 +40,7 @@ more: do not go round again for less.
 
 ## The new version
 
-As in `projector:ship`: merge the repairs, offer the installation, propose the release. The user sees what was repaired, what was left and everything not checked before "Выпускай".
+As in `projector:ship`: merge the repairs, which the user has tried and accepted before (`projector:work`), propose the release. The user sees what was repaired, what was left and everything not checked before "Выпускай".
 
 On `release/<version>` also search the project for the old number. What means "the current version" changes, history stays: in TrueStart the list of links at the end of `CHANGELOG.md` gets a
 new line.

@@ -9,7 +9,7 @@ It is made for this one project. Everything in it is in English; Claude speaks R
 | Gate | Opens with | What must be true |
 |---|---|---|
 | 1. Plan | You say **"Утверждаю план"** | The plan is complete: web research with links, scenarios, your decisions, what may get worse |
-| 2. Commit | `step.js check` passes | Every scenario has a result with evidence; tests, linter and build pass; nothing is left unfinished |
+| 2. Commit | You try the installed program and say **"Принимаю"**, then `step.js check` passes | Every scenario has a result with evidence; tests, linter and build pass; nothing is left unfinished |
 | 3. Merge | The pull request holds exactly what was checked | The same proof. Never a direct or forced push to `main` |
 | 4. Installation, release | You say **"Устанавливай"** or **"Выпускай"** | One approval for each installation and each release |
 
@@ -58,8 +58,8 @@ Then open a **new** chat in the folder of TrueStart and ask: "Что сейча�
 2. **Answer the questions.** Usually three to five, about what you will see or feel, what is hard to undo, what gets worse. The rest Claude decides and lists for you.
 3. **Read the plan and approve it:** "Утверждаю план". This is also the permission to commit, push and merge this feature.
 4. **Let it work.** Mouse and keyboard may move by themselves for a while; Claude says so before. You can write at any time: something new becomes one more scenario.
-5. **Look at the result:** each scenario with "passed" or "not checked", and what the checker found.
-6. **"Устанавливай"** puts the new version on your PC. Try what is marked "not checked": only a person can.
+5. **"Устанавливай"** puts the new version on your PC, before anything is documented or merged. You see each scenario with "passed" or "not checked", and what the checker found.
+6. **Try it yourself,** first what is marked "not checked": only a person can. Write what you do not like; it is repaired and installed again. **"Принимаю"** lets Claude go on: documents, commit, merge.
 7. **"Выпускай"** publishes a release.
 
 ### What you can say
@@ -70,6 +70,7 @@ A phrase counts only as the whole message, or as a button with exactly this text
 |---|---|
 | "Утверждаю план" | The plan holds from now on. If it is incomplete, you see what is missing and nothing is approved. A changed plan needs it again |
 | "Устанавливай" | One installation on this PC |
+| "Принимаю" | You have tried the installed version and it is good: documents, commit and merge follow. If the program changes after that, you are asked again |
 | "Выпускай" | One release |
 | "Оставить" | Only as the answer to a question: this shortcut, or this bug, may stay |
 | "Закрыть" | Only as the answer to a question: this feature is given up |

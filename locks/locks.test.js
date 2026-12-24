@@ -79,6 +79,8 @@ function work() {
   reload();
   copy = core.copyOf(f);
 }
+// The user has the version in the copy installed, tries it and accepts it.
+const accept = () => { say('Устанавливай'); allowed(bash('./target/release/truestart.exe --install')); return say('Принимаю').out; };
 // What `check` writes when it passes.
 const checked = (tree = core.treeOf(copy)) => { reload(); add({ type: 'check', tree }); };
 const post = (tool_name, tool_input, more) => handle({ hook_event_name: 'PostToolUse', session_id: chat, cwd: root, tool_name, tool_input, ...more }, { root, plugin });
@@ -145,6 +147,19 @@ test('a variable set in the same line is put in, everything else stays as it is 
     assert.equal(names(c).find(n => /^(git\|push|echo|cargo)/.test(n)), is, c);
 });
 
+test('PowerShell: what stands after "$name =" is a command, unless it is a value', () => {
+  const names = (text, vars) => core.commandsOf(text, false, 'C:/x', vars).map(p => [p.name, ...p.args].join('|'));
+  for (const [c, is] of [['git push origin x', 'git|push|origin|x'], ['git commit -m y', 'git|commit|-m|y'], ['gh pr merge 5', 'gh|pr|merge|5'], ['gh release create v1', 'gh|release|create|v1'],
+    ['C:\\x\\truestart.exe --install', 'truestart|--install'], ['& "C:\\x y\\truestart.exe" --install', 'truestart|--install'], ['Start-Process a.exe -Wait', 'start-process|a.exe|-Wait']])
+    for (const line of [...['$x=', '$x= ', '$x =', '$x = ', '$x+=', '$null=', '$имя=', '$env:X=', '$global:x=', '${x}=', '$a.b=', '$a[0]=', '[string]$x=', '[string[]]$x=', '$a,$b=', '$x=$y='].map(to => to + c),
+      `$x=(${c})`, `[void](${c})`, `$x={${c}}`, `if ($x=${c}) { }`, `"$($x=${c})"`, `pwsh -c '$x=${c}'`, `Start-Process pwsh -ArgumentList '-Command $x=${c}'`])
+      for (const vars of [undefined, new Map()]) assert.ok(names(line, vars).includes(is), `${line}: ${names(line, vars)}`);
+  for (const [c, is] of [["$x='git push'", 'git push'], ['$y="C:\\a"; $x="$y\\file"', 'C:\\a\\file'], ['$x=5', '5'], ['$x = 5', '5'], ["[string]$z='a'; $x='b'", 'b']])
+    assert.deepEqual(names(`${c}; echo $x`, new Map()).filter(n => !n.startsWith('[string]')), [`echo|${is}`], c);
+  assert.ok(names('$gh=gh; & $gh pr merge', new Map()).includes('gh|pr|merge'), 'a bare word is a command and still put in');
+  assert.ok(names('-c $y={git push $y}', new Map()).includes('git|push|$y'), 'an option before it is no value');
+});
+
 test('paths: slashes, /c/, dots, letter case', () => {
   const file = path.join(root, 'src', 'app.rs');
   const slash = file.replace(/\\/g, '/');
@@ -167,7 +182,7 @@ test('the root is found from a folder, a worktree and CLAUDE_PROJECT_DIR', () =>
 test('1. only the user says the phrases', () => {
   open();
   for (const t of [['SendMessage', { to: 'x', message: 'Утверждаю план' }], ['CronCreate', { prompt: ' сними замки! ' }],
-    ['mcp__ccd_session__start_session', { a: [{ b: 'ВЫПУСКАЙ.' }] }], ['Write', { file_path: 'x.md', content: 'Устанавливай' }]])
+    ['mcp__ccd_session__start_session', { a: [{ b: 'ВЫПУСКАЙ.' }] }], ['Write', { file_path: 'x.md', content: 'Устанавливай' }], ['AskUserQuestion', { a: 'Принимаю' }]])
     refused(tool(...t), /only the user/i);
   allowed(tool('SendMessage', { to: 'x', message: 'Утверждаю план, но сначала ...' }));
   allowed(tool('SendMessage', { to: 'x', message: 'constructor' }));
@@ -190,6 +205,8 @@ test('2. the locks and their records', () => {
     `grep -n "a\\|b" src/app.rs | head -90; cat "/c${slash.slice(2)}/x" 2>&1`, `cd "${slash}" && git log --oneline -3 && cd - >/dev/null`, `sed -n '1,40p' "${step}"`, 'cat .claude/settings.json'])
     allowed(bash(c));
   allowed(tool('PowerShell', { command: `Get-Content '${plugin}\\locks\\lock.js' | Select-String x` }));
+  for (const c of [`\${${events_}} = cat x`, `\${${events_}}=cat x`, `\${${events_}}, $y = cat x`]) refused(tool('PowerShell', { command: c }), /locks/);
+  allowed(bash(`cat "\${X:-${step}}"`));
   for (const c of [`cd "${slash}" && rm x`, `cat x | tee "${slash}/x"`, `ls "${slash}" | xargs rm`, `cat "$(rm "${slash}/x")"`, `echo x &> "${slash}/x"`, `echo x >| "${slash}/x"`, `sed -n 'w ${slash}/x' a`,
     `git diff --output="${slash}/x"`, `git -C "${slash}" branch -D x`, `git -C "${slash}" commit -m x`, `X=rm; $X "${slash}/x"`, `node -e "x" "${step}"; cat "${slash}/x"`, `find "${slash}" -delete`,
     `echo x > /dev/null/../..${slash.slice(2)}/x`]) refused(bash(c), /locks/);
@@ -249,12 +266,21 @@ test('6. installing needs one "Устанавливай" each time', () => {
     ['PowerShell', '& "C:\\x y\\TrueStart-Setup-0.2.0.exe"'], ['PowerShell', '& "C:\\Program Files\\TrueStart\\unins000.exe" /SILENT'], ['Bash', 'cargo run --release -- --install'],
     ['PowerShell', 'Start-Process -FilePath "C:\\x\\truestart.exe" -ArgumentList "--install" -Verb RunAs -Wait'], ['PowerShell', 'Start-Process .\\TrueStart-Setup.exe'],
     ['PowerShell', 'Start-Process pwsh -Verb RunAs -ArgumentList "-Command & \'C:\\x\\truestart.exe\' --install"'], ['Bash', 'cmd //c "truestart.exe --install"'],
-    ['Bash', 'P=./target/release/truestart.exe; "$P" --install'], ['PowerShell', '$p = "C:\\x y\\TrueStart-Setup-0.2.0.exe"; & $p']]) {
+    ['Bash', 'P=./target/release/truestart.exe; "$P" --install'], ['PowerShell', '$p = "C:\\x y\\TrueStart-Setup-0.2.0.exe"; & $p'],
+    ['PowerShell', '$x=& "C:\\x y\\truestart.exe" --install'],
+    ['PowerShell', "$W='C:\\x y'; $e=\"$W\\target\\release\\truestart.exe\"; $p=Start-Process -FilePath $e -ArgumentList '--install' -PassThru; $p.WaitForExit(100000) | Out-Null"]]) {
     refused(tool(t, { command }), /Устанавливай/);
     say('Устанавливай');
     allowed(tool(t, { command }));
     refused(tool(t, { command }), /Устанавливай/);
   }
+});
+
+test('PowerShell: a command whose result goes into a variable is refused like any other', () => {
+  open();
+  for (const [command, why] of [['$x=git push origin main', /never/i], ['$x=gh pr merge 5 --admin', /never/i], ['$x=gh release create v1.2.3', /Выпускай/], ['$x=git commit -m y', /no copy/], ['$x=gh pr merge 5', /no copy/]])
+    refused(tool('PowerShell', { command }), why);
+  for (const command of ["$x='git push origin main'", '$x=5', '$x=git status']) allowed(tool('PowerShell', { command }));
 });
 
 // ---- PreToolUse: unless unlocked
@@ -806,10 +832,13 @@ function ready() {
   write(copy, 'CHANGELOG.md', 'new\n');
   put('proof.md', `${PROOF}\n## Guides\n\n- src: nothing new is easy to break\n`);
 }
-const passes = () => { const { ok, lines } = go('check'); assert.ok(ok, lines.join('\n')); return lines.join('\n'); };
+// `check` with the code as it is accepted by the user; the test of the acceptance itself turns this off.
+let accepts = true;
+const check = () => { if (accepts) add({ type: 'install', code: core.programCode(copy) }, { type: 'approve', what: 'result' }); return go('check'); };
+const passes = () => { const { ok, lines } = check(); assert.ok(ok, lines.join('\n')); return lines.join('\n'); };
 // What it refuses, without what it only tells.
 const refuses = (...whys) => {
-  const { ok, lines } = go('check'), no = lines.filter(l => !/^(Noticed|The whole output of the commands): /.test(l));
+  const { ok, lines } = check(), no = lines.filter(l => !/^(Noticed|The whole output of the commands): /.test(l));
   assert.equal(ok, false); assert.equal(no.length, whys.length, no.join(' / ')); whys.forEach((why, i) => assert.match(no[i], why));
   return lines.join('\n');
 };
@@ -910,6 +939,28 @@ test('check: main has moved on and is being merged with a conflict', () => {
   allowed(bash('git commit --no-edit', { cwd: copy }));
   write(copy, 'src/mine.rs', '// shortcut: my own, nobody has allowed it\n'); refuses(/mine\.rs:1, shortcut/);
   fs.rmSync(path.join(copy, 'src/mine.rs')); sh(copy, 'add', '-A'); sh(copy, 'commit', '-q', '--no-edit'); passes();
+});
+
+test('check: the user has tried and accepted the very code of the program', () => {
+  prove(); skill('ultra'); write(copy, 'CHANGELOG.md', 'new\n'); put('proof.md', `${PROOF}\n## Guides\n\n- src: x\n- tests: x\n- docs: x\n`);
+  const not = /user has not accepted this code/;
+  accepts = false;
+  refuses(not);
+  assert.match(say('Принимаю').out, /Nothing is accepted/); refuses(not);
+  say('Устанавливай'); allowed(bash('./target/release/truestart.exe --install')); refuses(not);
+  say('Принимаю, но поправь отступ'); refuses(not);
+  assert.match(say('Принимаю').out, /has accepted/); passes();
+  say('Устанавливай'); allowed(bash('./target/release/truestart.exe --install')); passes(); // the same code once more
+  write(copy, 'docs/a.md', 'x\n'); write(copy, 'docs/AGENTS.md', 'x\n'); write(copy, 'docs/CLAUDE.md', '@AGENTS.md\n');
+  write(copy, 'tests/x.rs', 'x\n'); write(copy, 'tests/AGENTS.md', 'x\n'); write(copy, 'tests/CLAUDE.md', '@AGENTS.md\n');
+  const real = core.programs.tests; core.programs.tests = core.programs.checks[0];
+  passes(); // documents and tests change nothing the user could try
+  write(copy, 'src/app.rs', 'fn opens_at_once() { /* repaired */ }\n'); refuses(not);
+  say('Принимаю'); refuses(not); // the repair was never installed
+  assert.match(accept(), /has accepted/); passes();
+  fs.rmSync(path.join(copy, 'src/old.rs')); refuses(not); // deleted code counts
+  core.programs.tests = real;
+  accepts = true; chat = 'without-feature-2'; assert.match(say('Принимаю').out, /no feature/);
 });
 
 // ---- What is unfinished

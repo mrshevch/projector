@@ -10,7 +10,7 @@ The user decides what counts as done. You decide how to get there, alone or with
 | Gate | Opens with | Skill |
 |---|---|---|
 | 1. Plan | The user's "Утверждаю план" on a complete `plan.md` | `projector:plan`, with `projector:mockup` for whatever is visible |
-| 2. Commit | `step.js check` passes on exactly these files | `projector:work` |
+| 2. Commit | The user has tried the installed program and said "Принимаю"; `step.js check` passes on exactly these files | `projector:work` |
 | 3. Merge | The pull request holds what `check` has seen | `projector:ship` |
 | 4. Installation, release | "Устанавливай", "Выпускай" | `projector:ship` |
 
@@ -33,10 +33,13 @@ Name the chat at once: `set_session_title`, `self`, `feat:` or `fix: <what, in R
    wrote it down, and a later repair broke it.)
 4. **Results as they are.** "Passed" needs a picture or output from this chat. "Within the limit" is not "best": that once ended the search for a faster menu before it began.
 5. **Nothing outside the plan.** What you find elsewhere: tell the user.
-6. **After the approval ask only** at a gate, when the plan has to change, about a new look, an unfinished line somebody wants to keep, after three failed attempts at one bug, or where the project's `AGENTS.md`
+6. **After the approval ask only** at a gate, when the user is to try the program, when the plan has to change, about a new look, an unfinished line somebody wants to keep, after three failed attempts at one bug, or where the project's `AGENTS.md`
    demands a yes. Otherwise go on.
+7. **What is visible is exact to the pixel, from the first build on.** A fill reaches its edge, what stays does not move, an arrow shows the state, the pointer works up to the last pixel. You find
+   the deviation, not the user. (It happened here: a strip of 3 px without fill, a jumping arrow and a needless line were left for the user to find. The work became exact only after they demanded
+   "хирургическая" precision.)
 
-An approval is the whole message "Утверждаю план", "Устанавливай" or "Выпускай", typed or as a next-step button with exactly this text. The hook records it, never you. "Ок, но ..." is a change.
+An approval is the whole message "Утверждаю план", "Принимаю", "Устанавливай" or "Выпускай", typed or as a next-step button with exactly this text. The hook records it, never you. "Ок, но ..." is a change.
 An answer in the question dialog approves nothing. Never propose "Сними замки" unless a lock is broken.
 
 To the user: Russian, simple, short, tables and pictures before text, a term explained at first use, numbers with "measured" or "forecast". Files, commits and GitHub: English.

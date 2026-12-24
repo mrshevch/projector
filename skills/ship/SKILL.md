@@ -19,8 +19,7 @@ Never: a check switched off, a comment in the user's name.
 
 ## Installation on the user's PC
 
-Offer it: what changes, how long the menu is away, how to go back, and what only a person can check (`not checked`). After "Устанавливай": build from `main`, `--install` once, then see that
-the installed file is the built one and that both processes run. A bug: `work fix/<name>`, a new row in `Added`.
+The version the user accepted is already there (`projector:work`, "The user tries it"). Offer another installation only when `main` or the release holds more than that: the same way, built from `main`. A bug: `work fix/<name>`, a new row in `Added`.
 
 ## Release
 
