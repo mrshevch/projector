@@ -1,5 +1,8 @@
 {
   "name": "projector",
   "owner": { "name": "MrShevch" },
-  "plugins": [{ "name": "projector", "source": "./", "description": "The workflow of TrueStart with locks" }]
+  "plugins": [
+    { "name": "projector", "source": "./", "description": "The workflow of TrueStart with locks" },
+    { "name": "ponytail", "source": { "source": "github", "repo": "DietrichGebert/ponytail" }, "description": "The rules for writing code, by Dietrich Gebert. Installed together with projector" }
+  ]
 }

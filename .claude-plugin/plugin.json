@@ -1,5 +1,6 @@
 {
   "name": "projector",
   "description": "The workflow of TrueStart: one chat, one feature, four gates, and locks that ask for the proof",
+  "dependencies": ["ponytail"],
   "agents": ["./agents/coder.md", "./agents/checker.md"]
 }

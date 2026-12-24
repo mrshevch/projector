@@ -82,6 +82,7 @@ invented facts, no skipped step. **[user]**
   pixels measured before anything is shown (D29 in `decisions.md`). **[assumption]**
 - C16. Before the documents are updated the new version is installed, the user checks it by hand and leaves comments to repair or confirms that the work goes on. **[user]** Said 2026-12-23. The phrase "Принимаю", and that `check` asks for it: D30 in
   `decisions.md`. **[assumption]**
+- C17. `ponytail` is named as a dependency and comes by itself when this plugin is installed. **[user]** Said 2026-12-24 (D31 in `decisions.md`).
 - C12. Manual tests are divided into files, so that an agent does not read one big one. **[user]** (2026-12-22)
 - C9. Descriptions and scripts of manual tests are public in the repository; plans stay in `specs/`. **[user]** They are part of the
   project and lie in the project, not in the skill. **[user]**
