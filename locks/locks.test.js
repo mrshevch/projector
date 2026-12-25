@@ -39,7 +39,7 @@ before(() => {
   fs.cpSync(path.join(REAL_PLUGIN, 'skills', 'feature', 'templates'), path.join(plugin, 'skills', 'feature', 'templates'), { recursive: true });
   sh(base, 'init', '-q', '--bare', 'origin.git');
   sh(base, 'clone', '-q', 'origin.git', root);
-  for (const name of ['src/app.rs', 'src/AGENTS.md', 'old/AGENT.md', 'old/a.rs', 'old/b.rs', 'Cargo.toml', 'Cargo.lock', 'CHANGELOG.md', 'README.md', 'README.ru.md']) write(root, name, `${name}\n`);
+  for (const name of ['AGENTS.md', 'CLAUDE.md', 'docs/AGENT.md', 'src/app.rs', 'src/AGENTS.md', 'src/CLAUDE.md', 'old/AGENT.md', 'old/a.rs', 'old/b.rs', 'Cargo.toml', 'Cargo.lock', 'CHANGELOG.md', 'README.md', 'README.ru.md']) write(root, name, name.endsWith('CLAUDE.md') ? '@AGENTS.md\n' : `${name}\n`);
   write(root, 'src/old.rs', '// shortcut: one language, add more when asked\n// TODO: an old one\n');
   write(root, 'docs/manual-checks.md', '- MT-7. Rest on the list.\n');
   write(root, '.gitignore', '/specs/\n/TODOS.md\n/.claude/\n');
@@ -908,7 +908,7 @@ test('check: product code needs ponytail and a test that stays, nothing else doe
   again(); refuses(/ponytail/);
   skill('full', CODER); refuses(/ponytail/);
   skill('ultra', CODER); passes();
-  const guide = '\n## Guides\n\n- src: x\n- .: x\n';
+  const guide = '\n## Guides\n\n- src: x\n- docs: x\n- .: x\n';
   put('proof.md', none + guide); refuses(/Kept as/);
   const old = none.replace('evidence/a.txt` | -', 'evidence/a.txt` | MT-7') + guide, checks = 'docs/manual-checks.md';
   put('proof.md', old); refuses(/new test.*Kept as.*manual-checks/); // MT-7 was there before
@@ -1021,13 +1021,14 @@ test('words that decide nothing', () => {
 
 // ---- The guides
 
-test('a new folder needs its guide, a touched one a true guide', () => {
+test('a new or touched folder needs its guide, a touched one a true guide', () => {
   open(); work();
   const is = (bare, stale) => assert.deepEqual(core.guides(copy), { bare, stale });
   is([], []);
   for (const name of ['CHANGELOG.md', 'README.md', 'Cargo.lock']) { write(copy, name, 'new\n'); if (name !== 'Cargo.lock') write(copy, `src/${name}`, 'new\n'); }
-  write(copy, 'src/CLAUDE.md', '@AGENTS.md\n'); is([], []);
+  is([], []);
   write(copy, 'src/app.rs', 'new\n'); is([], ['src']);
+  write(copy, 'src/CLAUDE.md', 'see there\n'); is(['src'], ['src']); write(copy, 'src/CLAUDE.md', '@AGENTS.md\n');
   write(copy, 'src/AGENTS.md', 'new\n'); is([], []);
   write(copy, 'src/new/deep/a.rs', 'x\n'); is(['src/new', 'src/new/deep'], []);
   for (const dir of ['src/new', 'src/new/deep']) { write(copy, `${dir}/AGENTS.md`, 'x\n'); write(copy, `${dir}/CLAUDE.md`, 'see there\n'); }
@@ -1037,7 +1038,13 @@ test('a new folder needs its guide, a touched one a true guide', () => {
   write(copy, 'specs/x/a.md', 'ignored by git\n'); is([], []);
   fs.rmSync(path.join(copy, 'old/b.rs')); is([], ['old']); // its guide still has the old name
 
-  write(copy, 'AGENTS.md', 'the root\n');
+  // A folder older than the plugin: without a guide it gets one when it is touched, not before.
+  write(copy, 'plain/a.rs', 'x\n'); write(copy, 'plain/b.rs', 'x\n'); const plain = core.treeOf(copy), since = () => core.guides(copy, { from: plain, tree: core.treeOf(copy) });
+  assert.deepEqual(since(), { bare: [], stale: [] });
+  write(copy, 'plain/a.rs', 'new\n'); assert.deepEqual(since(), { bare: ['plain'], stale: [] });
+  fs.rmSync(path.join(copy, 'plain'), { recursive: true }); assert.deepEqual(since(), { bare: [], stale: [] }, 'a folder that is gone needs none');
+
+  write(copy, 'AGENTS.md', 'the root\n'); write(copy, 'CLAUDE.md', '@AGENTS.md\n');
   const from = core.treeOf(copy);
   write(copy, 'build.rs', 'x\n');
   assert.deepEqual(core.guides(copy, { from, tree: core.treeOf(copy) }), { bare: [], stale: ['.'] });
@@ -1537,10 +1544,11 @@ test('a command of the profile: program and words', () => {
 // ---- The gates by a profile, without an installation and without GitHub
 
 const proofOf = name => `## Added\n\n| Id | Do | See | From |\n|---|---|---|---|\n\n## Proof\n\n| Id | Result | Evidence | Kept as |\n|---|---|---|---|\n| S1 | pass | evidence/a.txt | ${name} |\n| S2 | not checked | no time | - |\n`;
+const guided = dir => { write(copy, `${dir}/AGENTS.md`, 'x\n'); write(copy, `${dir}/CLAUDE.md`, '@AGENTS.md\n'); };
 // A feature with an approved plan, a copy with new code in it and the proof.
 function build(kept = 'greets') {
   open(); put('plan.md', GOOD); work(); skill('ultra'); put('evidence/a.txt', 'x'); put('proof.md', proofOf(kept));
-  write(copy, 'src/cli.js', 'console.log("hello, world");\n'); write(copy, 'src/cli.test.js', 'console.log("2 tests"); // greets\n'); write(copy, 'CHANGELOG.md', 'new\n');
+  write(copy, 'src/cli.js', 'console.log("hello, world");\n'); write(copy, 'src/cli.test.js', 'console.log("2 tests"); // greets\n'); write(copy, 'CHANGELOG.md', 'new\n'); guided('src');
 }
 const checks = () => { const { ok, lines } = go('check'); assert.ok(ok, lines.join('\n')); reload(); };
 const lacksOnly = why => { const no = fails('check').split('\n').filter(l => !/^(Noticed|The whole output)/.test(l)); assert.equal(no.length, 1, no.join(' / ')); assert.match(no[0], why); };
@@ -1582,7 +1590,7 @@ test('files a tool writes ask for no agent, no guide, and leave "Принима�
       open(); put('plan.md', GOOD); work(); put('evidence/a.txt', 'x'); put('proof.md', proofOf('Opens'));
       assert.equal(core.product(root, path.join(root, 'Editor/Window.cs')), 'Editor/Window.cs'); assert.equal(core.product(root, path.join(root, 'Documentation~/a.txt')), null);
       write(copy, 'Editor/Window.cs.meta', 'guid: 2\n'); write(copy, 'Editor/Icons/a.png.meta', 'guid: 3\n'); write(copy, 'CHANGELOG.md', 'new\n'); checks();
-      write(copy, 'Editor/Window.cs', 'class Window { void Open() {} }\n'); write(copy, 'Tests~/WindowTests.cs', '// Opens, ClosesWithEsc\n'); put('proof.md', proofOf('ClosesWithEsc')); skill('ultra');
+      write(copy, 'Editor/Window.cs', 'class Window { void Open() {} }\n'); write(copy, 'Tests~/WindowTests.cs', '// Opens, ClosesWithEsc\n'); put('proof.md', proofOf('ClosesWithEsc')); skill('ultra'); guided('Editor'); guided('Tests~');
       lacksOnly(NOT_ACCEPTED); say('Принимаю'); checks();
       write(copy, 'Editor/Window.cs.meta', 'guid: 4\n'); write(copy, 'Tests~/WindowTests.cs', '// Opens, ClosesWithEsc, more\n'); checks();
       write(copy, 'Editor/New.cs', 'class New {}\n'); lacksOnly(NOT_ACCEPTED);
@@ -1727,6 +1735,14 @@ test('names of the locks end where a path ends, and a commit message is no path'
     for (const c of ['git commit -m "docs: what .git/projector/profile.json holds"', "git commit -am '.git/projector/tried.json'", heredoc('docs: x\n\n.git/projector holds the record'), 'touch src/projector/profile.json']) allowed(bash(c));
     for (const c of ['git commit -m ".git/projector" > .git/projector/profile.json', 'git commit -m ".git/projector/profile.json"; rm .git/projector/profile.json', 'rm -r .git/projector; git commit -m x', 'rm -r .git/projector; git commit -m j', 'git commit -m "$(rm -r .git/projector)"', "bash -c 'rm -r .git/projector'; git commit -m 'rm -r .git/projector'",
       heredoc('x', 'rm -r .git/projector; '), heredoc('x\nEOF\nrm -r .git/projector\ncat <<\'EOF\''), `bash -c "${heredoc('x; rm -r .git/projector')}"`, 'echo "$(cat <<\'EOF\'\nx\nEOF\n)" > .git/projector/profile.json', 'cd .git && git commit -m x > projector/profile.json']) refused(bash(c), /locks/);
+  });
+});
+
+test('profile names folders without guides and guides that are not in English', () => {
+  elsewhere('guides', null, { ...FILES, 'CLAUDE.md': '# Правила проекта\n\nПиши тесты для `src`.\n', 'README.ru.md': 'Привет\n', 'docs/a.md': 'Описание\n' }, () => {
+    draft({}); assert.match(tries(), /Noticed: no AGENTS\.md.*: \., docs, src$/m); assert.match(tries(), /Noticed: not in English: CLAUDE\.md, docs\/a\.md$/m);
+    write(root, 'docs/a.md', 'What it is\n'); for (const dir of ['.', 'docs', 'src']) { write(root, `${dir}/AGENTS.md`, '# Rules\n\nWait for "Принимаю".\n'); write(root, `${dir}/CLAUDE.md`, '@AGENTS.md\n'); }
+    assert.doesNotMatch(tries(), /no AGENTS\.md|not in English/);
   });
 });
 

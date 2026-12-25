@@ -21,6 +21,15 @@ Before the first connection the locks are silent: repair, commit and push as the
 Manifests, CI, scripts, `README`, `AGENTS.md`, `CLAUDE.md`, the folders git knows. For each field you know the file it comes from; what no file says you ask. The project's own rules stay in force beside this workflow: files that belong to somebody else, a language for
 documents, a way to name commits. No lock knows them. Where one contradicts the workflow (first commit, branches, who writes which file), show the user both and let them decide before you go on.
 
+## Guides and English
+
+Before the profile is approved, bring the project to what every feature then keeps. (It happened in Referance: its `CLAUDE.md` came in Russian with the imported code and stayed so, and no old folder had a guide.)
+
+- **Every folder git knows has an `AGENTS.md`**, what lies there and what is easy to break, read from the files and never guessed, and a `CLAUDE.md` with the one line `@AGENTS.md`. Not folders with only `generated` files. An old `CLAUDE.md` with rules of its own: they move into `AGENTS.md`; an `AGENT.md` is renamed, with every mention.
+- **Files are in English, only the chat is in Russian.** Translate guides and documents whole: no rule, number or name is lost or softened. What stays: the program's own texts, translations such as `README.ru.md`, phrases quoted letter for letter.
+
+Files that belong to somebody else: ask first. Show the user the list, commit after a yes. `profile` names what is still missing. A project connected earlier gets this as a feature of its own.
+
 ## `specs/project.json`
 
 Every field is there, a list may be empty. [truestart.json](truestart.json) is the profile of TrueStart, a Rust program with a setup, as an example.

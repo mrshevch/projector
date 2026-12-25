@@ -40,11 +40,17 @@ const COMMANDS = {
     if (results.some(r => r.failed)) fail(...output, 'Nothing can be approved until every check passes: repair the project, or the draft where it is wrong');
     const files = core.git(dir, ['ls-files', '-z', '-c', '-o', '--exclude-standard']).split('\0');
     const none = ['free', 'generated', 'beside', 'tests', 'documents'].flatMap(name => draft[name].filter(p => !files.some(file => matches([p], file))).map(p => `${name}: ${p}`));
+    const read = file => fs.readFileSync(path.join(dir, file), 'utf8'), there = files.filter(file => file && fs.existsSync(path.join(dir, file)));
+    const bare = [...core.foldersOf(there.filter(file => !matches(draft.generated, file)))].filter(core.unguided(there, read)).sort();
+    const count = (text, letters) => text.match(letters)?.length ?? 0;
+    const foreign = there.filter(file => /\.md$/i.test(file) && !/(^|[./])ru[./]/i.test(file)).filter(file => { const text = read(file); return count(text, /\p{Script=Cyrillic}/gu) > count(text, /[a-z]/gi); });
     const left = loose().filter(line => !before.includes(line)).map(line => line.slice(3));
     writeWhole(tried, { t: new Date().toISOString(), hash, chat: chat.id });
     return ['| Field | Value |', '|---|---|', ...Object.keys(FIELDS).map(name => `| ${name} | ${[draft[name]].flat().filter(Boolean).map(v => `\`${v}\``).join(', ') || '-'} |`), '',
       `Tried in ${core.slash(dir)}`, ...output,
       ...(none.length ? [`Noticed: no file fits ${none.join(', ')}`] : []),
+      ...(bare.length ? [`Noticed: no AGENTS.md, or no CLAUDE.md with the line "@AGENTS.md", in: ${bare.join(', ')}`] : []),
+      ...(foreign.length ? [`Noticed: not in English: ${foreign.join(', ')}`] : []),
       ...(left.length ? [`Noticed: the checks left or changed files that git does not ignore, with them step.js check can never pass: ${left.join(', ')}`] : []),
       'Show the user the table and what the checks printed, and name a check that ran no test. It holds when the user says "Утверждаю профиль" in this chat; a change of the draft has to be tried again.'];
   },

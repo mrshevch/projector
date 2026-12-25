@@ -38,6 +38,7 @@ All chosen by the user on 2026-12-22, D25 to D30 on 2026-12-23, D31 to D37 on 20
 | D35 | How TrueStart moves over | A switch while its chats rest; until its profile is approved it refuses | Its values in the code as a fallback |
 | D36 | Merge without GitHub | Local, `git merge --ff-only`, under the lock of `gh pr merge`; every other way to move the main branch is refused. Proposed by Claude and approved with the design | A squashed commit, which no check has seen |
 | D37 | Git | Required to connect a project. Said by the user | Projects without git |
+| D38 | Guides and language of a project that existed before | `connect` writes the missing guides and translates before the profile is approved, `profile` names what is left; `check` asks for the guide of a touched folder too. Asked for by the user on 2026-12-26: in Referance `CLAUDE.md` came in Russian with the imported code, and no old folder had a guide. The form is proposed by Claude | `check` asking for every folder at once: it would stop each open feature. A lock on the language: files may quote Russian |
 
 D12 to D14 belong to the stopped branch `feat/no-stubs`.
 

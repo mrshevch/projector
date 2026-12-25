@@ -27,7 +27,8 @@ invented facts, no skipped step. **[user]**
 - G9. The plugin serves every project, not only TrueStart: any language, new or empty, with GitHub or without; git is required. **[user]** Said 2026-12-22 and 2026-12-25. How: `design-any-project.md`, D32 to D37 in `decisions.md`.
 - G10. A folder that is created in the project gets an `AGENTS.md` and a `CLAUDE.md` that points to it. When the work is done and before the
   commit, these files are brought in line with what the folder holds and what was done there. **[user]** Said 2026-12-22. The name is
-  `AGENTS.md` everywhere, also where a project says `AGENT.md` today. **[user]**
+  `AGENTS.md` everywhere, also where a project says `AGENT.md` today. **[user]** Every folder has both files, not only new ones; the guides are in English like everything else, only the chat is in Russian. **[user]** Said 2026-12-26,
+  after Referance. When an old folder gets them (at connecting, or when it is touched): D38 in `decisions.md`. **[assumption]**
 - G11. Apple's guidelines for graphics and design are part of the plugin, after the example of https://github.com/dickwu/apple-design-skill, as a skill of
   their own. **[user]** Said 2026-12-22. In the panel Windows wins where the two disagree, speed goes before decoration, no lock checks design. **[assumption]**
   They are part of `feature`: applied at the mockup stage to whatever visible is new, redesigned or reworked, before the main work. **[user]** Said 2026-12-23 (D26 in `decisions.md`).

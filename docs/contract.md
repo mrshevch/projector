@@ -159,7 +159,7 @@ missing. `--chat <id>` is needed by `profile`, `start` and `resume`. Every comma
 
 | Command | What it does |
 |---|---|
-| `profile --chat <id>` | Looks at the draft: its form, a commit, the branch `main` names, with `github` also on `origin`. Adds `/specs/features/`, `/specs/project.json` and `/.claude/worktrees/` to `.git/info/exclude`. Runs `checks` in the copy of the chat's feature, without one in the root. All pass: writes `tried.json`, prints the table, the last 15 lines of each check, and `Noticed:` for paths that fit no file and for files the checks left behind that git does not ignore. A failure takes back what was tried before |
+| `profile --chat <id>` | Looks at the draft: its form, a commit, the branch `main` names, with `github` also on `origin`. Adds `/specs/features/`, `/specs/project.json` and `/.claude/worktrees/` to `.git/info/exclude`. Runs `checks` in the copy of the chat's feature, without one in the root. All pass: writes `tried.json`, prints the table, the last 15 lines of each check, and `Noticed:` for paths that fit no file, folders without `AGENTS.md` or a `CLAUDE.md` with `@AGENTS.md` (not those with only `generated` files), `.md` files with more Cyrillic than Latin letters (not `*.ru.md` or a folder `ru/`), and files the checks left behind that git does not ignore. A failure takes back what was tried before |
 | `start <feature\|bug> <name> --chat <id>` | Name: lower-case Latin letters, digits, `-`. Creates the folder with the templates of its kind (not the guides beside them, `AGENTS.md` and `CLAUDE.md`), `events.jsonl`, links the chat, takes over what the user has said in it since its last feature |
 | `resume <folder name> --chat <id>` | Links the chat to an existing feature |
 | `work [branch]` | Creates a copy with a new branch from the base, with `github` after a fetch. `proto/<x>` at any time, every other branch only with an approved plan. Default `feat/<name>` or `fix/<name>`; another branch (`release/0.2.0`) gets its own copy, `<name>-release-0.2.0`. A branch of this feature whose copy was removed is brought back, from here or from GitHub, unless `close` has seen it merged |
@@ -220,7 +220,7 @@ Looked at are the lines the branch adds to product files (without `generated`) a
 ### Guides
 
 - **New folder**: it holds files now and held none in the merge base; the folders above a new file count too, what git ignores does not, nor do `generated` files. It needs an `AGENTS.md` and a `CLAUDE.md` with the line `@AGENTS.md`.
-- **Touched folder**: a file in it was changed, added or deleted, other than the guides, `CHANGELOG.md`, `README*.md`, `documents` and `generated`. Only the folder of the file itself. If it has a guide (`AGENTS.md`, or `AGENT.md` where
+- **Touched folder**: a file in it was changed, added or deleted, other than the guides, `CHANGELOG.md`, `README*.md`, `documents` and `generated`. Only the folder of the file itself, and only while it holds files. Without a guide it needs both files, like a new folder; an old one with only `AGENT.md` does not. If it has a guide (`AGENTS.md`, or `AGENT.md` where
   there is no other), the branch changes it, or `## Guides` of `proof.md` has the line `- <folder>: <reason>`. The root is `.`.
 - Not seen: a guide that is deleted from an old folder.
 

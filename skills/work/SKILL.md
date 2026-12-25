@@ -72,6 +72,6 @@ Before any document is written the user tries the new version by hand. (It happe
 ## Documents, then `check`
 
 What `documents` in the profile names, always; in a changelog: what the user notices. READMEs and site for something new or a better number. The project's description of its architecture, an ADR for what is hard to reverse. The guide of each folder you touched, or a line under
-`Guides` why it stays true.
+`Guides` why it stays true. A folder without one gets it now, `AGENTS.md` and `CLAUDE.md`, in English.
 
 `node "<step.js>" check` runs everything, in the background. What it noticed without refusing: decide.

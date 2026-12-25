@@ -17,7 +17,7 @@ You get one task that serves a plan the user has approved. How you get there is 
   Never weaken or delete a test to make it pass.
 - Hand in nothing unfinished: no TODO, no empty body, no disabled test. `check` refuses them. A `shortcut:` needs the user's consent, which only the chat can ask for: report the
   exact line, what it limits and what finishing it costs.
-- A new folder gets an `AGENTS.md`, what lies there and what is easy to break, and a `CLAUDE.md` with the one line `@AGENTS.md`.
+- A new folder, and one you touch that has no guide, gets an `AGENTS.md`, what lies there and what is easy to break, and a `CLAUDE.md` with the one line `@AGENTS.md`.
 - Before you finish: the tests your change can reach and the linter, as the project runs them. Slow commands in the background.
 - You never start or install the program itself (`start` and `install` in the profile; your task says how to test), take the mouse, commit, push or use `gh`.
 - Everything in files is in English, except the program's own texts. No personal data, no paths of this PC, no link to `specs/`.

@@ -245,21 +245,31 @@ function unfinished(f, seen) {
 
 // ---- The guides
 
-// `bare`: new folders without AGENTS.md or a CLAUDE.md that loads it. `stale`: folders where a file has changed and the guide has not.
+// The folders of these files, those above them too.
+function foldersOf(files) {
+  const found = new Set();
+  for (let dir of files) do found.add(dir = path.posix.dirname(dir)); while (dir !== '.');
+  return found;
+}
+
+// Whether a folder lacks AGENTS.md or a CLAUDE.md that loads it. `text` reads one of `files`.
+const unguided = (files, text) => dir => {
+  const [guide, loader] = ['AGENTS.md', 'CLAUDE.md'].map(name => path.posix.join(dir, name));
+  return !files.includes(guide) || !files.includes(loader) || !/^@AGENTS\.md\s*$/m.test(text(loader));
+};
+
+// `bare`: new or touched folders without their guide; the old name AGENT.md is enough for an old folder. `stale`: folders where a file has changed and the guide has not.
 function guides(copy, { from, tree } = changes(copy)) {
   const { dirname, join } = path.posix, profile = profileIn(copy);
   const list = (...args) => git(copy, [...args, '--name-only', '-z']).split('\0').filter(Boolean);
   const before = list('ls-tree', '-r', from), now = list('ls-tree', '-r', tree), changed = list('diff', '--no-renames', from, tree);
-  const folders = files => {
-    const found = new Set();
-    for (let dir of files) do found.add(dir = dirname(dir)); while (dir !== '.');
-    return found;
-  };
-  const loads = dir => now.includes(join(dir, 'CLAUDE.md')) && /^@AGENTS\.md\s*$/m.test(git(copy, ['show', `${tree}:${join(dir, 'CLAUDE.md')}`]));
+  const lacking = unguided(now, name => git(copy, ['show', `${tree}:${name}`]));
   const guide = dir => ['AGENTS.md', 'AGENT.md'].map(name => join(dir, name)).find(name => now.includes(name));
   const touched = new Set(changed.filter(name => !TEXTS.test(name) && !/(^|\/)(changelog|readme[^/]*)\.md$/i.test(name) && !matches([...profile.generated, ...profile.documents], name)).map(dirname));
+  const here = foldersOf(now), fresh = foldersOf(now.filter(name => !matches(profile.generated, name))).difference(foldersOf(before));
+  const old = [...touched].filter(dir => here.has(dir) && !guide(dir)?.endsWith('AGENT.md'));
   return {
-    bare: [...folders(now.filter(name => !matches(profile.generated, name))).difference(folders(before))].filter(dir => !now.includes(join(dir, 'AGENTS.md')) || !loads(dir)).sort(),
+    bare: [...fresh.union(new Set(old))].filter(lacking).sort(),
     stale: [...touched].filter(dir => guide(dir) && !changed.includes(guide(dir))),
   };
 }
@@ -958,7 +968,7 @@ function unready(f, seen) {
         : 'the user has not accepted this code: offer the installation of the version in the copy ("Устанавливай"), let them try it, repair what they say. "Принимаю" accepts what was installed last, '
         + 'a later change of the program needs both again'] : []),
     ...unfinished(f, seen),
-    ...bare.map(dir => `${dir}: a new folder needs an AGENTS.md, and a CLAUDE.md with the line "@AGENTS.md"`),
+    ...bare.map(dir => `${dir}: a new or touched folder needs an AGENTS.md, and a CLAUDE.md with the line "@AGENTS.md"`),
     ...stale.filter(dir => !still.includes(dir)).map(dir => `${dir}: files have changed here, the guide (AGENTS.md or AGENT.md) has not. Bring it in line, or write "- ${dir}: <reason>" under "## Guides" of proof.md`),
     ...profile.documents.filter(doc => !seen.files.some(name => matches([doc], name))).map(doc => `${doc} has not changed: write what the user will notice`),
   ];
@@ -995,6 +1005,6 @@ function standing(f, plugin, chatId) {
   return `Feature ${f.name}: ${state(f)} Skill: projector:${name}${missing ? ', not loaded in this chat yet, load it now' : ''}. Commands: node "${dir}/locks/step.js" status|work|check|close${chatId ? ` --chat ${chatId}` : ''}`;
 }
 
-module.exports = { TEXTS, accepted, added, answered, approved, baseOf, changes, chat, commandsOf, connected, copyOf, decide, feature, features, featuresDir, findRoot, git, gitDir, guides, hollow, inside, isOpen, isWork, lastWork,
+module.exports = { TEXTS, accepted, added, answered, approved, baseOf, changes, chat, commandsOf, connected, copyOf, decide, feature, features, featuresDir, findRoot, foldersOf, git, gitDir, guides, hollow, inside, isOpen, isWork, lastWork,
   load, loaded, named, onlyStep, personal, phrase, planHash, planLacks, product, programCode, programs, proven, readEvents, record, recordChat, repairs, report, results, scenarios, sha, shown, since, slash, standing, state, stub, tells, toPath, treeOf, unfinished,
-  unlocked, unready };
+  unguided, unlocked, unready };

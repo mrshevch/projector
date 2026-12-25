@@ -30,6 +30,8 @@ The gates come in this order. Inside a gate the model chooses the order, the dep
 A project has git and a profile: main branch, GitHub or not, what is code, checks, documents, trial build, installation, release. Claude prepares and tries it, the user approves it with "Утверждаю профиль". Without this phrase it neither holds nor changes.
 Until then the locks are silent. A project without code is connected without checks; its first commit of code waits for a profile that has them.
 
+Before the approval every folder gets its `AGENTS.md` and `CLAUDE.md`, and what files say is brought into English; only the chat is in Russian. (Asked for by the user on 2026-12-26.) The texts of the program and its translations stay.*
+
 ## Gate 1. The plan
 
 - One page: goal (was, will be), what was promised before, scenarios, the user's decisions, what Claude decided, what may get worse, what will not be. For a bug also the cause, with proof.*
@@ -61,7 +63,7 @@ Until then the locks are silent. A project without code is connected without che
   that does not touch the program, and a release branch, need none.* Where the profile names no installation, Claude starts the program or shows its output, and "Принимаю" accepts the code of the copy at that moment.
 - New tests stay in the project, manual ones and code tests: every bug and at least one scenario of each change.*
 - No TODO, no stub, no disabled test. A `shortcut:` stays only with the user's consent, each one.
-- The documents the profile names always, others when needed. The guide (`AGENTS.md`) of every touched folder is true, a new folder has one.
+- The documents the profile names always, others when needed. Every new or touched folder has a guide (`AGENTS.md`, and a `CLAUDE.md` that loads it), and it is true. (Touched folders without one: asked for by the user on 2026-12-26.)
 - Tests, linter and build pass on this very state. With GitHub no personal data.*
 
 ## Gate 3. The merge
