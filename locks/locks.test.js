@@ -208,13 +208,14 @@ test('2. the locks and their records', () => {
   refused(tool('PowerShell', { command: `Remove-Item '${plugin}\\locks\\lock.js'` }), /locks/);
   // Reading: every command of the line only reads, and nothing goes into a file.
   for (const c of [`node "${step}" status --chat ${chat}; cat "${slash}/skills/plan/SKILL.md"`, `ls -la specs/features/chats; cat a 2>/dev/null; git branch -a; ls "${slash}" .claude`,
-    `grep -n "a\\|b" src/app.rs | head -90; cat "/c${slash.slice(2)}/x" 2>&1`, `cd "${slash}" && git log --oneline -3 && cd - >/dev/null`, `sed -n '1,40p' "${step}"`, 'cat .claude/settings.json'])
+    `grep -n "a\\|b" src/app.rs | head -90; cat "/c${slash.slice(2)}/x" 2>&1`, `cd "${slash}" && git log --oneline -3 && cd - >/dev/null`, `sed -n '1,40p' "${step}"`, 'cat .claude/settings.json',
+    `node "${step}" start feature x --chat ${chat}; cat .git/projector/profile.json; git worktree list; git branch -a`])
     allowed(bash(c));
   allowed(tool('PowerShell', { command: `Get-Content '${plugin}\\locks\\lock.js' | Select-String x` }));
   for (const c of [`\${${events_}} = cat x`, `\${${events_}}=cat x`, `\${${events_}}, $y = cat x`]) refused(tool('PowerShell', { command: c }), /locks/);
   allowed(bash(`cat "\${X:-${step}}"`));
   for (const c of [`cd "${slash}" && rm x`, `cat x | tee "${slash}/x"`, `ls "${slash}" | xargs rm`, `cat "$(rm "${slash}/x")"`, `echo x &> "${slash}/x"`, `echo x >| "${slash}/x"`, `sed -n 'w ${slash}/x' a`,
-    `git diff --output="${slash}/x"`, `git -C "${slash}" branch -D x`, `git -C "${slash}" commit -m x`, `X=rm; $X "${slash}/x"`, `node -e "x" "${step}"; cat "${slash}/x"`, `find "${slash}" -delete`,
+    `git diff --output="${slash}/x"`, `git -C "${slash}" branch -D x`, `git -C "${slash}" worktree remove list`, `git -C "${slash}" commit -m x`, `X=rm; $X "${slash}/x"`, `node -e "x" "${step}"; cat "${slash}/x"`, `find "${slash}" -delete`,
     `echo x > /dev/null/../..${slash.slice(2)}/x`]) refused(bash(c), /locks/);
   for (const c of [`node "${step}" check --chat ${chat}`, `cd src && node "${step}" status`, 'claude --version', 'ls specs/features']) allowed(bash(c));
   allowed(tool('PowerShell', { command: `node '${plugin}\\locks\\step.js' status` }));

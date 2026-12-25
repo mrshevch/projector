@@ -87,7 +87,7 @@ Always, also after "Сними замки":
 1. Any input string that is, by itself, one of the user's phrases (see below) -> only the user says this.
 2. Changing the plugin folder, `<root>/.claude/settings*`, any `events.jsonl`, `specs/features/chats/`: with a file tool, or by a
    shell command that mentions them, or `claude plugin ...`. The same for `<root>/.git/projector/`, also where a `cd` leads into it, and for removing or moving `.git`. A name ends where a path ends: `../projector-ui` is free. In a project that is not connected a commit message may name them. Calls of `step.js` are allowed, and so is a line in which every command only reads (`cat`, `ls`, `head`, `tail`, `grep`,
-   `rg`, `sed -n 1,9p`, `git log|show|status|diff`, `Get-Content` and the like) and nothing but `/dev/null` is written. `review.md` of a feature folder: with a file tool only.
+   `rg`, `sed -n 1,9p`, `git log|show|status|diff`, `git worktree list`, `Get-Content` and the like) and nothing but `/dev/null` is written. `review.md` of a feature folder: with a file tool only.
 3. `git push`: to the branch `main` names, in any spelling (`main`, `x:main`, `refs/heads/main`), without a named branch, with `--force`, `-f`,
    `--force-with-lease`, `+ref`, `--all`, `--mirror` -> never.
    `HEAD`, a variable or a pattern in place of the name counts as unnamed.

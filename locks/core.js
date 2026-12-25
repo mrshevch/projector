@@ -579,7 +579,7 @@ function onlyReads(text, commands, plugin) {
     if (name === 'sed') return args[0] === '-n' && /^\d+(,\d+)?p$/.test(args[1]) && !args.slice(2).some(a => a.startsWith('-'));
     if (name !== 'git') return READERS.test(name);
     const { sub, args: rest } = gitCall({ args, dir });
-    return /^(log|show|status|diff)$/.test(sub) || (sub === 'branch' && rest.every(a => /^(-[arv]+|--show-current)$/.test(a)));
+    return /^(log|show|status|diff)$/.test(sub) || (sub === 'worktree' && rest[0] === 'list') || (sub === 'branch' && rest.every(a => /^(-[arv]+|--show-current)$/.test(a)));
   });
 }
 
