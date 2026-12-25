@@ -14,6 +14,7 @@ that ask for the proof at four gates. Public since 2026-12-22 (D21 in `docs/deci
 | `skills/plan/`, `skills/mockup/`, `skills/work/`, `skills/ship/` | Its stages, skills of their own. The locks ask that each was loaded |
 | `skills/apple-design/` | The second skill: design rules after Apple, translated to Windows, for TrueStart's panel and site. `feature` applies them at the mockup stage; a lock sees only that they were loaded |
 | `skills/release/` | The third skill: audit, every test, repairs and the new version, through the gates of `feature` |
+| `skills/fix/` | The fourth skill: a problem the user names, researched before it is repaired, through the gates of `feature` |
 | `agents/` | `coder` writes code, `checker` proposes awkward scenarios and runs them all |
 | `hooks/`, `locks/` | The locks, `node --test "locks/*.test.js"` |
 | `history.git/` | History of TrueStart's `specs/` and `TODOS.md`, written by `step.js`. Never delete it, never publish it |

@@ -13,8 +13,8 @@ user-invocable: false
 - What was promised near this: guides, documents, manual tests, changelog, code and callers, open branches on the same files. What must not break goes under `Promised before`.
 - Ask what would change the result and is answered nowhere: behaviour, errors, limits. One question at a time, the most decisive first, two to four options, what follows from
   each, your recommendation.
-- A bug: make it happen first and keep the evidence. Then the cause, with proof, not a likely one. The bug itself is `S1`. One that does not
-  show is not repaired: ask for more.
+- A bug: `projector:fix` says how it is researched. Make it happen first and keep the evidence. Then the cause, with proof, not a likely one. The bug itself is `S1`. A fault that does not
+  show is not repaired: ask for more. For a matter of taste the picture of today is the proof.
 
 ## Whose decision
 

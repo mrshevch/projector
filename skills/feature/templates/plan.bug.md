@@ -10,7 +10,7 @@ Will be: {{what happens instead}}
 
 ## Cause
 
-{{the line or condition, and the evidence that it is this one: a file in this folder, a measurement, a trial change}}
+{{the line, condition or earlier decision, and the evidence that it is this one: a file in this folder, a measurement, a trial change, a page}}
 
 ## Promised before
 

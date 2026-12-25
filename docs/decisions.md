@@ -1,6 +1,6 @@
 # Decisions about the skill and its locks
 
-All chosen by the user on 2026-12-22, D25 to D30 on 2026-12-23.
+All chosen by the user on 2026-12-22, D25 to D30 on 2026-12-23, D31 on 2026-12-25.
 
 | # | Question | Choice | Rejected |
 |---|---|---|---|
@@ -31,6 +31,7 @@ All chosen by the user on 2026-12-22, D25 to D30 on 2026-12-23.
 | D28 | Form of the skill, in place of D6 | A base, `projector:feature`, and four stage skills it always loads: `plan`, `mockup`, `work`, `ship`. Asked for by the user so that nothing has to be cut to fit 12,000 characters for all together. Proposed by Claude: the lock refuses the approval, a picture in `Look:`, the first change of code, the commit, the push and the merge until the skill of the stage was loaded; that limit now holds for each skill, because Claude Code brings back at most 5,000 tokens of each after a compaction | Three skills, with the mockup inside `plan`: it was skipped once already as a part of a long text |
 | D29 | How the drawing becomes exact from the first build | A rule in the base skill, and what follows from it in `plan` (exactness as scenarios), `mockup` (states before and after, every line and arrow named in the question), `work` (pixels measured before anything is shown) and the checker. Asked for by the user on 2026-12-23 after `power-menu`: three flaws and a strip of 3 px were found by them, not by Claude, though the log already held the wrong height. The form is proposed by Claude | A lock: it cannot see whether a picture is exact. The rule only in `apple-design`, which is loaded for the mockup and not for the code |
 | D30 | When the user tries the program | Before the documents: the version of the copy is installed, the user checks it by hand, comments or confirms. Asked for by the user on 2026-12-23, after they had to stop `design-consistency` for it by hand. Proposed by Claude: the phrase "Принимаю", and `check` refuses until it was said about the very code of the program that is committed. The lock does not refuse to write documents earlier: it asks for proof, not for an order (D15) | Only after the merge, as before: every comment then cost a new `fix/` branch. A line in the skill alone |
+| D31 | How a problem is repaired | A fourth skill, `projector:fix`: the user alone says what is a problem, research outweighs the code, for every kind of bug. Asked for by the user on 2026-12-25: they saw only later that a field each for notes and to-dos is a problem, in a picture they had chosen; of 15 features of TrueStart one was started as a bug. Proposed by Claude: it runs as a `bug` through the four gates, its findings lie in `research.md`, `feature` sends every bug to it, and the locks do not change | Bugs as before, by the plan stage alone: there a bug was only something promised that does not happen. A lock that asks for `research.md`: it cannot see whether research is good |
 
 D12 to D14 belong to the stopped branch `feat/no-stubs`.
 

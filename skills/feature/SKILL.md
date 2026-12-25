@@ -19,9 +19,9 @@ This replaces the S/M/L tiers and the process skills of superpowers here. Ponyta
 ## Start
 
 A question gets no feature. Everything else: `node "<step.js>" start <feature|bug> <short-name> --chat <id>`; path and id stand under each message of the user.
-A bug is something promised or obviously meant that does not happen. That line names the skill of the stage: load it with the Skill tool at once, again after a compaction. Every chat loads its own; without it the lock refuses the approval, the first change of code, the commit. A second feature gets a new chat. One that is given up: a question with its name, answered exactly "Закрыть", then `close`.
+A bug is whatever the user calls a problem in something that exists, also when it was built as planned or is a matter of taste: load `projector:fix` as well, it says how a bug is researched. The line under each message names the skill of the stage: load it with the Skill tool at once, again after a compaction. Every chat loads its own; without it the lock refuses the approval, the first change of code, the commit. A second feature gets a new chat. One that is given up: a question with its name, answered exactly "Закрыть", then `close`.
 
-Name the chat at once: `set_session_title`, `self`, `feat:` or `fix: <what, in Russian>`.
+Name the chat at once: `set_session_title`, `self`, `feat: <what, in Russian>`, for a bug `fix: <the problem as the user described it>`.
 
 `status` says what is missing. When a lock refuses, bring what it asks for, never a way around it. Is it wrong? Tell the user.
 

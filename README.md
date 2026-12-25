@@ -21,6 +21,8 @@ A second skill, `projector:apple-design`, holds the design rules: Apple's guidel
 
 A third skill, `projector:release`, gets the whole project ready for a release: "Подготовь релиз". Claude audits all of the code, runs every test, shows you in a plan what it wants to repair, repairs it, runs everything again and raises the version. The gates and phrases are the same.
 
+A fourth skill, `projector:fix`, is for a problem: `/projector:fix` and what bothers you. You alone say what a problem is, also when it was built exactly as you once approved and you only see it now. Most of the time goes into research, not into code: Claude questions the present solution, reads rules, documentation and studies, looks how others do it, then tells you why it is a problem and which solutions there are. A fault in the code goes the same way. Give it time, such a chat may take hours. The gates and phrases are the same.
+
 ## Installation
 
 You need, on Windows:

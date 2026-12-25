@@ -33,6 +33,10 @@ invented facts, no skipped step. **[user]**
   They are part of `feature`: applied at the mockup stage to whatever visible is new, redesigned or reworked, before the main work. **[user]** Said 2026-12-23 (D26 in `decisions.md`).
 - G12. A release has a skill of its own: it runs the audit of ponytail and all tests, makes the changes, checks again and raises the version. Work with the repository and the documents is
   taken from `feature`. **[user]** Said 2026-12-22. Must fix and Should fix are repaired, Nice to have is only listed; the second round is one round. **[assumption]**
+- G13. A fix has a skill of its own, and its chat is named `fix: <the user's description of the problem>`. A bug lies not only in the code but also in what one sees; the latter only the user may recognise, because it depends on
+  taste, sometimes days later. What they mark as a problem is studied more deeply by the rules of UI, UX and design, documentation and statistics. Research gets more time, attention and quality than development: understand why
+  it is so, describe it, propose solutions. Ordinary bugs go the same way: find it, understand why it happened, look for the best solution. The questions go to the present solution, not to the user. Such a session may take up to
+  5 hours. **[user]** Said 2026-12-25. That it runs as a bug through the four gates, the file `research.md`, the list of questions, and that no lock checks it: D31 in `decisions.md`. **[assumption]**
 
 ## Step 1. Brainstorm: the most important step, the quality of the code comes from it [user]
 

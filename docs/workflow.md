@@ -38,6 +38,8 @@ The gates come in this order. Inside a gate the model chooses the order, the dep
 - `projector:apple-design` is part of the mockup stage: whenever something visible is new, redesigned or reworked, it is loaded before the first picture and the pictures follow it, before the main work. (Asked for by the user on
   2026-12-23, in place of "The look changes: load `projector:apple-design`".)
 - No code of the feature before the approval.* A changed plan is approved again.*
+- What the user calls a problem in something that exists is a bug, also when it was built as planned or is a matter of taste. Every bug is researched before it is repaired, with more time and care than the code gets: why it is so,
+  what rules, documentation and numbers say, which solutions there are. The questions go to the present solution, not to the user. `projector:fix` says how. (Asked for by the user on 2026-12-25.)
 
 ## Gate 2. The commit
 
