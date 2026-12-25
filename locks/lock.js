@@ -3,6 +3,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const core = require('./core.js');
+const { draftOf, lacks, profileOf, recordFile, writeWhole } = require('./profile.js');
 
 const NOT_THE_USER = /<(agent-message|cross-session-message|ci-monitor-event|side-sessions-event|task-notification)/;
 
@@ -48,8 +49,9 @@ const EVENTS = {
     const { chat, f } = state;
     if (prompt.trim() === 'Tool loaded.' || NOT_THE_USER.test(prompt)) return standing(state);
     const said = core.phrase(prompt);
+    if (said === 'profile') return `${state.heard}\n${standing(state)}`;
     if (said === 'plan') return `${approvePlan(f, chat)}\n${standing(state)}`;
-    if (said === 'result') return `${acceptResult(f)}\n${standing(state)}`;
+    if (said === 'result') return `${acceptResult(f, state.profile)}\n${standing(state)}`;
     if (said === 'unlock') core.recordChat(chat, { type: 'unlock' });
     else if (said) core.recordChat(chat, { type: 'approve', what: said });
     else hear(chat, f, { text: prompt.slice(0, 5000) });
@@ -67,6 +69,26 @@ const EVENTS = {
   },
 };
 
+// The one place that writes the record of the profile. Returns what Claude is told.
+function approveProfile(root, chatId) {
+  const no = why => `The profile is NOT approved: ${why}`;
+  if (root === null) return no('there is no git here, and a project needs it. The skill projector:connect says how to begin.');
+  const tried = recordFile(root, 'tried.json'), again = `Run step.js profile --chat ${chatId}, show the user what it prints and ask again.`;
+  if (!fs.existsSync(tried)) return no(`nothing was tried. ${again}`);
+  try {
+    const { hash, chat } = JSON.parse(fs.readFileSync(tried, 'utf8')), now = draftOf(root), wrong = lacks(now.draft);
+    if (chat !== chatId) return no(`the last draft was tried in another chat. ${again}`);
+    if (hash !== now.hash) return no(`specs/project.json was changed since it was tried. ${again}`);
+    if (wrong.length) return no(`${wrong.join(', ')}. ${again}`);
+    writeWhole(recordFile(root, 'profile.json'), { t: new Date().toISOString(), hash, profile: now.draft });
+  } catch (e) { return no(`${e.message}. ${again}`); }
+  return 'The profile is approved, the locks hold by it from now on.';
+}
+
+// A project that is not connected. A new chat is told so, everything else passes.
+const notConnected = ({ hook_event_name, session_id }, plugin) => hook_event_name !== 'SessionStart' ? ''
+  : `This project is not connected to Projector: the locks are silent, ordinary work is free. To connect it, which needs git, load the skill projector:connect. Its command: node "${core.slash(plugin)}/locks/step.js" profile --chat ${session_id}`;
+
 // What the user says. Before a feature is open it waits in the file of the chat, `start` takes it over.
 const hear = (chat, f, said) => f ? core.record(f, { type: 'user', ...said }) : core.recordChat(chat, { type: 'user', ...said });
 
@@ -83,8 +105,16 @@ function approvePlan(f, chat) {
   return 'The plan is approved.';
 }
 
-function acceptResult(f) {
+function acceptResult(f, profile) {
   if (!f) return 'Nothing is accepted: no feature is open in this chat.';
+  if (!profile) return 'Nothing is accepted: the profile of this project cannot be used.'; // why stands before it
+  if (!profile.install.length) {
+    // Nothing to install: the code of this minute is what the user was shown.
+    const copy = core.copyOf(f), code = copy && core.programCode(copy);
+    if (!code) return `Nothing is accepted: ${copy ? 'the copy changes no code of the program' : 'there is no copy, step.js work makes one'}.`;
+    core.record(f, { type: 'approve', what: 'result', code });
+    return 'The user has accepted the code the copy holds now. Next: the documents, then check.';
+  }
   core.record(f, { type: 'approve', what: 'result' });
   if (core.accepted(f)) return 'The user has accepted the installed version. Next: the documents, then check.';
   return 'Nothing is accepted: since the last step.js work no version with changed code was installed from the copy. Offer the installation, then ask again.';
@@ -95,6 +125,13 @@ function handle(input, { root, plugin }) {
   const event = input.hook_event_name;
   try {
     root ??= core.findRoot(process.env.CLAUDE_PROJECT_DIR || input.cwd);
+    const heard = event === 'UserPromptSubmit' && core.phrase(input.prompt) === 'profile' && approveProfile(root, input.session_id);
+    let profile, unusable;
+    try { profile = core.connected(root) && profileOf(root); } catch (e) { unusable = e; }
+    if (!profile && !unusable) {
+      if (event === 'PreToolUse') EVENTS.PreToolUse(input, { root, plugin, free: true });
+      return { code: 0, out: heard || notConnected(input, plugin), err: '' };
+    }
     const chat = core.chat(root, input.session_id);
     let f, broken;
     try {
@@ -104,12 +141,14 @@ function handle(input, { root, plugin }) {
       broken = Error(`${e.message}. This chat can go on with another feature, by a command of its own: ${step} start <feature|bug> <short-name> --chat ${chat.id}, or resume <folder name> --chat ${chat.id}. `
         + 'The user can also say "Сними замки"');
     }
+    if (unusable && event === 'PreToolUse' && !core.unlocked(chat) && !core.repairs(input, { root, plugin })) throw unusable;
     if (broken && event === 'PreToolUse' && !core.unlocked(chat) && !core.onlyStep(input, plugin)) throw broken;
-    const out = EVENTS[event](input, { root, plugin, chat, f }) ?? '';
+    const out = EVENTS[event](input, { root, plugin, chat, f, profile, heard }) ?? '';
+    broken ??= unusable;
     if (broken && event !== 'PreToolUse') throw Object.assign(broken, { out });
     return { code: 0, out, err: '' };
   } catch (e) {
-    const why = e.refusal ? e.message : `The lock is broken: ${e.message}. Repair it in a chat of the Projector folder.`;
+    const why = e.refusal || e.unusable ? e.message : `The lock is broken: ${e.message}. Repair it in a chat of the Projector folder.`;
     // Context would keep the checker running, so a broken lock only prints an error.
     if (event === 'SubagentStop') return e.refusal ? { code: 0, out: '', err: '', block: why } : { code: 1, out: '', err: why };
     return event === 'PreToolUse' ? { code: 2, out: '', err: why } : { code: 0, out: e.out ? `${why}\n${e.out}` : why, err: '' };

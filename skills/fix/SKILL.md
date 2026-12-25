@@ -1,6 +1,6 @@
 ---
 name: fix
-description: Use when the user calls something that already exists in TrueStart, its panel, menus or site a problem - it does not work, looks wrong, is confusing, or they simply no longer like it, also when it was built exactly as planned. Triggers - "fix", "баг", "проблема", "не нравится", "не могу", "неудобно", "почему до сих пор". Not for something entirely new, not for plain questions.
+description: Use when the user calls something that already exists in a project connected to Projector, its code, interface or site a problem - it does not work, looks wrong, is confusing, or they simply no longer like it, also when it was built exactly as planned. Triggers - "fix", "баг", "проблема", "не нравится", "не могу", "неудобно", "почему до сих пор". Not for something entirely new, not for plain questions.
 ---
 
 # A fix
@@ -17,7 +17,7 @@ The chat is named `fix: <the problem as the user described it, short, in Russian
 
 ## The user says what is a problem
 
-| Kind | Example from here |
+| Kind | Example from TrueStart |
 |---|---|
 | Broken: promised, and it does not happen | A click on Start does nothing while an administrator window is in front |
 | Built as planned, and wrong all the same | To-dos cannot be renamed in the menu. The approved plan said so under `Will not be` |
@@ -30,13 +30,13 @@ All three are bugs and get the same care. That they call it a problem is settled
 Before you propose anything, put these questions to what is there today, and write the answers into `research.md` in the feature's folder:
 
 1. **What happens, exactly?** See it yourself in the version the user has: pictures of each state, the steps and decisions it asks for, output, times. When does it not happen? Is it the current version?
-   (It happened here: notifications "still there" on the site were an old script in the browser's cache.)
+   (It happened in TrueStart: notifications "still there" on the site were an old script in the browser's cache.)
 2. **Why is it so?** For code: the line or condition, since which commit, and why no test saw it. For a decision: who made it, instead of what, on which grounds, and do they still hold? Look in `specs/features/`, mockups,
-   ADRs, commits, the old chat (`search_session_transcripts`, `list_events`). Was the flaw seen and put aside? (It happened here: in the chat of `quick-notes` "two similar fields, not clear which is the main one" stood against the variant with a field beside the search.
+   ADRs, commits, the old chat (`search_session_transcripts`, `list_events`). Was the flaw seen and put aside? (It happened in TrueStart: in the chat of `quick-notes` "two similar fields, not clear which is the main one" stood against the variant with a field beside the search.
    Nobody asked it of the one that was chosen.)
 3. **What is each part for?** Which need does it serve, and does it? What would be lost without it, and who relies on it?
 4. **What does it cost?** Whom, how often, which mistake, loss or hesitation follows.
-5. **What do rules and documentation say?** For anything one sees or uses: `projector:apple-design`, then the pages of Microsoft, Apple, WCAG, Nielsen Norman Group on this very pattern. For behaviour and code: the official
+5. **What do rules and documentation say?** For anything one sees or uses: `projector:apple-design`, then the pages of the platform it lives on, Apple, WCAG, Nielsen Norman Group on this very pattern. For behaviour and code: the official
    documentation and known faults of what is used.
 6. **What do the numbers say?** Published studies and statistics, and what can be measured here.
 7. **How do others solve it?** Several programs or projects people know, also those that do it as we do today.

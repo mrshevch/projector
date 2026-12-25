@@ -1,6 +1,6 @@
 ---
 name: ship
-description: Gates 3 and 4 of projector:feature. Load it when check has passed, before the commit, the pull request, the merge, an installation or a release. Not on its own.
+description: Gates 3 and 4 of projector:feature. Load it when check has passed, before the commit, the pull request or local merge, an installation or a release. Not on its own.
 user-invocable: false
 ---
 
@@ -8,21 +8,33 @@ user-invocable: false
 
 ## Commit and merge
 
-1. Commit in the copy, files staged by name. English: `feat: ...` or `fix: ...`, then why. Author is the noreply address of the repository.
+1. Commit in the copy, files staged by name. English: `feat: ...` or `fix: ...`, then why. With GitHub the author is the noreply address.
+
+**With GitHub** (`remote: github`):
+
 2. `git push -u origin <branch>`, `gh pr create` (`C:\Program Files\GitHub CLI\gh.exe`): what changes for the user, the scenarios with their results, what was not checked, what got worse. Nothing private: no
    account name, no path of this PC, no link to `specs/`.
-3. Wait for the checks through the app, without polling. Red: find the cause, repair, `check`, commit, push. `main` has moved on: merge `origin/main` into the branch, `check`, commit, push.
+3. Wait for the checks through the app, without polling. The project has none on GitHub: nothing to wait for, `check` is the proof, say so in the pull request. Red: find the cause, repair, `check`, commit, push. The main branch has moved on: merge `origin/<main>` into the branch, `check`, commit, push.
 4. `gh pr merge <number> --squash --author-email <noreply address> --match-head-commit <full sha>`, without `--delete-branch`.
-5. Look at `main` and the site. `git worktree remove`, delete the branch here and on GitHub, `proto/` copies too. `node "<step.js>" close`.
+5. Look at the main branch and, if there is one, the site. `git worktree remove`, delete the branch here and on GitHub, `proto/` copies too. `node "<step.js>" close`.
+
+**Without GitHub** (`remote: none`):
+
+2. In the main checkout, on the main branch: `git merge --ff-only <branch>`, in a command of its own. It takes over exactly the commits `check` has seen; no other way to move the main branch is open.
+3. It refuses because the main branch has moved on: merge the main branch into the branch in the copy, `check`, commit, again. It refuses because of the user's own unsaved files in the main checkout: show them, never clear them away.
+4. `node "<step.js>" close`, before the branch is deleted: it looks for it. Then `git worktree remove`, `git branch -d`, `proto/` copies too.
 
 Never: a check switched off, a comment in the user's name.
 
 ## Installation on the user's PC
 
-The version the user accepted is already there (`projector:work`, "The user tries it"). Offer another installation only when `main` or the release holds more than that: the same way, built from `main`. A bug: `work fix/<name>`, a new row in `Added`.
+Only if the profile names one. The version the user accepted is already there (`projector:work`, "The user tries it"). Offer another installation only when the main branch or the release holds more than that: the same way, built from the main branch. A bug: `work fix/<name>`, a new row in `Added`.
 
 ## Release
 
+Only where something is published: the profile names a command, or the project has releases or tags. A deployment is a release too. Otherwise propose none.
+
 Propose the version, what is new, what was not checked. Second number: something new since the last release; third: only repairs; first: only on the user's word. "No": it waits under `Unreleased`.
 
-After "Выпускай": `work release/<version>`: version in `Cargo.toml` and `Cargo.lock`, `Unreleased` gets number and date, then as above up to the merge. The tag `v<version>` on the merged commit, `git push origin v<version>`. Then see that the setup downloads, its SHA-256 is in the notes and the site links to it. Do not run it.
+After "Выпускай": `work release/<version>`: the version where the project keeps it (`Cargo.toml` and `Cargo.lock`, `package.json`), `Unreleased` gets number and date, then as above up to the merge. Then the project's own way, often the tag `v<version>` on the merged commit and `git push origin v<version>`, or the command of
+`release`. A second command that publishes needs a second "Выпускай". At the end see that it arrived: the download works, its checksum is in the notes, the site links to it, the deployment answers. Do not run a downloaded setup.

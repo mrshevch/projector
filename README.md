@@ -1,27 +1,29 @@
 # Projector
 
-A plugin for Claude Code that takes one change of [TrueStart](https://github.com/MrShevch/TrueStart) from an idea to a release. You decide what counts as done, Claude decides how to get there, and a lock asks for the proof.
+A plugin for Claude Code that takes one change of a project from an idea to a release. You decide what counts as done, Claude decides how to get there, and a lock asks for the proof.
 
-It is made for this one project. Everything in it is in English; Claude speaks Russian to you, and the phrases it waits for are Russian.
+It works in any project that has git: any language, new or old, with GitHub or without. It grew in [TrueStart](https://github.com/MrShevch/TrueStart), a Start menu for Windows, and its examples come from there. Everything in it is in English; Claude speaks Russian to you, and the phrases it waits for are Russian.
 
 ## How it works
 
 | Gate | Opens with | What must be true |
 |---|---|---|
 | 1. Plan | You say **"Утверждаю план"** | The plan is complete: web research with links, scenarios, your decisions, what may get worse |
-| 2. Commit | You try the installed program and say **"Принимаю"**, then `step.js check` passes | Every scenario has a result with evidence; tests, linter and build pass; nothing is left unfinished |
-| 3. Merge | The pull request holds exactly what was checked | The same proof. Never a direct or forced push to `main` |
-| 4. Installation, release | You say **"Устанавливай"** or **"Выпускай"** | One approval for each installation and each release |
+| 2. Commit | You try the program and say **"Принимаю"**, then `step.js check` passes | Every scenario has a result with evidence; tests, linter and build pass; nothing is left unfinished |
+| 3. Merge | The pull request holds exactly what was checked; without GitHub a local merge of exactly that | The same proof. Never a direct or forced push to the main branch |
+| 4. Installation, release | You say **"Устанавливай"** or **"Выпускай"** | One approval for each installation and each release. A project that installs or publishes nothing has no such step |
 
 Between the gates Claude is free: it chooses the order, tries prototypes, writes code itself or with agents. The locks are hooks, so they hold even when Claude forgets a rule.
 
 `/feature` is a base with four parts that Claude loads by itself, you do not see them in the menu: `plan`, `mockup`, `work`, `ship`. A lock makes sure of it: without `plan` no approval, without `work` no change of code, without `ship` no commit, push or merge.
 
-A second skill, `projector:apple-design`, holds the design rules: Apple's guidelines translated to Windows, for the panel and the site. It is part of `feature`: Claude loads it before it draws the first mockup of anything visible that is new or reworked, and a plan whose picture you were asked about without these rules is not approved. You can also ask for a review: "Проверь дизайн сайта". Whether the design is good no lock checks, you judge it.
+A second skill, `projector:apple-design`, holds the design rules: Apple's guidelines translated to the platform a thing lives on. It is part of `feature` and plays no role in a project without a visible interface: Claude loads it before it draws the first mockup of anything visible that is new or reworked, and a plan whose picture you were asked about without these rules is not approved. You can also ask for a review: "Проверь дизайн сайта". Whether the design is good no lock checks, you judge it.
 
 A third skill, `projector:release`, gets the whole project ready for a release: "Подготовь релиз". Claude audits all of the code, runs every test, shows you in a plan what it wants to repair, repairs it, runs everything again and raises the version. The gates and phrases are the same.
 
 A fourth skill, `projector:fix`, is for a problem: `/projector:fix` and what bothers you. You alone say what a problem is, also when it was built exactly as you once approved and you only see it now. Most of the time goes into research, not into code: Claude questions the present solution, reads rules, documentation and studies, looks how others do it, then tells you why it is a problem and which solutions there are. A fault in the code goes the same way. Give it time, such a chat may take hours. The gates and phrases are the same.
+
+A fifth skill, `projector:connect`, prepares a project for all of this, once: see [Connecting a project](#connecting-a-project).
 
 ## Installation
 
@@ -29,11 +31,11 @@ You need, on Windows:
 
 - Claude Code (tried with 2.1.351) and a strong model. The gates leave the way open, and a weaker model may need more guidance than they give.
 - Node.js 24 or newer and Git with Git Bash.
-- GitHub CLI in `C:\Program Files\GitHub CLI\`, signed in.
+- For projects on GitHub: GitHub CLI in `C:\Program Files\GitHub CLI\`, signed in.
 - The plugin `ponytail`, switched on. Without it nobody can change code: the locks wait for its level `ultra`.
-- What TrueStart itself needs to build: Rust with Cargo and Clippy.
+- What the project itself needs to build and test.
 
-Open PowerShell **in the folder of TrueStart** and run:
+Open PowerShell **in the folder of your project** and run, with the path to this folder:
 
 ```powershell
 claude plugin marketplace add "../Projector" --scope local
@@ -43,11 +45,33 @@ claude plugin marketplace add "../Projector" --scope local
 claude plugin install projector@projector --scope local
 ```
 
-**Always `--scope local`.** With `user` the locks would hold every project on this PC, and `project` would write this plugin into TrueStart's public repository.
+**Better `--scope local`,** once in each project. With `user` it would be on everywhere: silent in projects that are not connected, but a mistake in a lock or a missing Node would then stop all of them. `project` would write this plugin into the project's own repository.
 
-Then open a **new** chat in the folder of TrueStart and ask: "Что сейчас в работе?" Claude should name the skill `projector:feature` and say whether a feature is unfinished. If it does not, run `claude plugin list` in that folder: `projector@projector` has to be `enabled`.
+Then open a **new** chat in that folder and connect the project.
 
-| You want to | Command, in the folder of TrueStart |
+## Connecting a project
+
+Until a project is connected the locks are silent: you work, commit and push as ever. Connected means that it has a **profile** you have approved, a short list of facts: the main branch, GitHub or not, what is code and what is not, which commands check it, which documents every change updates, how you try a
+version, what is installed and what is published. Without it the locks would not know what to guard.
+
+Say **"Подключи проект"**. Claude reads the project, writes the profile, runs its checks and shows you a table. You read it and say **"Утверждаю профиль"**. Without this phrase a profile neither holds nor changes, because it decides what the locks look at.
+
+| Your project | What happens |
+|---|---|
+| **Has code and git** | As above. Checks that fail today are repaired first, still without locks |
+| **Has no git** | Git is required. Claude proposes `git init` and a first commit, and does both after your yes |
+| **Is not on GitHub** | The same. The merge is then a local one, under the same lock |
+| **Is completely new and empty** | You connect it without checks. The first feature builds the skeleton and the first test; its commit waits until you have approved a profile with working checks. So here the phrase comes twice |
+
+Read two lines of the table with care: what stays **free**, because no lock looks at it, and the **number of tests** that ran, because a command that tests nothing passes too.
+
+A test command, a folder or the main branch changes later? "Измени профиль: ...", then the phrase again.
+
+Ask "Что сейчас в работе?" in a new chat to see that it holds: Claude names the skill `projector:feature` and says whether a feature is unfinished. If it does not, run `claude plugin list` in that folder: `projector@projector` has to be `enabled`.
+
+Your own `CLAUDE.md` prescribes a way of working for all projects? Add a line to it: "In a project connected to Projector its workflow replaces the tiers S, M and L."
+
+| You want to | Command, in the folder of the project |
 |---|---|
 | Get a change of this folder | Nothing: it is loaded in place. The locks change at once, also in a running chat; for a new or changed skill open a new chat, or type `/reload-plugins` |
 | Switch it off for a while | `claude plugin disable projector@projector --scope local` |
@@ -56,12 +80,12 @@ Then open a **new** chat in the folder of TrueStart and ask: "Что сейча�
 
 ## Using it
 
-1. **Open a new chat in the folder of TrueStart** and say what you want, in your own words. One chat takes one feature or one bug. A question gets an answer and starts nothing.
+1. **Open a new chat in the folder of the project** and say what you want, in your own words. One chat takes one feature or one bug. A question gets an answer and starts nothing.
 2. **Answer the questions.** Usually three to five, about what you will see or feel, what is hard to undo, what gets worse. The rest Claude decides and lists for you.
 3. **Read the plan and approve it:** "Утверждаю план". This is also the permission to commit, push and merge this feature.
 4. **Let it work.** Mouse and keyboard may move by themselves for a while; Claude says so before. You can write at any time: something new becomes one more scenario.
-5. **"Устанавливай"** puts the new version on your PC, before anything is documented or merged. You see each scenario with "passed" or "not checked", and what the checker found.
-6. **Try it yourself,** first what is marked "not checked": only a person can. Write what you do not like; it is repaired and installed again. **"Принимаю"** lets Claude go on: documents, commit, merge.
+5. **"Устанавливай"** puts the new version on your PC, before anything is documented or merged. Where nothing is installed, Claude starts it for you, tells you how to open it, or shows what it prints. You see each scenario with "passed" or "not checked", and what the checker found.
+6. **Try it yourself,** first what is marked "not checked": only a person can. Write what you do not like; it is repaired and you try again. **"Принимаю"** lets Claude go on: documents, commit, merge.
 7. **"Выпускай"** publishes a release.
 
 ### What you can say
@@ -70,17 +94,18 @@ A phrase counts only as the whole message, or as a button with exactly this text
 
 | You say | What happens |
 |---|---|
+| "Утверждаю профиль" | This project is connected, or its changed profile holds from now on. Counts only in the chat that has just shown it to you |
 | "Утверждаю план" | The plan holds from now on. If it is incomplete, you see what is missing and nothing is approved. A changed plan needs it again |
 | "Устанавливай" | One installation on this PC |
-| "Принимаю" | You have tried the installed version and it is good: documents, commit and merge follow. If the program changes after that, you are asked again |
+| "Принимаю" | You have tried the version and it is good, where nothing is installed the code as it is at this moment: documents, commit and merge follow. If the program changes after that, you are asked again |
 | "Выпускай" | One release |
 | "Оставить" | Only as the answer to a question: this shortcut, or this bug, may stay |
 | "Закрыть" | Only as the answer to a question: this feature is given up |
-| "Сними замки" | For emergencies: gates 1 to 3 are open for the rest of this chat. Pushing to `main`, installing and releasing stay locked |
+| "Сними замки" | For emergencies: gates 1 to 3 are open for the rest of this chat. Pushing to the main branch, installing and releasing stay locked. Is the profile itself broken, the lock does not know what installs: then only pushing and GitHub releases do |
 
 ### Where things are
 
-Each feature has a folder in TrueStart, `specs/features/<date>-<name>/`, which Git ignores:
+Each feature has a folder in the project, `specs/features/<date>-<name>/`, which Git ignores:
 
 | File | What it is |
 |---|---|
@@ -90,7 +115,9 @@ Each feature has a folder in TrueStart, `specs/features/<date>-<name>/`, which G
 | `evidence/`, `mockups/` | Pictures, measurements, variants to choose from |
 | `check.log` | What the last check printed |
 
-Claude calls the commands of `step.js` (`start`, `resume`, `work`, `check`, `close`, `status`). You do not have to; ask "Где мы сейчас?" instead.
+The profile you approved lies in `.git/projector/`, its draft in `specs/project.json`; neither is published.
+
+Claude calls the commands of `step.js` (`profile`, `start`, `resume`, `work`, `check`, `close`, `status`). You do not have to; ask "Где мы сейчас?" instead.
 
 ## Getting the best result
 
@@ -112,7 +139,7 @@ Claude calls the commands of `step.js` (`start`, `resume`, `work`, `check`, `clo
 
 **Do not steer every step.** Rules about the way of working hold a strong model back. Give the goal, the limits and the means to see the result, then judge the result. If something goes wrong, add a scenario or a test, not a rule.
 
-**Give it eyes.** The trial build, a separate copy of TrueStart with scripted input and pictures, is what lets Claude see its own work. TrueStart does not have one as a permanent part yet: **make it the first feature.**
+**Give it eyes.** The trial build, a separate copy of the program with scripted input and pictures, is what lets Claude see its own work. Your project has none and you can see or time what it does: **make it the first feature.**
 
 **Say "Оставить" rarely.** Each time it leaves something unfinished in the project on purpose.
 
@@ -122,7 +149,7 @@ Claude calls the commands of `step.js` (`start`, `resume`, `work`, `check`, `clo
 
 **Do not lift the locks because one is in the way.** Ask Claude what it refused and why. If the lock is wrong, repair it here, in a chat of this folder.
 
-A good first message:
+A good first message, from TrueStart:
 
 > Когда я веду мышь от строки к её списку по диагонали, список закрывается. Он должен оставаться, пока указатель движется к нему, и открываться так же быстро, как сейчас. Настроек не добавляй.
 
@@ -136,17 +163,20 @@ It says what happens, what should happen, what must not get worse and what is no
 | "First call the Skill tool ... ponytail" | Claude does this itself. If it cannot, `ponytail` is switched off |
 | The chat got long or was closed | Open a new one and say "Продолжай <name>". The plan and the results are kept; the approval still holds |
 | "The lock is broken" | A mistake of the plugin. Open a chat in this folder and paste the message. If you cannot wait: "Сними замки" |
-| Claude does not follow the workflow at all | The chat was not opened in the folder of TrueStart, or the plugin is off: `claude plugin list` |
+| "This project is not connected" | Say "Подключи проект", or go on without the workflow |
+| The profile is broken, or there are features and no profile | Everything that writes is refused, so that no project loses its locks unnoticed. "Подключи проект" makes a new one. Checks have to be repaired first: "Сними замки" |
+| Claude does not follow the workflow at all | The chat was not opened in the folder of the project, the project is not connected, or the plugin is off: `claude plugin list` |
 
 ## Limits
 
 - A lock sees that something was proven, not that the proof is good. That is what the checker and your own look are for.
+- Which rules a project has beside these, such as files that belong to somebody else, no lock knows. Claude reads them when it connects the project.
 - Shell commands are read, not run: a script that hides a forbidden command is not seen. The locks stop haste, not bad intent.
 - That this way gives better results than the 21 steps before it is a forecast, based on published research. It has not been measured here yet.
 
 ## Changing the plugin
 
-Work on this folder in its own chat, never in a chat of TrueStart. Start with [AGENTS.md](AGENTS.md); what the scripts check is in [docs/contract.md](docs/contract.md), and why it is built this way in [docs/design-four-gates.md](docs/design-four-gates.md).
+Work on this folder in its own chat, never in a chat of another project. A saved change of a lock holds at once in every connected project. Start with [AGENTS.md](AGENTS.md); what the scripts check is in [docs/contract.md](docs/contract.md), and why it is built this way in [docs/design-four-gates.md](docs/design-four-gates.md) and [docs/design-any-project.md](docs/design-any-project.md).
 
 ```powershell
 node --test "locks/*.test.js"

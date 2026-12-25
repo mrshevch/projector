@@ -1,5 +1,5 @@
 {
   "name": "projector",
-  "description": "The workflow of TrueStart: one chat, one feature, four gates, and locks that ask for the proof",
+  "description": "A workflow for any project with git: one chat, one feature, four gates, and locks that ask for the proof",
   "agents": ["./agents/coder.md", "./agents/checker.md"]
 }

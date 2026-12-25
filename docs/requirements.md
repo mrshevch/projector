@@ -24,7 +24,7 @@ invented facts, no skipped step. **[user]**
 - G7. Everything the user says about behaviour goes into the requirements at once. **[assumption]**
 - G8. Research is a step of the workflow, done in the feature's chat. No research on today's TrueStart is wanted now.
   **[user]**
-- G9. The plugin serves every project, not only TrueStart. **[user]** Said 2026-12-22, how is not decided yet.
+- G9. The plugin serves every project, not only TrueStart: any language, new or empty, with GitHub or without; git is required. **[user]** Said 2026-12-22 and 2026-12-25. How: `design-any-project.md`, D32 to D37 in `decisions.md`.
 - G10. A folder that is created in the project gets an `AGENTS.md` and a `CLAUDE.md` that points to it. When the work is done and before the
   commit, these files are brought in line with what the folder holds and what was done there. **[user]** Said 2026-12-22. The name is
   `AGENTS.md` everywhere, also where a project says `AGENT.md` today. **[user]**
@@ -37,6 +37,9 @@ invented facts, no skipped step. **[user]**
   taste, sometimes days later. What they mark as a problem is studied more deeply by the rules of UI, UX and design, documentation and statistics. Research gets more time, attention and quality than development: understand why
   it is so, describe it, propose solutions. Ordinary bugs go the same way: find it, understand why it happened, look for the best solution. The questions go to the present solution, not to the user. Such a session may take up to
   5 hours. **[user]** Said 2026-12-25. That it runs as a bug through the four gates, the file `research.md`, the list of questions, and that no lock checks it: D31 in `decisions.md`. **[assumption]**
+
+- G14. A project is connected once. Claude prepares the profile, tries it and shows it as a table; without "Утверждаю профиль" it neither holds nor changes. Not connected and broken are two different things: the first lets all work through, the second refuses. **[user]** Said 2026-12-25.
+- G15. TrueStart works as before, its values are the first profile, and the change never leaves it without locks unnoticed. **[user]** Said 2026-12-25.
 
 ## Step 1. Brainstorm: the most important step, the quality of the code comes from it [user]
 

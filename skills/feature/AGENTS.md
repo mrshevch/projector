@@ -15,5 +15,5 @@ This is about changing the skill. To work by it, read `SKILL.md`.
 - The names of the stage skills also stand in `locks/core.js` and `locks/lock.js`. Change both.
 - Do not write that a lock holds a rule unless it does: look into [docs/contract.md](../../docs/contract.md).
 - `description` in the head of `SKILL.md` decides when Claude loads the skill. Change it with care.
-- The bad examples come from TrueStart and say why a rule exists. Keep them when you shorten.
-- No manual tests and no scripts for them here: they belong to TrueStart (D10 in `docs/decisions.md`).
+- The bad examples come from TrueStart, say so, and tell why a rule exists. Keep them when you shorten. Everything else speaks of "the project" and its profile, never of the commands of one.
+- No manual tests and no scripts for them here: they belong to the project (D10 in `docs/decisions.md`).

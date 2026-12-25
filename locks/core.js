@@ -6,33 +6,29 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
+const { BEFORE, START, baseName, connected, hits, matches, profileOf, recordFile, slash } = require('./profile.js');
 
-// ---- TrueStart
-
-const PRODUCT = /^((src|installer|tests|\.github|\.cargo)\/.+|build\.rs|cargo\.toml|cargo\.lock|truestart\.rc|app\.manifest)$/i;
+// No code in any project. What else is none stands in the profile and in .gitignore.
+const FREE = /\.md$|(^|\/)\.git(ignore|attributes)$|^\.claude\/|^specs\/(features\/|project\.json$)/i;
 const TEXTS = /(^|\/)(agents?|claude)\.md$/i;
-const PROGRAM = 'truestart';
-const SETUP = /^(truestart-setup.*|unins000)$/;
 // An object, so that the tests can put something fast in its place.
 const programs = {
-  checks: [['cargo', 'test', '--lib'], ['cargo', 'clippy', '--all-targets', '--', '-D', 'warnings'], ['cargo', 'build', '--release']],
-  tests: ['cargo', 'test', '--test', '*'],
   gh: ['C:/Program Files/GitHub CLI/gh.exe'], // not in the PATH of Git Bash on this PC
 };
 
 // ---- Paths and files
 
-const slash = p => p.replace(/\\/g, '/');
-
+// The main checkout, null without git. An error while looking is no answer.
 function findRoot(from) {
   for (let dir = path.resolve(from); ; dir = path.dirname(dir)) {
-    const git = path.join(dir, '.git');
-    if (fs.existsSync(git)) {
-      if (fs.statSync(git).isDirectory()) return dir;
-      const main = /^gitdir: (.+)[\\/]\.git[\\/]worktrees[\\/]/.exec(fs.readFileSync(git, 'utf8'));
+    const git = path.join(dir, '.git'), found = fs.statSync(git, { throwIfNoEntry: false });
+    if (found?.isDirectory()) return dir;
+    if (found) {
+      const text = fs.readFileSync(git, 'utf8'), main = /^gitdir: (.+)[\\/]\.git[\\/]worktrees[\\/]/.exec(text);
       if (main) return path.resolve(dir, main[1]);
+      if (!text.startsWith('gitdir: ')) throw Error(`${git} cannot be read`); // a submodule belongs to the project around it
     }
-    if (dir === path.dirname(dir)) throw Error(`no git repository at ${from}`);
+    if (dir === path.dirname(dir)) return null;
   }
 }
 
@@ -45,14 +41,21 @@ function inside(dir, file) {
   return rel === '..' || rel.startsWith('../') || path.isAbsolute(rel) ? null : rel;
 }
 
+const isCode = (profile, name) => !FREE.test(name) && !matches(profile.free, name);
+// Code that tools write asks for no agent, no guide and no test.
+const written = (profile, name) => isCode(profile, name) && !matches(profile.generated, name);
+
 // The path of a product file seen from the root or from its copy, null for everything else.
 function product(root, file) {
   const rel = inside(root, file)?.replace(/^\.claude\/worktrees\/[^/]+\//i, '');
-  return rel && PRODUCT.test(rel) && !TEXTS.test(rel) ? rel : null;
+  return rel && isCode(profileOf(root), rel) ? rel : null;
 }
 
-// Cargo.lock is product code that cargo writes, not the coder.
-const written = (copy, name) => product(copy, path.join(copy, name)) && !/^cargo\.lock$/i.test(name);
+// Whether git ignores the file, asked in the copy it lies in: from the root every file of a copy looks ignored. An error of git is no yes.
+function ignored(root, file) {
+  const copy = /^\.claude\/worktrees\/[^/]+(?=\/)/i.exec(inside(root, file)), dir = path.join(root, copy?.[0] ?? '');
+  return fs.existsSync(path.join(dir, '.git')) && spawnSync('git', ['check-ignore', '-q', '--', file], { cwd: dir, windowsHide: true }).status === 0;
+}
 
 const sha = file => fs.existsSync(file) ? crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex') : null;
 
@@ -117,12 +120,13 @@ const isOpen = f => f.events.findLast(e => e.type === 'close' || isWork(e))?.typ
 // Where the work on the code last began, -1 for never: a release adds none, a removed copy that came back goes on.
 const since = f => f.events.findLastIndex(e => e.type === 'work' && !e.again && !/^(proto|release)\//.test(e.branch));
 const latest = (f, type) => f.events.slice(since(f) + 1).findLast(e => e.type === type);
-// The code the user has accepted: what was installed last before their last "Принимаю".
+// The code the user has accepted: what their last "Принимаю" names, otherwise what was installed last before it.
 function accepted(f) {
   const own = f.events.slice(since(f) + 1), at = own.findLastIndex(e => e.type === 'approve' && e.what === 'result');
-  return own.slice(0, Math.max(at, 0)).findLast(e => e.type === 'install')?.code;
+  return own[at]?.code ?? own.slice(0, Math.max(at, 0)).findLast(e => e.type === 'install')?.code;
 }
-const lastCheck = f => f.events.findLast(e => e.type === 'check')?.tree;
+// A check with an older profile may have run other commands.
+const lastCheck = f => f.events.findLast(e => e.type === 'check' && Date.parse(e.t) >= Date.parse(profileOf(f.root).t))?.tree;
 // The last work whose copy still exists.
 const currentWork = f => f.events.findLast(e => isWork(e) && fs.existsSync(path.resolve(f.root, e.dir)));
 const copyOf = f => {
@@ -140,6 +144,9 @@ function git(dir, args, env = process.env) {
   return r.stdout.trim();
 }
 
+const profileIn = copy => profileOf(findRoot(copy));
+// Where a branch begins and what it is compared with.
+const baseOf = ({ remote, main }) => remote === 'github' ? `origin/${main}` : `refs/heads/${main}`;
 const gitDir = copy => path.resolve(copy, fs.readFileSync(path.join(copy, '.git'), 'utf8').replace(/^gitdir: /, '').trim());
 
 // The tree id of all files of a copy as they are now. A temporary index, so that the real one is not touched.
@@ -160,15 +167,15 @@ function treeOf(copy) {
 function changes(copy) {
   // With several commits git takes the base of the first one and of a merge of the others: so it sees the merge that is under way as made.
   const merging = fs.existsSync(path.join(gitDir(copy), 'MERGE_HEAD')) ? ['MERGE_HEAD'] : [];
-  const from = git(copy, ['merge-base', 'origin/main', 'HEAD', ...merging]), tree = treeOf(copy);
+  const from = git(copy, ['merge-base', baseOf(profileIn(copy)), 'HEAD', ...merging]), tree = treeOf(copy);
   const files = git(copy, ['diff', '--name-only', '-z', '--no-renames', '--diff-filter=d', from, tree]).split('\0').filter(Boolean);
   return { from, tree, files };
 }
 
 // The changed code of the program itself as one hash, null if there is none. A new test changes nothing the user could try.
 function programCode(copy, { from, tree } = changes(copy)) {
-  const raw = git(copy, ['diff', '--raw', '-z', '--no-abbrev', '--no-renames', from, tree]).split('\0'), files = [];
-  for (let i = 0; i + 1 < raw.length; i += 2) if (written(copy, raw[i + 1]) && !/^(tests|\.github)\//i.test(raw[i + 1])) files.push(`${raw[i].split(' ')[3]} ${raw[i + 1]}`);
+  const raw = git(copy, ['diff', '--raw', '-z', '--no-abbrev', '--no-renames', from, tree]).split('\0'), files = [], profile = profileIn(copy);
+  for (let i = 0; i + 1 < raw.length; i += 2) if (written(profile, raw[i + 1]) && !matches(profile.beside, raw[i + 1])) files.push(`${raw[i].split(' ')[3]} ${raw[i + 1]}`);
   return files.length ? crypto.createHash('sha256').update(files.join('\n')).digest('hex') : null;
 }
 
@@ -185,7 +192,9 @@ function personal(dir, lines) {
 // ---- What is unfinished
 
 // What the branch adds to the code, or to the files that fit, and what it takes away, line by line.
-function added(copy, { from, tree } = changes(copy), fits = file => written(copy, file)) {
+function added(copy, { from, tree } = changes(copy), fits) {
+  const profile = profileIn(copy);
+  fits ??= file => written(profile, file);
   const lines = [], gone = [];
   const diff = git(copy, ['-c', 'core.quotePath=false', 'diff', '--no-ext-diff', '--no-color', '--no-renames', '--no-prefix', '-U0', from, tree]);
   // Every line of a file stands behind "+" or "-", so only git itself begins one with "diff" or "@@".
@@ -238,7 +247,7 @@ function unfinished(f, seen) {
 
 // `bare`: new folders without AGENTS.md or a CLAUDE.md that loads it. `stale`: folders where a file has changed and the guide has not.
 function guides(copy, { from, tree } = changes(copy)) {
-  const { dirname, join } = path.posix;
+  const { dirname, join } = path.posix, profile = profileIn(copy);
   const list = (...args) => git(copy, [...args, '--name-only', '-z']).split('\0').filter(Boolean);
   const before = list('ls-tree', '-r', from), now = list('ls-tree', '-r', tree), changed = list('diff', '--no-renames', from, tree);
   const folders = files => {
@@ -248,9 +257,9 @@ function guides(copy, { from, tree } = changes(copy)) {
   };
   const loads = dir => now.includes(join(dir, 'CLAUDE.md')) && /^@AGENTS\.md\s*$/m.test(git(copy, ['show', `${tree}:${join(dir, 'CLAUDE.md')}`]));
   const guide = dir => ['AGENTS.md', 'AGENT.md'].map(name => join(dir, name)).find(name => now.includes(name));
-  const touched = new Set(changed.filter(name => !TEXTS.test(name) && !/(^|\/)(changelog\.md|readme[^/]*\.md|cargo\.lock)$/i.test(name)).map(dirname));
+  const touched = new Set(changed.filter(name => !TEXTS.test(name) && !/(^|\/)(changelog|readme[^/]*)\.md$/i.test(name) && !matches([...profile.generated, ...profile.documents], name)).map(dirname));
   return {
-    bare: [...folders(now).difference(folders(before))].filter(dir => !now.includes(join(dir, 'AGENTS.md')) || !loads(dir)).sort(),
+    bare: [...folders(now.filter(name => !matches(profile.generated, name))).difference(folders(before))].filter(dir => !now.includes(join(dir, 'AGENTS.md')) || !loads(dir)).sort(),
     stale: [...touched].filter(dir => guide(dir) && !changed.includes(guide(dir))),
   };
 }
@@ -378,11 +387,17 @@ function split(text, bash, vars) {
   return all;
 }
 
-const BEFORE = /^(\w+=.*|if|then|else|elif|do|while|until|!|time|env|command|exec|nohup|sudo|timeout|\d+[smh]?|xargs|-.*)$/s;
-const START = /^(start-process|saps|start|invoke-item|ii)$/;
-const baseName = word => slash(word).split('/').pop().toLowerCase().replace(/\.(exe|cmd|bat)$/, '');
 
-// Every command a shell line starts: { name, args, dir }, `dir` being the folder it runs in. `vars`: see split.
+// Where the text begins that a shell is told to run, -1 without one.
+function handed(name, args) {
+  if (/^(pwsh|powershell)$/.test(name)) {
+    const at = args.findIndex(a => a.length > 1 && '-command'.startsWith(a.toLowerCase()));
+    return at >= 0 ? at + 1 : name === 'powershell' && !args.some(a => /^-f/i.test(a)) ? args.findIndex(a => /\s/.test(a)) : -1;
+  }
+  return args.findIndex(a => (name === 'cmd' ? /^\/\/?[ck]$/i : /^-[a-z]*c$/i).test(a)) + 1 || -1;
+}
+
+// Every command a shell line starts: { name, args, dir }, `dir` being the folder it runs in; `word`, `own` and `as` are for hits. `vars`: see split.
 function commandsOf(text, bash, dir, vars) {
   const all = [], outer = [];
   for (let words of split(text, bash, vars)) {
@@ -394,15 +409,18 @@ function commandsOf(text, bash, dir, vars) {
     if (!words.length) continue;
     const name = baseName(words[0]), args = words.slice(1);
     if (/^(cd|chdir|pushd|set-location|sl|push-location)$/.test(name)) dir = toPath(dir, args.findLast(a => !a.startsWith('-')) ?? '.');
-    let inner = [];
-    if (/^((ba|z|da)?sh|pwsh|powershell|cmd|eval)$/.test(name)) {
-      const rest = name === 'eval' ? args : args.slice((args.findIndex(a => /^(-l?c|-command|\/\/?c)$/i.test(a)) + 1) || args.length);
+    const shell = /^((ba|z|da)?sh|pwsh|powershell|cmd)$/.test(name), at = shell ? handed(name, args) : name === 'eval' ? 0 : -1;
+    let inner = [], own = args;
+    if (at >= 0) {
+      // What follows the text of a sh is its arguments.
+      const rest = /sh$/.test(name) && name !== 'pwsh' ? args.slice(at, at + 1) : args.slice(at);
       inner = [rest.length > 1 ? rest.map(a => `"${a}"`).join(' ') : rest[0] ?? ''];
+      if (shell) own = args.slice(0, at);
     } else if (START.test(name)) {
       inner = args.filter(a => /\s/.test(a));
     }
-    for (const line of inner) all.push(...commandsOf(line, /sh$|eval/.test(name) && name !== 'pwsh', dir, vars));
-    all.push({ name, args, dir });
+    for (const line of inner) for (const c of commandsOf(line, /sh$|eval/.test(name) && name !== 'pwsh', dir, vars)) all.push(shell && !c.as ? { ...c, as: { name, args: [...own, c.word, ...c.args], word: c.word } } : c);
+    all.push({ name, args, own, dir, word: words[0] });
   }
   return all;
 }
@@ -427,8 +445,8 @@ function gitCall({ args, dir }) {
   return { sub: args[i], args: args.slice(i + 1), dir };
 }
 
-// What a `git push` sends.
-function pushed(args) {
+// What a `git push` sends. `main`: the name of the main branch.
+function pushed(args, main) {
   const refs = positional(args, /^(-o|--push-option|--repo|--receive-pack|--exec)$/).slice(1);
   const targets = refs.map(r => r.replace(/^.*:/, '').replace(/^(refs\/)?heads\//, ''));
   const isTag = t => t === 'tag' || /^(refs\/)?tags\/|^v?\d+\.\d/.test(t);
@@ -436,12 +454,67 @@ function pushed(args) {
   const gone = has(/^(--delete|-[^-o]*d.*)$/); // what follows an "o" is its value
   return {
     forced: has(/^(--force|--force-with-lease.*|--all|--branches|--mirror|-[a-z]*f[a-z]*)$/i) || refs.some(r => r.startsWith('+')),
-    main: targets.some(t => /^main$/i.test(t) || t.includes('*')),
+    main: targets.some(t => t.toLowerCase() === main.toLowerCase() || t.includes('*')),
     unnamed: (!refs.length && !has(/^--tags$/)) || targets.some(t => /^(HEAD|@|)$|\$/.test(t)),
     tag: has(/^--(tags|follow-tags)$/) || targets.some(isTag),
     // `src` is empty for a branch that is deleted.
     branches: targets.map((name, i) => ({ name, src: gone ? '' : refs[i].replace(/:[^:]*$/, '') })).filter(b => !isTag(b.name)),
   };
+}
+
+// How a git command moves the main branch of a project without GitHub: true wherever it runs, 'here' only where main is checked out, false not at all.
+// A name with a variable in it may be main.
+function movesMain({ sub, args }, isMain) {
+  const has = re => args.some(a => re.test(a)), after = re => { const i = args.findIndex(a => re.test(a)); return i < 0 ? undefined : re.exec(args[i])[1] || args[i + 1]; };
+  // git takes a long option by its beginning too.
+  if (sub === 'branch') {
+    const names = positional(args, /^(-u|--set-upstream-to)$/);
+    if (has(/^(-[a-z]*d[a-z]*|--de.*)$/i)) return names.some(isMain);
+    if (has(/^(-[a-z]*m[a-z]*|--mo.*)$/i)) return names.some(isMain) || (names.length < 2 && 'here');
+    if (has(/^(-[a-z]*c[a-z]*|--cop.*)$/i)) return isMain(names.at(-1));
+    return has(/^(-[a-z]*f[a-z]*|--forc.*)$/i) && isMain(names[0]);
+  }
+  if (sub === 'checkout' || sub === 'worktree') return isMain(after(/^-[a-zA-Z]*?B(.*)$/));
+  if (sub === 'switch') return isMain(after(/^-[a-zA-Z]*?C(.*)$/)) || isMain(after(/^--force-c[a-z]*=?(.*)$/));
+  if (sub === 'update-ref') {
+    const [name] = positional(args, /^-m$/);
+    return has(/^--st/) || isMain(name) || (/^(HEAD|@)$/i.test(name) && 'here');
+  }
+  if (sub === 'symbolic-ref') return positional(args, /^-m$/).some(isMain);
+  if (sub === 'fetch' || sub === 'pull') {
+    const into = args.filter(a => !a.startsWith('-') && a.includes(':')).map(a => a.replace(/^.*:/, ''));
+    return into.some(ref => isMain(ref) || (ref.includes('*') && !/^refs\/(?!heads\/)/.test(ref))) || (sub === 'pull' && 'here');
+  }
+  if (sub === 'rebase') {
+    const names = positional(args, /^(--onto|-x|--exec|-s|--strategy|-X|--strategy-option)$/);
+    return ((names.length > 1 || has(/^--root$/)) && isMain(names.at(-1))) || 'here';
+  }
+  if (sub === 'merge' && /^--(abort|quit)$/.test(args.join(' '))) return false;
+  if (sub === 'reset') {
+    const end = args.indexOf('--'), [name = 'HEAD'] = positional(end < 0 ? args : args.slice(0, end), /^$/);
+    if ((end >= 0 && end + 1 < args.length) || /^(HEAD|@)$/.test(name)) return false; // files, or the commit it is on
+  }
+  return /^(merge|reset|cherry-pick|revert|am)$/.test(sub) && 'here';
+}
+
+// Whether the command checks main out, so that what follows in the line runs there. "-" is the branch before, whichever that was.
+function turnsToMain({ sub, args }, isMain) {
+  if (sub === 'worktree') return args[0] === 'add' && !args.some(a => /^-[a-z]*[bB]/.test(a)) && (names => isMain(names[2] ?? baseName(names[1] ?? '')))(positional(args, /^--reason$/));
+  if (!/^(checkout|switch)$/.test(sub) || args.includes('--') || args.some(a => /^(-[a-zA-Z]*[bBcC]|--orphan|--(force-)?create)/.test(a))) return false;
+  const [name, file] = args.filter(a => a === '-' || !a.startsWith('-'));
+  return !file && (isMain(name) || /^(-|@\{-)/.test(name));
+}
+
+// Where a command of git runs: { ours, top, branch }. A folder that git cannot read may be one with main checked out, so may one that does not exist yet:
+// inside the project, behind a variable, or when the line itself makes a copy (`grown`).
+function standsOn(root, dir, main, grown) {
+  const found = fs.existsSync(dir) ? findRoot(dir) : grown || dir.includes('$') || inside(root, dir) !== null ? root : null;
+  if (found === null || inside(root, found) !== '') return { ours: false };
+  try {
+    const [top, common, branch] = git(dir, ['rev-parse', '--show-toplevel', '--git-common-dir', '--abbrev-ref', 'HEAD']).split('\n');
+    if (/\.git\/(worktrees\/[^/]+\/)?modules\//.test(slash(common))) return { ours: false }; // a submodule has a main of its own
+    return { ours: true, top, branch };
+  } catch { return { ours: true, branch: main }; }
 }
 
 function ghCall(args) {
@@ -453,32 +526,45 @@ function ghCall(args) {
   return { topic, action, writes: topic === 'api' && writes };
 }
 
-// The program of TrueStart a command starts, by itself or through Start-Process or cargo: its name, or undefined.
-function launched({ name, args }) {
-  if (name === 'cargo' && /^r(un)?$/.test(args[0])) return PROGRAM;
-  return (START.test(name) ? args.map(baseName) : [name]).find(n => n === PROGRAM || SETUP.test(n));
-}
-
 // ---- The refusals
 
-const PHRASES = new Map([['утверждаю план', 'plan'], ['принимаю', 'result'], ['устанавливай', 'install'], ['выпускай', 'release'], ['сними замки', 'unlock']]);
+const PHRASES = new Map([['утверждаю план', 'plan'], ['принимаю', 'result'], ['устанавливай', 'install'], ['выпускай', 'release'], ['сними замки', 'unlock'], ['утверждаю профиль', 'profile']]);
 const phrase = text => PHRASES.get(text.trim().replace(/[.!]$/, '').trim().toLowerCase());
 const strings = value => typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(strings) : [];
 
-const LOCKS = 'The locks, their settings and records (Projector, .claude/settings*, events.jsonl, review.md, specs/features/chats) are changed only by step.js, the hook or the user. '
+const LOCKS = 'The locks, their settings and records (Projector, .claude/settings*, events.jsonl, review.md, specs/features/chats, .git/projector) are changed only by step.js, the hook or the user. '
   + 'Reading is free: with the Read tool, or in a line whose commands all only read (cat, ls, head, tail, grep, sed -n 1,9p) and which writes no file.';
 
-function guarded(file, { root, plugin }) {
-  const rel = inside(root, file) ?? '';
-  return inside(plugin, file) !== null || /^(\.claude\/settings|specs\/features\/(chats(\/|$)|[^/]+\/review\.md$))/i.test(rel) || /[\\/]events\.jsonl$/i.test(file);
+// In a chat of its own folder the plugin is worked on, `free` is a project that is not connected.
+const ownFolder = ({ root, plugin, free }) => free && root !== null && inside(plugin, root) === '';
+
+function guarded(file, state) {
+  const { root, plugin, free } = state;
+  if (/[\\/]\.git[\\/]projector([\\/]|$)/i.test(file) || (inside(plugin, file) !== null && !ownFolder(state))) return true;
+  const rel = !free && (inside(root, file) ?? '');
+  return !free && (/^(\.claude\/settings|specs\/features\/(chats(\/|$)|[^/]+\/review\.md$))/i.test(rel) || /[\\/]events\.jsonl$/i.test(file));
 }
 
 // shortcut: only what the text names, `rm -r specs` or a variable passes, when it happens compare the records with the private history.
-function mentionsLocks(text, { plugin }) {
+function mentionsLocks(text, state) {
   const flat = slash(text.replace(/\\ /g, ' ')).replace(/\/+/g, '/').toLowerCase()
     .replace(/\bnode(\.exe)?["']?\s+(["']?)[^"'\n;|&<>]*\/locks\/step\.js\2/g, '');
-  const [parent, own] = slash(plugin).toLowerCase().split('/').slice(-2);
-  return [`${parent}/${own}`, `../${own}`, '.claude/settings', 'events.jsonl', 'specs/features/chats'].some(name => flat.includes(name));
+  const [parent, own] = slash(state.plugin).toLowerCase().split('/').slice(-2);
+  // Where the name goes on, it is another one: ../projector-ui.
+  const ends = String.raw`(?![\p{L}\p{N}_-]|\.[\p{L}\p{N}_])`;
+  return ['.git/projector', ...(ownFolder(state) ? [] : [`${parent}/${own}`, `../${own}`]),
+    ...(state.free ? [] : ['events.jsonl', 'specs/features/chats'])].some(name => new RegExp(RegExp.escape(name) + ends, 'u').test(flat)) || (!state.free && flat.includes('.claude/settings'));
+}
+
+// The text without the messages of its commits that name the record: they are data. Only in a line of git and of readers, a shell or an eval could run them.
+function withoutMessages(text, commands) {
+  if (!commands.every(c => c.name === 'git' || READERS.test(c.name))) return text;
+  text = text.replace(/(\bcommit [^\n"']*-[a-z]*m )"\$\(cat <<'(\w+)'\n(?:(?!\2\n)[^\n]*\n)*\2\n\s*\)"/g, '$1');
+  for (const c of commands) {
+    const { sub, args } = c.name === 'git' ? gitCall(c) : {};
+    if (sub === 'commit') args.forEach((a, i) => { if (/^(-[a-z]*m|--message)$/.test(args[i - 1]) && a.includes('.git/projector') && !/[$`]/.test(a)) text = text.replace(a, () => ''); });
+  }
+  return text;
 }
 
 const READERS = /^(cat|ls|dir|head|tail|grep|rg|wc|echo|pwd|stat|cd|get-content|gc|type|get-childitem|gci|select-string|select-object|set-location)$/;
@@ -503,8 +589,16 @@ function onlyStep({ tool_input = {}, cwd }, plugin) {
   return Boolean(script) && inside(plugin, toPath(tool_input.cwd ?? cwd, script))?.toLowerCase() === 'locks/step.js';
 }
 
+// What goes on while the profile cannot be read: step.js, reading, and the draft.
+function repairs(input, { root, plugin }) {
+  const { tool_name, tool_input = {}, cwd } = input, { command } = tool_input;
+  if (/^(Edit|Write)$/.test(tool_name)) return inside(root, toPath(cwd, tool_input.file_path ?? ''))?.toLowerCase() === 'specs/project.json';
+  return typeof command === 'string' && (onlyStep(input, plugin) || onlyReads(command, commandsOf(command, /^(Bash|Monitor)$/.test(tool_name), tool_input.cwd ?? cwd), plugin));
+}
+
 // Whether a tool call goes on: { refuse: the reason, uses: the approvals it uses up }.
-// `state`: { root, plugin, chat, f }, f being the feature of the chat or undefined.
+// `state`: { root, plugin, chat, f, profile }, f being the feature of the chat or undefined, or { root, plugin, free: true } in a project that is not connected.
+// Without a profile its record is broken: then only what `repairs`, or an unlocked chat, comes here.
 function decide(input, state) {
   const { tool_name, tool_input = {}, cwd } = input, shell = tool_input.command;
   const read = vars => typeof shell === 'string' ? commandsOf(shell, /^(Bash|Monitor)$/.test(tool_name), tool_input.cwd ?? cwd, vars) : [];
@@ -517,27 +611,31 @@ function decide(input, state) {
 }
 
 // What a push sends beside main: the tree of its last commit, undefined if git cannot read it, and the messages. One call of git, two take too long.
-function sent(dir, src) {
+function sent(dir, src, base) {
   try {
-    const [tree, ...lines] = git(dir, ['log', '--format=%T%n%B', `origin/main..${src}`]).split('\n');
+    const [tree, ...lines] = git(dir, ['log', '--format=%T%n%B', `${base}..${src}`]).split('\n');
     return { tree, lines };
   } catch { return {}; }
 }
 
-const NOT_FOR_AGENTS = 'Not for an agent: commits, branches, GitHub and starting TrueStart belong to the chat, so report what is needed. Somebody else\'s code is read outside this project.';
+const NOT_FOR_AGENTS = 'Not for an agent: commits, branches, GitHub and starting the program belong to the chat, so report what is needed. Somebody else\'s code is read outside this project.';
 
 function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, commands, uses) {
-  const { root, plugin, chat, f } = state;
+  const { root, plugin, chat, f, profile, free } = state;
   const step = `node "${slash(plugin)}/locks/step.js"`;
 
-  if (strings(tool_input).some(phrase)) return 'Only the user says "Утверждаю план", "Принимаю", "Устанавливай", "Выпускай" or "Сними замки", in their own message. Ask them and wait.';
+  if (strings(tool_input).some(phrase)) return 'Only the user says "Утверждаю профиль", "Утверждаю план", "Принимаю", "Устанавливай", "Выпускай" or "Сними замки", in their own message. Ask them and wait.';
 
   const fileTool = /^(Edit|Write|NotebookEdit)$/.test(tool_name);
   const file = fileTool && toPath(cwd, tool_input.file_path ?? tool_input.notebook_path ?? '');
   const shell = typeof tool_input.command === 'string' && tool_input.command;
 
   if (fileTool && guarded(file, state)) return LOCKS;
-  if (shell && mentionsLocks(shell, state) && !onlyReads(shell, commands, plugin)) return `${LOCKS} The one command that changes them: ${step} ...`;
+  // The record also by where the words lead: after a `cd` nothing names its folder. Where a line redirects to is not among the words, so in .git the name is enough.
+  const kept = root !== null && recordFile(root, ''), near = kept && commands.some(c => (inside(path.dirname(kept), c.dir) !== null && /projector/i.test(shell))
+    || (c.name !== 'git' || gitCall(c).sub !== 'commit' ? [c.dir, ...c.args.map(a => toPath(c.dir, a))] : [c.dir]).some(p => inside(kept, p) !== null));
+  if (shell && (near || mentionsLocks(free ? withoutMessages(shell, commands) : shell, state)) && !onlyReads(shell, commands, plugin)) return `${LOCKS} The one command that changes them: ${step} ...`;
+  if (free) return;
 
   const needs = (what, word, action) => {
     uses.push(what);
@@ -548,39 +646,65 @@ function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, commands,
   for (const c of commands) {
     let no;
     if (c.name === 'claude' && /^plugins?$/.test(c.args[0])) return LOCKS;
+    // Without .git the project would count as not connected.
+    if (/^(rm|rmdir|rd|del|erase|mv|move|ren|remove-item|ri|move-item|mi|rename-item|rni)$/.test(c.name)
+      && c.args.some(a => ['', '*'].includes(inside(path.join(root, '.git'), toPath(c.dir, a))))) return LOCKS;
+    let publishes = profile && hits(profile.release, c);
     if (c.name === 'git') {
       const { sub, args } = gitCall(c);
-      const push = sub === 'push' && pushed(args);
+      if (sub === 'push' && !profile) return 'Never: a push while the profile cannot be read, nobody knows which branch is the main one.';
+      const push = sub === 'push' && pushed(args, profile.main);
       if (push?.forced) return 'Never: a forced push or a push of everything. Push one branch by its name.';
-      if (push?.main) return 'Never: a push to main. It is reached only through a pull request.';
-      if (push?.unnamed) return 'Never: a push without a named branch, it could reach main. Write it out: git push -u origin <branch>.';
-      if (push?.tag) no = needs('release', 'Выпускай', 'Publishing');
+      if (push?.main) return `Never: a push to ${profile.main}. ${profile.remote === 'github' ? 'It is reached only through a pull request.' : 'The user pushes it.'}`;
+      if (push?.unnamed) return 'Never: a push without a named branch, it could reach the main branch. Write it out: git push -u origin <branch>.';
+      if (push?.tag) publishes = true;
     }
     if (c.name === 'gh') {
       const { topic, action, writes } = ghCall(c.args);
       if (topic === 'pr' && action === 'merge' && c.args.some(a => a.startsWith('--admin'))) return 'Never: --admin goes past the checks. Wait until they are green.';
       if (writes) return 'Never: gh api that writes. Use the gh command made for it.';
-      if ((topic === 'release' && /^(create|edit|delete|upload)$/.test(action)) || (topic === 'workflow' && action === 'run')) no = needs('release', 'Выпускай', 'Publishing');
+      if ((topic === 'release' && /^(create|edit|delete|upload)$/.test(action)) || (topic === 'workflow' && action === 'run')) publishes = true;
     }
-    const program = launched(c);
-    if (program && (SETUP.test(program) || c.args.some(a => /--(un)?install\b/.test(a)))) no = needs('install', 'Устанавливай', 'Installing or uninstalling');
+    if (publishes) no = needs('release', 'Выпускай', 'Publishing');
+    if (profile && hits(profile.install, c)) no ??= needs('install', 'Устанавливай', 'Installing or uninstalling');
     if (no) return no;
   }
 
-  if (unlocked(chat)) return;
+  if (unlocked(chat) || !profile) return;
 
-  if (fileTool && product(root, file)) return codeRefusal(file, { f, step, who: agent_id || chat.id, chat });
+  if (fileTool && product(root, file)) {
+    const no = codeRefusal(file, { f, step, who: agent_id || chat.id, chat });
+    return no && !ignored(root, file) ? no : undefined;
+  }
   if (/__set_auto_merge$/.test(tool_name)) {
     if (agent_id) return NOT_FOR_AGENTS;
     if (tool_input.enabled !== false) return 'GitHub would merge later what no check has seen. Wait until the checks are green, then: gh pr merge <number> --squash --match-head-commit <sha>.';
   }
+  const { main } = profile, own = f && currentWork(f)?.branch;
+  const isMain = ref => ref !== undefined && (ref.replace(/^\+?(refs\/)?(heads\/)?/, '').toLowerCase() === main.toLowerCase() || ref.includes('$'));
+  const only = `Without GitHub ${main} moves in one way: git merge --ff-only ${own ?? '<branch of the feature>'}, in ${slash(root)} with ${main} checked out, in a line of its own. If ${main} has moved on, merge it into the branch in the copy, check, commit, then again. `
+    + 'Write names out, without variables. Everything else that moves it the user does.';
+  let grown = false, turned = /\bGIT_(DIR|COMMON_DIR|WORK_TREE)\b/.test(shell); // then the folder does not tell where a command runs
   for (const c of commands) {
     const { sub, args, dir } = c.name === 'git' ? gitCall(c) : {};
     const merge = c.name === 'gh' && ghCall(c.args).topic === 'pr' && ghCall(c.args).action === 'merge';
-    const branches = sub === 'push' ? pushed(args).branches : [];
-    if (agent_id && (c.name === 'gh' || launched(c) || sub === 'push' || (/^(commit|tag|merge|rebase|reset|checkout|switch|stash|cherry-pick|revert|pull|am|restore|clean)$/.test(sub) && inside(root, dir) !== null)))
+    const branches = sub === 'push' ? pushed(args, profile.main).branches : [];
+    if (agent_id && (c.name === 'gh' || hits([...profile.start, ...profile.install, ...profile.release], c) || sub === 'push' || (/^(commit|tag|merge|rebase|reset|checkout|switch|stash|cherry-pick|revert|pull|am|restore|clean)$/.test(sub) && inside(root, dir) !== null)))
       return NOT_FOR_AGENTS;
-    if (agent_id || (sub !== 'commit' && !merge && !branches.length)) continue;
+    let local = false;
+    if (sub && profile.remote === 'none') {
+      const how = movesMain({ sub, args }, isMain), turns = turnsToMain({ sub, args }, isMain);
+      const at = (how || turns || /^(commit|worktree)$/.test(sub)) && standsOn(root, dir, main, grown), there = turned || (at.ours && isMain(at.branch));
+      if ((how === true && (turned || at.ours)) || ((how === 'here' || sub === 'commit') && there)) {
+        const words = args.filter(a => !/^(-q|--quiet)$/.test(a)).sort();
+        local = sub === 'merge' && at.top && inside(root, path.resolve(at.top)) === '' && commands.every(o => o === c || READERS.test(o.name));
+        if (!local || (f && words.join(' ') !== `--ff-only ${own}`)) return only;
+      }
+      turned ||= turns && at.ours;
+      grown ||= sub === 'worktree' && args[0] === 'add' && at.ours;
+      if (sub === 'commit' && !turned && !at.ours) continue;
+    }
+    if (agent_id || (sub !== 'commit' && !merge && !local && !branches.length)) continue;
     if (!f) return `No feature is open in this chat, so nothing is committed or pushed. Start or resume one: ${step} start|resume ...`;
     const unread = (sub === 'commit' ? ['work', 'ship'] : ['ship']).filter(name => !loaded(f, chat.id, name));
     if (unread.length) return unread.map(load).join(' ');
@@ -590,7 +714,7 @@ function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, commands,
         if (!src && !f.events.some(e => e.type === 'work' && e.branch === name)) return `${name} is no branch of this feature, so it is not deleted. If it has to go, the user does it.`;
         if (!src) continue;
         if ([src, name].some(n => /(^|\/)proto\//i.test(n))) return 'A prototype (proto/) is never pushed. Bring what is worth keeping into the copy of the feature.';
-        const { tree, lines } = sent(dir, src);
+        const { tree, lines } = sent(dir, src, baseOf(profile));
         if (!tree || !f.events.some(e => e.type === 'check' && e.tree === tree))
           return `No check has seen what ${src} holds. Run ${step} check --chat ${chat.id}, commit, then push in a command of its own from the copy.`;
         const tells = personal(dir, lines);
@@ -603,8 +727,8 @@ function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, commands,
     if (sub === 'commit' && inside(copy, dir) === null) return `Commit in the feature's copy: git -C "${slash(copy)}" commit ...`;
     const lacks = proven(f);
     if (lacks.length) return `Not everything is proven. Repair this, then ${step} check --chat ${chat.id}\n${lacks.join('\n')}`;
-    const [tree, head] = sub === 'commit' ? [treeOf(copy)] : git(copy, ['rev-parse', 'HEAD^{tree}', 'HEAD']).split('\n');
-    if (tree !== lastCheck(f)) return `The files are not the ones that passed the last check. Run it again: ${step} check --chat ${chat.id}`;
+    const [tree, head] = sub === 'commit' ? [treeOf(copy)] : git(copy, ['rev-parse', ...(local ? [`${own}^{tree}`] : ['HEAD^{tree}', 'HEAD'])]).split('\n');
+    if (tree !== lastCheck(f)) return `${local ? `The commit ${own} points to does` : 'The files are'} not ${local ? 'hold ' : ''}what passed the last check, or the profile is newer than that check. Run it again: ${step} check --chat ${chat.id}`;
     // GitHub then refuses a pull request that holds anything else.
     if (merge && !c.args.some((a, i) => a === `--match-head-commit=${head}` || (a === '--match-head-commit' && c.args[i + 1] === head)))
       return `Merge exactly what the last check has seen: add --match-head-commit ${head} to gh pr merge, written out. If GitHub then refuses, the pull request holds something else: push first.`;
@@ -777,13 +901,15 @@ const unreviewed = f => /^yes$/i.test(label(f, 'Checker')) && !latest(f, 'review
 const kept = row => row['Kept as'].split(',').map(name => name.split('::').pop().replace(/`/g, '').trim()).filter(name => /\w/.test(name));
 const modified = file => fs.statSync(file).mtimeMs;
 
-// What keeps the plan from being proven. It runs in the hook, so it reads files and starts no program.
+// What keeps the plan from being proven. It runs in the hook, so it reads files and asks git once for their list.
 function proven(f) {
   const text = read(f, 'proof.md'), all = scenarios(f), copy = copyOf(f), review = latest(f, 'review');
   const missing = [...malformed(section(text, 'Added'), ['user', 'bug', 'assumption'], true), ...twice(all)];
   const table = rows(section(text, 'Proof'), PROOF, missing, { filled: ['Evidence', 'Kept as'] });
-  const tests = copy && [...['src', 'tests', 'docs/manual-checks'].flatMap(dir => filesIn(path.join(copy, dir))), path.join(copy, 'docs/manual-checks.md')]
-    .filter(file => fs.existsSync(file)).map(file => fs.readFileSync(file, 'utf8')).join('\n');
+  const places = profileOf(f.root).tests;
+  // Only what git lists: a name in node_modules keeps nothing.
+  const tests = copy && table.some(r => kept(r).length) && git(copy, ['ls-files', '-z', '-c', '-o', '--exclude-standard']).split('\0')
+    .filter(name => name && matches(places, name)).map(name => path.join(copy, name)).filter(file => fs.statSync(file, { throwIfNoEntry: false })?.isFile()).map(file => fs.readFileSync(file, 'utf8')).join('\n');
   for (const r of table) {
     const scenario = all.find(s => s.Id === r.Id), result = r.Result.toLowerCase(), file = ownFile(f, r.Evidence);
     if (!scenario) {
@@ -797,7 +923,7 @@ function proven(f) {
     if (review?.failed.includes(r.Id) && (result === 'not checked' || (result === 'pass' && file && modified(file) <= Date.parse(review.t))))
       missing.push(`${r.Id}: the checker saw it fail, it needs evidence newer than review.md`);
     if (scenario.From.toLowerCase() === 'bug' && r['Kept as'] && !kept(r).length) missing.push(`${r.Id} is a bug: "Kept as" needs the test that keeps it`);
-    if (copy) missing.push(...kept(r).filter(name => !named(tests, name)).map(name => `${r.Id}: ${name} is not found in src, tests, docs/manual-checks/ or docs/manual-checks.md of the copy`));
+    if (copy) missing.push(...kept(r).filter(name => !named(tests, name)).map(name => `${r.Id}: ${name} is not found in ${places.join(', ') || 'any place, the profile names none under "tests",'} of the copy`));
   }
   missing.push(...all.filter(s => !table.some(r => r.Id === s.Id)).map(s => `${s.Id} has no row in "## Proof"`));
   return [
@@ -811,34 +937,38 @@ function proven(f) {
 
 // What `check` refuses beside the proof. `seen`: the changes of the copy.
 function unready(f, seen) {
-  const copy = copyOf(f), text = read(f, 'proof.md'), { bare, stale } = guides(copy, seen);
+  const copy = copyOf(f), profile = profileOf(f.root), text = read(f, 'proof.md'), { bare, stale } = guides(copy, seen);
   // Deleted code counts too, `seen.files` leaves it out.
-  const code = git(copy, ['diff', '--name-only', '-z', '--no-renames', seen.from, seen.tree]).split('\0').some(name => written(copy, name));
+  const changed = git(copy, ['diff', '--name-only', '-z', '--no-renames', seen.from, seen.tree]).split('\0').filter(Boolean), code = changed.some(name => written(profile, name));
   const release = currentWork(f).branch.startsWith('release/'), program = programCode(copy, seen);
   // A release brings nothing new. Otherwise the lines in which a new test could stand.
   const news = code && !release
-    && added(copy, seen, file => /^(src|tests)\/|^docs\/manual-checks(\/|\.md$)/.test(file)).lines.map(l => l.text).join('\n');
+    && added(copy, seen, file => matches(profile.tests, file)).lines.map(l => l.text).join('\n');
+  const where = profile.tests.join(', ') || 'a place the profile names under "tests", it names none';
   const still = [...section(text, 'Guides').matchAll(/^- *`?(.+?)[`/]* *: *\S/gm)].map(m => m[1]);
   return [
+    ...(!profile.checks.length && changed.some(name => isCode(profile, name))
+      ? ['the profile has no checks, and code is not committed without: put the commands into specs/project.json, try them with step.js profile, the user says "Утверждаю профиль". The skill projector:connect says how'] : []),
     ...(code && !latest(f, 'ponytail')
       ? ['product code has changed, but ponytail ultra was not started since the last step.js work: call the Skill tool, skill "ponytail:ponytail", args "ultra", and go through the change with it'] : []),
     ...(news !== false && !rows(section(text, 'Proof'), PROOF).flatMap(kept).some(name => named(news, name))
-      ? ['proof.md: product code has changed, so this branch brings at least one new test: a name under "Kept as" stands in a line it adds in src, tests, docs/manual-checks/ or docs/manual-checks.md'] : []),
+      ? [`proof.md: product code has changed, so this branch brings at least one new test: a name under "Kept as" stands in a line it adds in ${where}`] : []),
     ...(program && !release && accepted(f) !== program
-      ? ['the user has not accepted this code: offer the installation of the version in the copy ("Устанавливай"), let them try it, repair what they say. "Принимаю" accepts what was installed last, '
+      ? [!profile.install.length ? 'the user has not accepted this code: start the program for them, or show its output, repair what they say. "Принимаю" accepts the code the copy then holds, a later change of the program needs it again'
+        : 'the user has not accepted this code: offer the installation of the version in the copy ("Устанавливай"), let them try it, repair what they say. "Принимаю" accepts what was installed last, '
         + 'a later change of the program needs both again'] : []),
     ...unfinished(f, seen),
     ...bare.map(dir => `${dir}: a new folder needs an AGENTS.md, and a CLAUDE.md with the line "@AGENTS.md"`),
     ...stale.filter(dir => !still.includes(dir)).map(dir => `${dir}: files have changed here, the guide (AGENTS.md or AGENT.md) has not. Bring it in line, or write "- ${dir}: <reason>" under "## Guides" of proof.md`),
-    ...(seen.files.includes('CHANGELOG.md') ? [] : ['CHANGELOG.md has not changed: write what the user will notice']),
+    ...profile.documents.filter(doc => !seen.files.some(name => matches([doc], name))).map(doc => `${doc} has not changed: write what the user will notice`),
   ];
 }
 
 // What the coding agent should know before it commits. `seen`: the changes of the copy.
 function tells(f, seen) {
-  const copy = copyOf(f), table = rows(section(read(f, 'proof.md'), 'Proof'), PROOF), review = latest(f, 'review');
+  const copy = copyOf(f), profile = profileOf(f.root), table = rows(section(read(f, 'proof.md'), 'Proof'), PROOF), review = latest(f, 'review');
   const time = name => modified(path.join(copy, name)), ids = test => table.filter(test).map(r => r.Id);
-  const code = Math.max(...seen.files.filter(name => written(copy, name)).map(time));
+  const code = Math.max(...seen.files.filter(name => written(profile, name)).map(time));
   const old = r => { const file = ownFile(f, r.Evidence); return file && modified(file) < code; };
   const readmes = f.kind === 'bug' ? [] : fs.readdirSync(copy).filter(name => /^readme.*\.md$/i.test(name) && !seen.files.includes(name));
   return [
@@ -865,6 +995,6 @@ function standing(f, plugin, chatId) {
   return `Feature ${f.name}: ${state(f)} Skill: projector:${name}${missing ? ', not loaded in this chat yet, load it now' : ''}. Commands: node "${dir}/locks/step.js" status|work|check|close${chatId ? ` --chat ${chatId}` : ''}`;
 }
 
-module.exports = { TEXTS, accepted, added, answered, approved, changes, chat, commandsOf, copyOf, decide, feature, features, featuresDir, findRoot, git, gitDir, guides, hollow, inside, isOpen, isWork, lastWork,
-  load, loaded, named, onlyStep, personal, phrase, planHash, planLacks, product, programCode, programs, proven, readEvents, record, recordChat, report, results, scenarios, sha, shown, since, slash, standing, state, stub, tells, toPath, treeOf, unfinished,
+module.exports = { TEXTS, accepted, added, answered, approved, baseOf, changes, chat, commandsOf, connected, copyOf, decide, feature, features, featuresDir, findRoot, git, gitDir, guides, hollow, inside, isOpen, isWork, lastWork,
+  load, loaded, named, onlyStep, personal, phrase, planHash, planLacks, product, programCode, programs, proven, readEvents, record, recordChat, repairs, report, results, scenarios, sha, shown, since, slash, standing, state, stub, tells, toPath, treeOf, unfinished,
   unlocked, unready };

@@ -1,5 +1,5 @@
 {
   "name": "projector",
   "owner": { "name": "MrShevch" },
-  "plugins": [{ "name": "projector", "source": "./", "description": "The workflow of TrueStart with locks" }]
+  "plugins": [{ "name": "projector", "source": "./", "description": "A workflow for any project with git, with locks" }]
 }

@@ -31,7 +31,7 @@ already makes impossible, and say in one line what you left out and why.
 
 ## Second job: does it do what was agreed
 
-You get `plan.md`, `proof.md`, the copy, and how to start the trial build (the project's guide says it too). What `proof.md` and the coding agents say about results is a claim, not evidence.
+You get `plan.md`, `proof.md`, the copy, and how to start the trial build (`trial` in the profile says it too). What `proof.md` and the coding agents say about results is a claim, not evidence.
 
 1. Run every scenario of the plan and of `## Added` on the trial build, as a user would. After repairs your task may name only some: run those, the others are `not seen` with the note "passed before". Look at each picture yourself. Something visible: enlarge edges, corners and joints, read the pixels across them,
    compare the states before and after, put the pointer on the outermost pixels. A strip, a jump or a dead edge is a finding, also when no scenario names it. Times: several runs, the worst one counts.

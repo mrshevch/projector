@@ -1,6 +1,6 @@
 ---
 name: release
-description: Prepares and publishes a release of TrueStart - audit of the whole project, every test, repairs, the same tests again, new version. Use when the user asks for a release, a new version, or to get the project ready for one. Not for a single feature or bug.
+description: Prepares and publishes a release of a project connected to Projector - audit of the whole project, every test, repairs, the same tests again, new version. Use when the user asks for a release, a new version, or to get the project ready for one. Not for a single feature or bug.
 ---
 
 # A release
@@ -13,12 +13,12 @@ The chat is named `release: <version>`, for example `release: 0.2.0`, not `feat:
 
 ## Before the plan: what is the state?
 
-1. **The version.** `CHANGELOG.md`, `Unreleased`, and the commits since the last tag. The rule for the number is in `projector:ship`. Nothing new there? Say so, and ask whether the audit is still wanted.
-2. `step.js start feature release-<0-2-0> --chat <id>` (no dots in the name), then `step.js work proto/before`: a copy of `origin/main` that needs no approval. All of the following
+1. **The version.** The changelog, `Unreleased`, and the commits since the last tag. The rule for the number is in `projector:ship`. Nothing new there? Say so, and ask whether the audit is still wanted.
+2. `step.js start feature release-<0-2-0> --chat <id>` (no dots in the name), then `step.js work proto/before`: a copy of the main branch that needs no approval. All of the following
    happens there and changes no code.
 3. **Audit:** the Skill tool, `ponytail:ponytail-audit`, for the whole project. Keep the report word for word in the feature's folder, `audit.md`.
-4. **Every test:** tests, linter and build as the project's guide names them, then every part of the manual checks, `docs/manual-checks/` or `docs/manual-checks.md`. The user asked for the
-   whole set by asking for a release. The result of each check goes into `tests-before.md`: passed, failed, or not checked and why. What only the installed program shows is not checked.
+4. **Every test:** the `checks` of the profile, then every part of the manual checks where `tests` in the profile says they lie. The user asked for the
+   whole set by asking for a release. The result of each check goes into `tests-before.md`: passed, failed, or not checked and why. What only the installed program or its host shows is not checked.
 
 ## The plan
 
@@ -32,7 +32,7 @@ The chat is named `release: <version>`, for example `release: 0.2.0`, not `feat:
 ## Repairs, then everything again
 
 As in `projector:work`, on the branch of `step.js work`. Nothing to repair? Skip it and go straight to `release/<version>`; the second round runs there, and
-ponytail ultra is started all the same: the number stands in `Cargo.toml`, which counts as code.
+ponytail ultra is started all the same: the number often stands in a file that counts as code, such as `Cargo.toml` or `package.json`.
 
 The second round begins when the last repair is in, because a repair can break what passed before. The checker does it: tell it to audit the whole project, not only the changed files, and to
 run every part of the manual checks. A new **Must fix** or a check that failed goes into `Added` and is repaired; other new findings you list for the user. An audit always finds something

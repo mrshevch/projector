@@ -6,7 +6,8 @@
 | `requirements.md` | What the user asked for | When the user asks for something else |
 | `decisions.md` | What the user chose, and what was rejected | A new choice is a new row |
 | `contract.md` | What the scripts check, and the formats they read | Together with the code |
-| `design-any-project.md` | What comes next: any project (part 2). Part 1 is replaced by the four gates | Until it is built, then `contract.md` is right |
+| `design-any-project.md` | Why there is a profile, the three states of a project, the merge without GitHub, how TrueStart moves over | No longer: `contract.md` says what is built |
+| `plan-any-project.md` | How that was built | No longer |
 | `plan-no-stubs.md` | The plan of its part 1, stopped by the user on 2026-12-22 | No longer |
 | `design-four-gates.md` | Why there are four gates instead of 21 steps, with the research | No longer: `contract.md` says what is built. Its "Measuring" is still to be done |
 | `plan-four-gates.md` | How they were built | No longer |

@@ -2,19 +2,56 @@
 // The command line of the coding agent. See docs/contract.md.
 const { spawnSync } = require('node:child_process');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const core = require('./core.js');
+const { FIELDS, draftOf, lacks, matches, profileOf, recordFile, writeWhole } = require('./profile.js');
 
-const USAGE = ['start <feature|bug> <name> --chat <id>', 'resume <folder name> --chat <id>', 'work [branch]', 'check', 'close [branch]', 'status',
+const USAGE = ['profile --chat <id>', 'start <feature|bug> <name> --chat <id>', 'resume <folder name> --chat <id>', 'work [branch]', 'check', 'close [branch]', 'status',
   'With several unfinished features each command needs --chat <id>.'];
 
 // Everything that is missing, one entry each.
 const fail = (...lines) => { throw Object.assign(Error('refused'), { lines }); };
 
 const COMMANDS = {
+  // Looks at the draft and tries its checks. The user approves it, the hook then takes over exactly what was tried here.
+  profile({ root, chat }) {
+    if (!chat) fail('profile needs --chat <id>: only this chat can then have it approved');
+    const tried = recordFile(root, 'tried.json');
+    fs.rmSync(tried, { force: true }); // what fails now is no longer the last one tried
+    const { hash, draft } = draftOf(root), wrong = lacks(draft);
+    if (wrong.length) fail(...wrong.map(w => `specs/project.json: ${w}`));
+    const refs = core.git(root, ['for-each-ref', '--format=%(refname)']).split('\n');
+    if (!refs.some(ref => ref.startsWith('refs/heads/'))) fail('there is no commit yet: a copy cannot be made from nothing. Propose the first one to the user');
+    const lost = [`refs/heads/${draft.main}`, ...(draft.remote === 'github' ? [`refs/remotes/origin/${draft.main}`] : [])].filter(ref => !refs.includes(ref));
+    if (lost.length) fail(...lost.map(ref => `the branch ${ref.replace(/^refs\/(heads|remotes)\//, '')} does not exist: "main" names the main branch, with "remote": "github" it is on origin too`));
+    exclude(root);
+
+    const f = chat.feature && core.feature(root, chat.feature.dir), dir = (f && core.copyOf(f)) ?? root;
+    // --branch: a first line that core.git may trim.
+    const loose = () => core.git(dir, ['status', '--branch', '--porcelain', '-z', '-uall', '--no-renames']).split('\0'), before = loose();
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'projector-')), fd = fs.openSync(path.join(tmp, 'log'), 'a+');
+    let results;
+    try { results = draft.checks.map(line => runCheck(line, dir, fd)); } finally {
+      fs.closeSync(fd);
+      fs.rmSync(tmp, { recursive: true, force: true });
+    }
+    const output = results.flatMap(({ failed, line, printed }) => [`${failed ? 'failed' : 'passed'}: ${line}`, ...printed.slice(-15)]);
+    if (results.some(r => r.failed)) fail(...output, 'Nothing can be approved until every check passes: repair the project, or the draft where it is wrong');
+    const files = core.git(dir, ['ls-files', '-z', '-c', '-o', '--exclude-standard']).split('\0');
+    const none = ['free', 'generated', 'beside', 'tests', 'documents'].flatMap(name => draft[name].filter(p => !files.some(file => matches([p], file))).map(p => `${name}: ${p}`));
+    const left = loose().filter(line => !before.includes(line)).map(line => line.slice(3));
+    writeWhole(tried, { t: new Date().toISOString(), hash, chat: chat.id });
+    return ['| Field | Value |', '|---|---|', ...Object.keys(FIELDS).map(name => `| ${name} | ${[draft[name]].flat().filter(Boolean).map(v => `\`${v}\``).join(', ') || '-'} |`), '',
+      `Tried in ${core.slash(dir)}`, ...output,
+      ...(none.length ? [`Noticed: no file fits ${none.join(', ')}`] : []),
+      ...(left.length ? [`Noticed: the checks left or changed files that git does not ignore, with them step.js check can never pass: ${left.join(', ')}`] : []),
+      'Show the user the table and what the checks printed, and name a check that ran no test. It holds when the user says "Утверждаю профиль" in this chat; a change of the draft has to be tried again.'];
+  },
+
   start({ root, plugin, chat, rest: [kind, name] }) {
     if (!chat) fail('start needs --chat <id>, it stands in the line under the user\'s message');
-    if (!/^(feature|bug)$/.test(kind) || !/^[a-z0-9][a-z0-9-]*$/.test(name ?? '')) fail(USAGE[0], 'name: lower-case Latin letters, digits, "-"');
+    if (!/^(feature|bug)$/.test(kind) || !/^[a-z0-9][a-z0-9-]*$/.test(name ?? '')) fail(USAGE[1], 'name: lower-case Latin letters, digits, "-"');
     const folder = `${new Date().toLocaleDateString('sv')}-${name}`, dir = path.join(core.featuresDir(root), folder);
     if (fs.existsSync(dir)) fail(`${folder} exists: resume it, or take another name`);
     const templates = path.join(plugin, 'skills', 'feature', 'templates');
@@ -53,10 +90,11 @@ const COMMANDS = {
     let again = known;
     if (known && core.git(root, ['branch', '--list', branch])) add(copy, branch);
     else {
-      core.git(root, ['fetch', '--quiet', 'origin', 'main']);
-      again = known && onGitHub(root, branch);
-      // --no-track: the branch must not push to main by itself.
-      add('--no-track', '-b', branch, copy, `origin/${again ? branch : 'main'}`);
+      const profile = profileOf(root), github = profile.remote === 'github';
+      if (github) core.git(root, ['fetch', '--quiet', 'origin', profile.main]);
+      again = known && github && onGitHub(root, branch);
+      // --no-track: the branch must not push to the main one by itself.
+      add('--no-track', '-b', branch, copy, again ? `origin/${branch}` : core.baseOf(profile));
     }
     core.record(f, { type: 'work', branch, dir, ...(again && { again }) });
     return [`Branch ${branch}${again ? ' is back' : ''}, copy: ${core.slash(copy)}`, ...saveHistory(plugin, f, 'work')];
@@ -64,21 +102,15 @@ const COMMANDS = {
 
   check({ plugin, f }) {
     const copy = core.copyOf(f) ?? fail('there is no copy: step.js work');
-    const log = path.join(f.dir, 'check.log');
+    const log = path.join(f.dir, 'check.log'), profile = profileOf(f.root);
     fs.writeFileSync(log, '');
-    const fd = fs.openSync(log, 'a');
+    const fd = fs.openSync(log, 'a+');
     try {
       const seen = core.changes(copy), told = core.tells(f, seen).map(t => `Noticed: ${t}`);
-      const missing = [...core.proven(f), ...core.unready(f, seen), ...personalData(copy, seen)];
-      for (const [program, ...args] of [...core.programs.checks, ...unitTests(copy)]) {
-        const line = [program, ...args].join(' ');
-        fs.writeSync(fd, `\n$ ${line}\n`);
-        const at = fs.fstatSync(fd).size;
-        const r = spawnSync(program, args, { cwd: copy, stdio: ['ignore', fd, fd], windowsHide: true });
-        const last = () => fs.readFileSync(log).subarray(at).toString().trimEnd().split(/\r?\n/).slice(-60);
-        if (r.error || r.status !== 0) missing.push([`failed: ${line}${r.error ? ` (${r.error.message})` : ''}`, ...last()].join('\n').trimEnd());
-      }
-      if (core.treeOf(copy) !== seen.tree) missing.push('files changed while the check ran, Cargo.lock for example: run it again');
+      const missing = [...core.proven(f), ...core.unready(f, seen), ...(profile.remote === 'github' ? personalData(copy, seen) : [])];
+      for (const { failed, line, printed } of profile.checks.map(line => runCheck(line, copy, fd))) if (failed) missing.push([`failed: ${line}`, ...printed.slice(-60)].join('\n').trimEnd());
+      if (core.treeOf(copy) !== seen.tree) missing.push('files changed while the check ran, one that a tool writes for example: run it again');
+      if (profileOf(f.root).t !== profile.t) missing.push('the profile was approved anew while the check ran: run it again');
       fs.writeSync(fd, `\n${missing.join('\n') || 'All checks have passed.'}\n`);
       if (missing.length) fail(...missing, ...told, `The whole output of the commands: ${core.slash(log)}`);
       core.record(f, { type: 'check', tree: seen.tree });
@@ -93,12 +125,12 @@ const COMMANDS = {
     const merged = !core.answered(f, q => core.named(q, f.name), 'закрыть');
     if (merged) onlyMerged(root, f, branch);
     core.record(f, { type: 'close', branch, merged });
-    return [`${merged ? `The pull request of ${branch} is merged` : 'The user gives it up'}, the feature is closed.`, ...saveHistory(plugin, f, 'close')];
+    return [`${merged ? `${branch} is merged` : 'The user gives it up'}, the feature is closed.`, ...saveHistory(plugin, f, 'close')];
   },
 
   status({ root, plugin, chat, f }) {
-    const copies = [...new Set(f.events.filter(e => e.type === 'work' && fs.existsSync(path.resolve(root, e.dir))).map(e => `Copy: ${core.slash(path.resolve(root, e.dir))}, branch ${e.branch}`))];
-    return [...core.planLacks(f), ...core.results(f).map(s => `${s.Id}, ${s.result}: ${s.Do}`), ...(copies.length ? copies : ['Copy: none']), core.standing(f, plugin, chat?.id)];
+    const { trial } = profileOf(root), copies = [...new Set(f.events.filter(e => e.type === 'work' && fs.existsSync(path.resolve(root, e.dir))).map(e => `Copy: ${core.slash(path.resolve(root, e.dir))}, branch ${e.branch}`))];
+    return [...core.planLacks(f), ...core.results(f).map(s => `${s.Id}, ${s.result}: ${s.Do}`), ...(copies.length ? copies : ['Copy: none']), ...(trial ? [`Trial build: ${trial}`] : []), core.standing(f, plugin, chat?.id)];
   },
 };
 
@@ -118,24 +150,42 @@ function onGitHub(root, branch) {
   try { core.git(root, ['fetch', '--quiet', 'origin', `+refs/heads/${branch}:refs/remotes/origin/${branch}`]); return true; } catch { return false; }
 }
 
-// Refuses unless the pull request of the branch is merged.
+// Refuses unless the branch is merged: GitHub says so of its pull request, without GitHub the main branch holds it.
 function onlyMerged(root, f, branch) {
   const no = why => fail(why, ...(own.size ? [`Its branches: ${[...own].join(', ')}. One of them: step.js close <branch>`] : []),
     `Given up: ask in the question dialog whether to close ${f.name}, with this name in the question. The answer "Закрыть" closes it as it is`);
   const own = new Set(f.events.filter(core.isWork).map(e => e.branch)), [gh, ...args] = core.programs.gh;
   if (!branch) no('there is no branch yet: step.js work');
   if (!own.has(branch)) no(`${branch} is no branch of this feature`);
+  const { remote, main } = profileOf(root);
+  if (remote === 'none') {
+    if (!core.git(root, ['branch', '--list', branch])) no(`the branch ${branch} is gone, so nobody can see whether ${main} holds it: close comes before it is deleted`);
+    const [tip, tree] = core.git(root, ['rev-parse', `refs/heads/${branch}`, `refs/heads/${branch}^{tree}`]).split('\n');
+    if (core.git(root, ['merge-base', tip, `refs/heads/${main}`]) !== tip) no(`${branch} is not in ${main}: git merge --ff-only ${branch}`);
+    if (!f.events.some(e => e.type === 'check' && e.tree === tree)) no(`No check has seen what ${branch} holds`);
+    return;
+  }
   const r = spawnSync(gh, [...args, 'pr', 'view', branch, '--json', 'state'], { cwd: root, encoding: 'utf8', windowsHide: true });
   if (r.error || r.status) no(`gh pr view ${branch}: ${r.error?.message ?? r.stderr.trim()}`);
   const { state } = JSON.parse(r.stdout);
   if (state !== 'MERGED') no(`the pull request of ${branch} is ${state}, not MERGED`);
 }
 
-// Cargo runs each tests/*.rs and tests/*/main.rs as a test of its own; `cargo test --lib` leaves them out.
-function unitTests(copy) {
-  const tests = path.join(copy, 'tests');
-  const any = fs.existsSync(tests) && fs.readdirSync(tests).some(n => n.endsWith('.rs') || fs.existsSync(path.join(tests, n, 'main.rs')));
-  return any ? [core.programs.tests] : [];
+// One command of the profile through the shell. What it prints goes to the open file `fd`.
+function runCheck(line, cwd, fd) {
+  fs.writeSync(fd, `\n$ ${line}\n`);
+  const at = fs.fstatSync(fd).size, r = spawnSync(line, { shell: true, cwd, stdio: ['ignore', fd, fd], windowsHide: true });
+  const text = Buffer.alloc(fs.fstatSync(fd).size - at);
+  fs.readSync(fd, text, 0, text.length, at);
+  return { failed: Boolean(r.error) || r.status !== 0, line, printed: [...(r.error ? [r.error.message] : []), ...text.toString().trimEnd().split(/\r?\n/)] };
+}
+
+// The project's own .gitignore stays the user's: what the workflow makes is ignored on this PC only.
+function exclude(root) {
+  const file = path.join(root, '.git', 'info', 'exclude'), text = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '', lines = text.split(/\r?\n/);
+  const more = ['/specs/features/', '/specs/project.json', '/.claude/worktrees/'].filter(line => !lines.includes(line));
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  if (more.length) fs.appendFileSync(file, `${text && !text.endsWith('\n') ? '\n' : ''}${more.join('\n')}\n`);
 }
 
 function personalData(copy, { from, tree }) {
@@ -144,9 +194,10 @@ function personalData(copy, { from, tree }) {
 }
 
 function saveHistory(plugin, f, command) {
-  const history = path.join(plugin, 'history.git');
+  const history = path.join(plugin, 'history', `${f.root.replace(/[:\\/]/g, '-')}.git`);
   const git = (...args) => core.git(f.root, [`--git-dir=${history}`, `--work-tree=${f.root}`, ...args]);
   try {
+    fs.mkdirSync(path.dirname(history), { recursive: true });
     if (!fs.existsSync(history)) git('init', '--quiet');
     git('add', '-f', '-A', ...['specs', 'TODOS.md'].filter(name => fs.existsSync(path.join(f.root, name))));
     git('commit', '--quiet', '-m', `${f.name}: ${command}`);
@@ -163,16 +214,18 @@ function run(argv, { cwd, plugin }) {
   try {
     if (!Object.hasOwn(COMMANDS, name ?? '')) fail(...USAGE);
     const root = core.findRoot(process.env.CLAUDE_PROJECT_DIR || cwd);
-    if (name !== 'start' && !fs.existsSync(core.featuresDir(root))) fail(`no project with features at ${core.slash(root)}: run this in the project's folder`);
+    if (root === null) fail(`no git at ${core.slash(cwd)}, and a project needs it: propose git init to the user, the skill projector:connect says how to begin`);
+    if (name !== 'profile' && !core.connected(root)) fail(`no project with features at ${core.slash(root)}: run this in the project's folder, or connect this one first with the skill projector:connect`);
+    if (!/^(profile|start)$/.test(name) && !fs.existsSync(core.featuresDir(root))) fail(`no project with features at ${core.slash(root)}: run this in the project's folder`);
     const chat = at >= 0 && core.chat(root, id);
-    const f = name === 'start' || name === 'resume' ? undefined : pick(root, chat, cwd, lost);
+    const f = /^(profile|start|resume)$/.test(name) ? undefined : pick(root, chat, cwd, lost);
     return { ok: true, lines: [...COMMANDS[name]({ root, plugin, chat, f, lost, rest }), ...lost] };
   } catch (e) {
     return { ok: false, lines: [...e.lines ?? [e.message], ...lost] };
   }
 }
 
-module.exports = { run, unitTests };
+module.exports = { run };
 
 if (require.main === module) {
   const { ok, lines } = run(process.argv.slice(2), { cwd: process.cwd(), plugin: path.join(__dirname, '..') });

@@ -1,6 +1,6 @@
 # Decisions about the skill and its locks
 
-All chosen by the user on 2026-12-22, D25 to D30 on 2026-12-23, D31 on 2026-12-25.
+All chosen by the user on 2026-12-22, D25 to D30 on 2026-12-23, D31 to D37 on 2026-12-25.
 
 | # | Question | Choice | Rejected |
 |---|---|---|---|
@@ -32,8 +32,16 @@ All chosen by the user on 2026-12-22, D25 to D30 on 2026-12-23, D31 on 2026-12-2
 | D29 | How the drawing becomes exact from the first build | A rule in the base skill, and what follows from it in `plan` (exactness as scenarios), `mockup` (states before and after, every line and arrow named in the question), `work` (pixels measured before anything is shown) and the checker. Asked for by the user on 2026-12-23 after `power-menu`: three flaws and a strip of 3 px were found by them, not by Claude, though the log already held the wrong height. The form is proposed by Claude | A lock: it cannot see whether a picture is exact. The rule only in `apple-design`, which is loaded for the mockup and not for the code |
 | D30 | When the user tries the program | Before the documents: the version of the copy is installed, the user checks it by hand, comments or confirms. Asked for by the user on 2026-12-23, after they had to stop `design-consistency` for it by hand. Proposed by Claude: the phrase "Принимаю", and `check` refuses until it was said about the very code of the program that is committed. The lock does not refuse to write documents earlier: it asks for proof, not for an order (D15) | Only after the merge, as before: every comment then cost a new `fix/` branch. A line in the skill alone |
 | D31 | How a problem is repaired | A fourth skill, `projector:fix`: the user alone says what is a problem, research outweighs the code, for every kind of bug. Asked for by the user on 2026-12-25: they saw only later that a field each for notes and to-dos is a problem, in a picture they had chosen; of 15 features of TrueStart one was started as a bug. Proposed by Claude: it runs as a `bug` through the four gates, its findings lie in `research.md`, `feature` sends every bug to it, and the locks do not change | Bugs as before, by the plan stage alone: there a bug was only something promised that does not happen. A lock that asks for `research.md`: it cannot see whether research is good |
+| D32 | How the plugin serves every project | A profile of each project, `specs/project.json`, approved by the user with "Утверждаю профиль" and kept by the hook in `.git/projector/`. The design is Claude's, approved as a whole | Guessing the commands each time; a copy of the plugin for each project; the record in `specs/features/`, which `git clean -xdf` deletes and with it, unnoticed, the locks |
+| D33 | A project with no code yet | It is connected without checks; the commit of the first code waits for a second approval with checks that work | The skeleton before connecting; approving untried commands |
+| D34 | "Принимаю" where nothing is installed | It accepts the code the copy holds at that moment | No phrase |
+| D35 | How TrueStart moves over | A switch while its chats rest; until its profile is approved it refuses | Its values in the code as a fallback |
+| D36 | Merge without GitHub | Local, `git merge --ff-only`, under the lock of `gh pr merge`; every other way to move the main branch is refused. Proposed by Claude and approved with the design | A squashed commit, which no check has seen |
+| D37 | Git | Required to connect a project. Said by the user | Projects without git |
 
 D12 to D14 belong to the stopped branch `feat/no-stubs`.
+
+D9 since 2026-12-25: one such git for each project, in `history/`.
 
 D2 and D9 were completed by the user the same day: everything lies in the folder `Projector`, which has its own git.
 

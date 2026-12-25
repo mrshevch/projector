@@ -8,9 +8,10 @@ const os = require('node:os');
 const path = require('node:path');
 const core = require('./core.js');
 const { handle } = require('./lock.js');
-const { run, unitTests } = require('./step.js');
+const { run } = require('./step.js');
 
 const REAL_PLUGIN = path.join(__dirname, '..');
+const EXAMPLE = JSON.parse(fs.readFileSync(path.join(REAL_PLUGIN, 'skills', 'connect', 'truestart.json'), 'utf8')), CHECKED = 'node -e "console.log(\'checked\')"';
 const CODER = { agent_id: 'a1', agent_type: 'projector:coder' }, OTHER = { agent_id: 'a9', agent_type: 'general-purpose' };
 let base, root, plugin, copy, count = 0;
 
@@ -23,6 +24,10 @@ const write = (dir, name, text) => {
   fs.mkdirSync(path.dirname(path.join(dir, name)), { recursive: true });
   fs.writeFileSync(path.join(dir, name), text);
 };
+
+// As the hook writes it from "Утверждаю профиль". Long ago, so that every check of a test is newer.
+const connect = (dir, profile, t = '2020-01-01T00:00:00.000Z') => write(dir, '.git/projector/profile.json', JSON.stringify({ t, hash: 'x', profile }));
+const setChecks = (...checks) => connect(root, { ...EXAMPLE, checks });
 
 before(() => {
   base = fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), 'projector test-'));
@@ -42,7 +47,7 @@ before(() => {
   sh(root, 'add', '-A');
   sh(root, 'commit', '-q', '-m', 'first');
   sh(root, 'push', '-q', 'origin', 'main');
-  core.programs.checks = [[process.execPath, '-e', 'console.log("checked")']];
+  setChecks(CHECKED);
   core.programs.gh = ['no-such-program'];
 });
 after(() => fs.rmSync(base, { recursive: true, force: true, maxRetries: 5 }));
@@ -94,6 +99,7 @@ function prototype() {
 }
 // As if no skill had been loaded.
 const unload = () => { const log = path.join(f.dir, 'events.jsonl'); fs.writeFileSync(log, fs.readFileSync(log, 'utf8').split('\n').filter(l => !l.includes('"type":"skill"')).join('\n')); reload(); };
+const history = () => path.join(plugin, 'history', `${root.replace(/[:\\/]/g, '-')}.git`);
 const events = type => core.readEvents(path.join(f.dir, 'events.jsonl')).filter(e => e.type === type);
 const chatEvents = type => core.chat(root, chat).events.filter(e => e.type === type);
 
@@ -166,7 +172,7 @@ test('paths: slashes, /c/, dots, letter case', () => {
   for (const p of [file, slash, `/${slash[0].toLowerCase()}${slash.slice(2)}`, slash.toUpperCase(), `${root}/docs/../src/app.rs`, 'src\\app.rs', './src/app.rs'])
     assert.equal(core.product(root, core.toPath(root, p))?.toLowerCase(), 'src/app.rs', p);
   assert.equal(core.product(root, path.join(root, '.claude/worktrees/x/Cargo.toml')), 'Cargo.toml');
-  for (const p of ['src/AGENTS.md', 'src/AGENT.md', 'docs/a.md', 'src', '../src/app.rs', '.claude/worktrees/x/docs/src/a.rs', 'target/build.rs'])
+  for (const p of ['src/AGENTS.md', 'src/AGENT.md', 'docs/a.md', '../src/app.rs', '.claude/worktrees/x/docs/src/a.rs'])
     assert.equal(core.product(root, core.toPath(root, p)), null, p);
 });
 
@@ -174,7 +180,7 @@ test('the root is found from a folder, a worktree and CLAUDE_PROJECT_DIR', () =>
   open(); work();
   assert.equal(core.findRoot(path.join(root, 'src')), root);
   assert.equal(core.findRoot(path.join(copy, 'src')), root);
-  assert.throws(() => core.findRoot(base), /no git repository/);
+  assert.equal(core.findRoot(base), null);
 });
 
 // ---- PreToolUse: always
@@ -715,9 +721,9 @@ test('start, resume, status, private history', () => {
   open('bug');
   assert.deepEqual(fs.readdirSync(f.dir).sort(), ['events.jsonl', 'plan.md', 'proof.md']);
   assert.equal(fs.readFileSync(path.join(f.dir, 'plan.md'), 'utf8'), fs.readFileSync(path.join(plugin, 'skills/feature/templates/plan.bug.md'), 'utf8'));
-  const history = path.join(plugin, 'history.git'), saved = what => assert.equal(sh(root, `--git-dir=${history}`, 'log', '-1', '--format=%s'), `${f.name}: ${what}`);
+  const saved = what => assert.equal(sh(root, `--git-dir=${history()}`, 'log', '-1', '--format=%s'), `${f.name}: ${what}`);
   saved('start');
-  assert.match(sh(root, `--git-dir=${history}`, 'ls-files'), /TODOS\.md[^]*events\.jsonl/);
+  assert.match(sh(root, `--git-dir=${history()}`, 'ls-files'), /TODOS\.md[^]*events\.jsonl/);
   const status = () => { const r = go('status'); assert.ok(r.ok, r.lines.join('\n')); return r.lines.join('\n'); };
   assert.match(status(), /placeholder[^]*Copy: none[^]*not approved.*projector:plan/);
 
@@ -811,19 +817,10 @@ test('work brings a removed copy back', () => {
   prototype(); const proto = path.join(root, '.claude/worktrees', `${f.name}-proto-${f.name}`); sh(root, 'worktree', 'remove', '--force', proto); prototype(); assert.ok(fs.existsSync(proto));
 });
 
-test('check also runs the unit tests in tests/, if there are any', () => {
-  const dir = path.join(base, 'cargo');
-  write(dir, 'tests/manual/run.py', 'x');
-  assert.deepEqual(unitTests(dir), []);
-  write(dir, 'tests/menu/main.rs', 'x');
-  assert.deepEqual(unitTests(dir), [['cargo', 'test', '--test', '*']]);
-
-  ready(); const log = () => fs.readFileSync(path.join(f.dir, 'check.log'), 'utf8'), real = core.programs.tests;
-  core.programs.tests = [process.execPath, '-e', 'console.log("unit " + "tests")'];
-  passes(); assert.doesNotMatch(log(), /^unit tests$/m);
-  write(copy, 'tests/x.rs', 'x\n'); write(copy, 'tests/AGENTS.md', 'x\n'); write(copy, 'tests/CLAUDE.md', '@AGENTS.md\n');
-  passes(); assert.match(log(), /^checked$[^]*^unit tests$/m);
-  core.programs.tests = real;
+test('check runs every command of the profile through the shell, in the copy', () => {
+  ready(); const log = () => fs.readFileSync(path.join(f.dir, 'check.log'), 'utf8');
+  setChecks(CHECKED, 'echo unit tests&& node -p "process.cwd()"'); passes();
+  assert.match(log(), /^checked$[^]*^unit tests\s*$/m); assert.ok(log().includes(copy)); setChecks(CHECKED);
 });
 
 // Everything `check` asks for.
@@ -851,7 +848,7 @@ test('check: failed command, personal data, the tree', () => {
   assert.match(passes(), /Noticed: .*README\.md/);
   assert.deepEqual(fs.readFileSync(index), real, 'the real index is untouched');
   assert.match(fs.readFileSync(path.join(f.dir, 'check.log'), 'utf8'), /checked/);
-  assert.equal(sh(root, `--git-dir=${path.join(plugin, 'history.git')}`, 'log', '-1', '--format=%s'), `${f.name}: check`);
+  assert.equal(sh(root, `--git-dir=${history()}`, 'log', '-1', '--format=%s'), `${f.name}: check`);
   sh(copy, 'add', '-A');
   assert.equal(events('check')[0].tree, sh(copy, 'write-tree'));
 
@@ -866,14 +863,14 @@ test('check: failed command, personal data, the tree', () => {
   sh(copy, 'commit', '-q', '--amend', '-m', 'clean');
   passes();
 
-  const before_ = events('check').length, [quiet] = core.programs.checks, node = code => [process.execPath, '-e', code];
-  core.programs.checks = [quiet, node('for (let i = 1; i <= 100; i++) console.log("line " + i); process.exit(1)'), ['no-such-program'], quiet];
-  const bad = refuses(/^failed: .*process\.exit/, /^failed: no-such-program \(.*\)$/); // and none of what the others printed
+  const before_ = events('check').length, node = code => `node -e "${code}"`;
+  setChecks(CHECKED, node("for (let i = 1; i <= 100; i++) console.log('line ' + i); process.exit(1)"), 'no-such-program', CHECKED);
+  const bad = refuses(/^failed: .*process\.exit/, /^failed: no-such-program\n./); // and none of what the others printed
   assert.match(bad, /^line 100$/m); assert.match(bad, /^line 41$/m); assert.doesNotMatch(bad, /^(line 40|checked)$/m);
   assert.match(bad, /Noticed: .*README\.md/, 'it also tells when it refuses');
-  core.programs.checks = [node('fs.writeFileSync("made.txt", "x")')];
+  setChecks(node("fs.writeFileSync('made.txt', 'x')"));
   refuses(/while the check ran/);
-  core.programs.checks = [quiet];
+  setChecks(CHECKED);
   assert.equal(events('check').length, before_);
 });
 
@@ -953,13 +950,11 @@ test('check: the user has tried and accepted the very code of the program', () =
   say('Устанавливай'); allowed(bash('./target/release/truestart.exe --install')); passes(); // the same code once more
   write(copy, 'docs/a.md', 'x\n'); write(copy, 'docs/AGENTS.md', 'x\n'); write(copy, 'docs/CLAUDE.md', '@AGENTS.md\n');
   write(copy, 'tests/x.rs', 'x\n'); write(copy, 'tests/AGENTS.md', 'x\n'); write(copy, 'tests/CLAUDE.md', '@AGENTS.md\n');
-  const real = core.programs.tests; core.programs.tests = core.programs.checks[0];
   passes(); // documents and tests change nothing the user could try
   write(copy, 'src/app.rs', 'fn opens_at_once() { /* repaired */ }\n'); refuses(not);
   say('Принимаю'); refuses(not); // the repair was never installed
   assert.match(accept(), /has accepted/); passes();
   fs.rmSync(path.join(copy, 'src/old.rs')); refuses(not); // deleted code counts
-  core.programs.tests = real;
   accepts = true; chat = 'without-feature-2'; assert.match(say('Принимаю').out, /no feature/);
 });
 
@@ -1029,7 +1024,7 @@ test('a new folder needs its guide, a touched one a true guide', () => {
   open(); work();
   const is = (bare, stale) => assert.deepEqual(core.guides(copy), { bare, stale });
   is([], []);
-  for (const name of ['CHANGELOG.md', 'README.md', 'Cargo.lock']) { write(copy, name, 'new\n'); write(copy, `src/${name}`, 'new\n'); }
+  for (const name of ['CHANGELOG.md', 'README.md', 'Cargo.lock']) { write(copy, name, 'new\n'); if (name !== 'Cargo.lock') write(copy, `src/${name}`, 'new\n'); }
   write(copy, 'src/CLAUDE.md', '@AGENTS.md\n'); is([], []);
   write(copy, 'src/app.rs', 'new\n'); is([], ['src']);
   write(copy, 'src/AGENTS.md', 'new\n'); is([], []);
@@ -1383,4 +1378,361 @@ test('close: a branch by its name, and a feature that is given up', () => {
   sh(root, 'worktree', 'remove', core.copyOf(f)); assert.match(go('work').lines[0], /is back/); assert.equal(core.isOpen(reload()), true, 'what was given up goes on');
   add({ type: 'close', branch: 'x' }); assert.match(say('x').out, /: merged and closed\./, 'an event from before');
   core.programs.gh = real;
+});
+
+// ---- Any project
+
+// A small project without GitHub. Its test lies beside the code.
+const NODE = { main: 'main', remote: 'none', free: ['docs/'], generated: [], beside: ['*.test.js'], tests: ['*.test.js'], checks: ['node src/cli.test.js'], documents: ['CHANGELOG.md'],
+  trial: 'node src/cli.js prints a greeting', start: ['node src/cli.js'], install: [], release: ['npm run deploy'] };
+const FILES = { 'src/cli.js': 'console.log("hello");\n', 'src/cli.test.js': 'console.log("1 test"); // old_test\n', 'CHANGELOG.md': 'x\n', '.gitignore': '/out/\n' };
+// Another project in place of True Start while `body` runs. Without `profile` it is not connected.
+function elsewhere(name, profile, files, body) {
+  const old = [root, chat, f, folder, copy];
+  try {
+    [root, chat] = [path.join(base, name), `chat-${++count}`];
+    sh(base, 'init', '-q', '-b', profile?.main ?? 'main', root);
+    for (const [file, text] of Object.entries(files)) write(root, file, text);
+    sh(root, 'add', '-A'); sh(root, 'commit', '-q', '--allow-empty', '-m', 'first');
+    if (profile) connect(root, profile);
+    body();
+  } finally { [root, chat, f, folder, copy] = old; }
+}
+const draft = (more, text = JSON.stringify({ ...NODE, ...more })) => write(root, 'specs/project.json', text);
+const record = name => path.join(root, '.git', 'projector', `${name}.json`);
+const tries = () => { const { ok, lines } = go('profile'); assert.ok(ok, lines.join('\n')); return lines.join('\n'); };
+const fails = (...args) => { const { ok, lines } = go(...args); assert.equal(ok, false); return lines.join('\n'); };
+const YES = 'Утверждаю профиль';
+
+test('no git: nothing is refused but the phrases and the plugin', () => {
+  const dir = path.join(base, 'no git'); fs.mkdirSync(dir);
+  const call = (hook_event_name, more) => handle({ hook_event_name, session_id: 'free', cwd: dir, ...more }, { plugin });
+  const run_ = command => call('PreToolUse', { tool_name: 'Bash', tool_input: { command } });
+  for (const c of ['ls', 'git init', 'npm install', 'git push origin main']) assert.deepEqual(run_(c), { code: 0, out: '', err: '' });
+  allowed(call('PreToolUse', { tool_name: 'Write', tool_input: { file_path: path.join(dir, 'src/a.js') } }));
+  for (const text of [YES, 'Принимаю']) refused(call('PreToolUse', { tool_name: 'SendMessage', tool_input: { message: text } }), /only the user/i);
+  refused(run_(`echo x > "${plugin.replace(/\\/g, '/')}/locks/lock.js"`), /locks/); refused(call('PreToolUse', { tool_name: 'Edit', tool_input: { file_path: path.join(plugin, 'x') } }), /locks/);
+  const { out } = call('SessionStart', { source: 'startup' });
+  assert.match(out, /not connected.*git.*projector:connect/); assert.match(out, /\bfree\b/); assert.doesNotMatch(out, /\n/);
+  assert.match(call('UserPromptSubmit', { prompt: YES }).out, /NOT approved.*git/); assert.equal(call('UserPromptSubmit', { prompt: 'Привет' }).out, '');
+  assert.match(run(['profile', '--chat', 'free'], { cwd: dir, plugin }).lines.join(), /git init/);
+  assert.deepEqual(fs.readdirSync(dir), []);
+});
+
+test('a project that is not connected: ordinary work is free, the record is not', () => {
+  elsewhere('свободный проект', null, FILES, () => {
+    for (const file_path of ['web/index.ts', 'src/index.ts', '.claude/settings.json']) allowed(tool('Write', { file_path: path.join(root, file_path) }));
+    for (const c of ['git commit -m x', 'git push origin main', 'git push', 'git reset --hard', 'gh release create v1', 'claude plugin list']) for (const who of [{}, CODER]) allowed(bash(c, who));
+    for (const args of [['start', 'feature', 'x'], ['status'], ['work']]) assert.match(fails(...args), /projector:connect/);
+    say('Привет'); say('Выпускай'); skill('ultra'); assert.equal(fs.existsSync(path.join(root, 'specs')), false, 'nothing is written');
+    for (const name of ['profile', 'tried']) {
+      refused(tool('Write', { file_path: record(name) }), /locks/); refused(bash(`echo {} >> .git/projector/${name}.json`), /locks/); refused(bash(`cd .git && echo {} > projector/${name}.json`), /locks/);
+    }
+    for (const c of ['cd .git && mkdir projector && cd projector && echo {} > profile.json', 'cd .git; rm -rf projector']) refused(bash(c), /locks/);
+    allowed(bash('cd .git && ls projector')); allowed(bash('mkdir projector'));
+    allowed(bash('cat .git/projector/profile.json'));
+    assert.match(handle({ hook_event_name: 'SessionStart', session_id: 'n', cwd: root, source: 'startup' }, { root, plugin }).out, /not connected.*projector:connect.*--chat n\b/);
+  });
+  const file_path = path.join(plugin, 'locks/core.js'), own = { session_id: 'own', cwd: plugin, hook_event_name: 'PreToolUse' };
+  sh(plugin, 'init', '-q');
+  try {
+    for (const [tool_name, tool_input] of [['Edit', { file_path }], ['Bash', { command: `rm "${file_path.replace(/\\/g, '/')}"` }]]) allowed(handle({ ...own, tool_name, tool_input }, { plugin }));
+    refused(handle({ ...own, tool_name: 'Write', tool_input: { file_path: path.join(plugin, '.git/projector/profile.json') } }, { plugin }), /locks/);
+  } finally { fs.rmSync(path.join(plugin, '.git'), { recursive: true, force: true }); }
+});
+
+test('profile: the form of the draft, git, the checks', () => {
+  elsewhere('form', null, FILES, () => {
+    assert.match(fails('profile'), /no draft.*project\.json/);
+    const no = (more, ...whys) => { draft(more); const text = fails('profile'); whys.forEach(why => assert.match(text, why)); assert.equal(fs.existsSync(record('tried')), false); };
+    draft({}, '{'); assert.match(fails('profile'), /project\.json.*JSON/); draft({}, '[]'); assert.match(fails('profile'), /object/);
+    no({ checks: undefined, topics: [] }, /"checks" is missing/, /no field "topics"/);
+    no({ free: 'docs/', trial: 5, start: [''], main: '' }, /free/, /trial/, /start/, /main/);
+    no({ remote: 'gitlab' }, /github.*none/); no({ checks: ['node a\nnode b'] }, /checks/);
+    for (const path_ of ['./docs/', '/docs/', 'docs\\', '../docs/', 'src/*.ts']) no({ free: [path_] }, /free/);
+    no({ main: 'master' }, /master/); no({ main: 'Main' }, /Main/); no({ remote: 'github' }, /origin\/main/);
+    no({ checks: ['node -e "console.log(\'printed\'); process.exit(3)"'] }, /^failed: node.*\n[^]*printed/m);
+
+    draft({}, `\uFEFF${JSON.stringify({ ...NODE, free: ['docs/', 'none/'], checks: ['node src/cli.test.js', 'node -e "fs.writeFileSync(\'left.txt\', \'x\')"'] })}`);
+    const text = tries(); tries();
+    for (const why of [/main \| `main`/, /1 test/, /Noticed: .*none\//, /Noticed: .*left\.txt/, /"Утверждаю профиль"/]) assert.match(text, why);
+    const exclude = fs.readFileSync(path.join(root, '.git/info/exclude'), 'utf8').split('\n');
+    for (const line of ['/specs/features/', '/specs/project.json', '/.claude/worktrees/']) assert.equal(exclude.filter(l => l === line).length, 1, line);
+    assert.equal(JSON.parse(fs.readFileSync(record('tried'), 'utf8')).chat, chat);
+    no({ checks: ['no-such-program'] }, /^failed: no-such-program/m); // and what was tried before no longer counts
+    assert.equal(run(['profile'], { cwd: root, plugin }).ok, false, 'without a chat');
+  });
+  const empty = path.join(base, 'no commit'); sh(base, 'init', '-q', empty); write(empty, 'specs/project.json', JSON.stringify(NODE));
+  assert.match(run(['profile', '--chat', 'x'], { cwd: empty, plugin }).lines.join('\n'), /no commit/);
+});
+
+test('"Утверждаю профиль" takes only what was tried last, in this very chat', () => {
+  elsewhere('approval', null, FILES, () => {
+    const no = why => { assert.match(say(YES).out, why); assert.match(say(YES).out, /NOT approved/); assert.equal(fs.existsSync(record('profile')), false); };
+    no(/profile --chat/); draft({}); no(/profile --chat/);
+    tries(); draft({ trial: 'another' }); no(/changed/); draft({}, '{'); no(/not valid JSON/);
+    const mine = chat; draft({}); chat = 'theirs'; tries(); chat = mine; no(/another chat/);
+    say(`${YES}, но сначала`); tries(); assert.equal(fs.existsSync(record('profile')), false);
+    assert.match(say(` ${YES.toUpperCase()}! `).out, /profile is approved[^]*start <feature\|bug>/);
+    const kept = () => require('./profile.js').profileOf(root);
+    assert.deepEqual(kept().release, ['npm run deploy']); assert.ok(kept().t);
+    draft({ release: [], main: 'other' }); assert.deepEqual(kept().release, ['npm run deploy']);
+    refused(bash('git push origin main'), /never/i); refused(bash('npm run deploy'), /Выпускай/); refused(tool('Write', { file_path: path.join(root, 'src/cli.js') }), /no feature/i);
+    refused(tool('Write', { file_path: record('profile') }), /locks/); refused(bash('rm -rf .git'), /locks/); refused(bash('mv .git x'), /locks/); refused(tool('PowerShell', { command: 'Remove-Item -Recurse .\\.git\\' }), /locks/);
+    allowed(bash('rm -rf out')); allowed(tool('Write', { file_path: path.join(root, 'specs/project.json') }));
+    open(); assert.equal(events('start').length, 1);
+  });
+});
+
+test('a damaged record, or features without a profile: refused with the reason, and there is a way out', () => {
+  elsewhere('damaged', NODE, FILES, () => {
+    open(); const file = path.join(root, 'src/cli.js'), good = fs.readFileSync(record('profile'), 'utf8'), { checks: _, ...less } = NODE; draft({});
+    const breaks = [['', /profile\.json/], ['{', /profile\.json/], ['null', /damaged/], [JSON.stringify({ t: '2020-01-01T00:00:00.000Z', hash: 'x', profile: less }), /"checks" is missing/], [JSON.stringify({ hash: 'x', profile: NODE }), /damaged/], [null, /features.*no approved profile/]];
+    for (const [text, why] of breaks) {
+      const break_ = () => text === null ? fs.rmSync(record('profile')) : fs.writeFileSync(record('profile'), text);
+      break_();
+      for (const r of [tool('Edit', { file_path: file }), bash('git commit -m x'), bash('ls > a'), tool('SendMessage', { message: 'x' })]) { refused(r, why); assert.match(r.err, /projector:connect.*"Сними замки"/s); }
+      allowed(bash('ls')); allowed(bash('git log -3 | head -1')); allowed(bash(`node "${plugin.replace(/\\/g, '/')}/locks/step.js" profile --chat ${chat}`));
+      allowed(tool('Write', { file_path: path.join(root, 'specs/project.json') })); refused(tool('SendMessage', { message: YES }), why);
+      assert.match(fails('status'), why); assert.match(say('Привет').out, why);
+      const stop = handle({ hook_event_name: 'SubagentStop', session_id: chat, cwd: root, agent_type: 'checker', last_assistant_message: 'x' }, { root, plugin }); assert.equal(stop.block, undefined);
+      tries(); assert.match(say(YES).out, /profile is approved/); allowed(bash('ls > a')); refused(tool('Edit', { file_path: file }), /outside/);
+      assert.equal(events('user').at(-1).text, 'Привет');
+    }
+    fs.writeFileSync(record('profile'), ''); say('Сними замки'); allowed(tool('Edit', { file_path: file })); allowed(bash('git commit -m x'));
+    for (const c of ['git push origin feat/x', 'git push origin main', 'git push --tags']) refused(bash(c), /never/i);
+    fs.writeFileSync(record('profile'), good);
+  });
+  elsewhere('leftover', null, { ...FILES, 'specs/features/chats/x.jsonl': '{"type":"unlock"}\n' }, () => allowed(tool('Edit', { file_path: path.join(root, 'src/cli.js') })));
+});
+
+test('everything is code but what the profile frees, what every project frees and what git ignores', () => {
+  const { matches } = require('./profile.js');
+  for (const [pattern, yes, no] of [['docs/', ['docs/a.txt', 'Docs/b/c.js'], ['docs', 'src/docs/a', 'docs2/a']], ['*.test.ts', ['a.test.ts', 'src/b/A.TEST.ts'], ['src/test.ts', 'a.test.tsx', 'atest.ts']], ['*_test.go', ['x/a_test.go'], ['a_test.go/x']],
+    ['test_*.py', ['x/test_a.py'], ['x/my_test_a.py']], ['Cargo.lock', ['cargo.lock'], ['src/Cargo.lock']]]) {
+    for (const rel of yes) assert.ok(matches([pattern], rel), `${pattern} ${rel}`); for (const rel of no) assert.ok(!matches([pattern], rel), `${pattern} ${rel}`);
+  }
+  for (const rel of ['web/x.ts', 'Makefile', '.github/x.yml', 'truestart.rc', 'specs/other.json', '.env']) assert.equal(core.product(root, path.join(root, rel)), rel);
+  for (const rel of ['docs/x.js', 'src/a.md', '.gitignore', 'src/.gitattributes', '.claude/x.js', 'specs/project.json', 'specs/features/x/mockups/a.html', 'license']) assert.equal(core.product(root, path.join(root, rel)), null, rel);
+  elsewhere('ignored', NODE, FILES, () => {
+    open(); work();
+    const edit = file_path => tool('Write', { file_path });
+    allowed(edit(path.join(root, 'out/a.js'))); allowed(edit(path.join(copy, 'out/a.js'))); allowed(edit(path.join(copy, 'OUT/a.js')));
+    refused(edit(path.join(copy, 'src/a.js')), /ponytail/); refused(edit(path.join(root, 'src/a.js')), /outside/); refused(edit(path.join(root, '.git/config')), /outside/);
+    fs.renameSync(path.join(copy, '.git'), path.join(copy, 'gone')); refused(edit(path.join(copy, 'src/a.js')), /ponytail/);
+    fs.renameSync(copy, `${copy}-x`); refused(edit(path.join(copy, 'src/a.js')), /outside/);
+  });
+});
+
+test('a command of the profile: program and words', () => {
+  const { hits } = require('./profile.js');
+  const hit = (pattern, line, isBash = true) => core.commandsOf(line, isBash, 'C:/x').some(c => hits([pattern], c));
+  for (const [pattern, line, isBash] of [['powershell scripts/install.ps1', 'powershell -File .\\scripts\\install.ps1', false], ['powershell scripts/install.ps1', 'powershell -Command "C:/a/scripts/install.ps1 -Force"'], ['node src/cli.js', 'node ./src/cli.js --x'],
+    ['node ./src/cli.js', 'cd x && node src/cli.js'], ['npm run deploy', 'npm run deploy -- --now'], ['truestart-setup*', './TrueStart-Setup-0.2.0.exe'], ['truestart --install', 'Start-Process truestart.exe -ArgumentList "--quiet","--install"', false],
+    ['truestart --install', "saps truestart '--quiet --install'", false], ['scripts/deploy.sh', 'bash -c "./scripts/deploy.sh"']]) assert.ok(hit(pattern, line, isBash), line);
+  for (const [pattern, line] of [['npm run deploy', 'npm run dev'], ['npm run deploy', 'npm run predeploy'], ['node src/cli.js', 'node src/cli.test.js'], ['truestart-setup*', 'ls truestart-setup.exe'], ['truestart', 'truestart-dev'], ['npm run deploy', 'echo npm run deploy']]) assert.ok(!hit(pattern, line), line);
+});
+
+// ---- The gates by a profile, without an installation and without GitHub
+
+const proofOf = name => `## Added\n\n| Id | Do | See | From |\n|---|---|---|---|\n\n## Proof\n\n| Id | Result | Evidence | Kept as |\n|---|---|---|---|\n| S1 | pass | evidence/a.txt | ${name} |\n| S2 | not checked | no time | - |\n`;
+// A feature with an approved plan, a copy with new code in it and the proof.
+function build(kept = 'greets') {
+  open(); put('plan.md', GOOD); work(); skill('ultra'); put('evidence/a.txt', 'x'); put('proof.md', proofOf(kept));
+  write(copy, 'src/cli.js', 'console.log("hello, world");\n'); write(copy, 'src/cli.test.js', 'console.log("2 tests"); // greets\n'); write(copy, 'CHANGELOG.md', 'new\n');
+}
+const checks = () => { const { ok, lines } = go('check'); assert.ok(ok, lines.join('\n')); reload(); };
+const lacksOnly = why => { const no = fails('check').split('\n').filter(l => !/^(Noticed|The whole output)/.test(l)); assert.equal(no.length, 1, no.join(' / ')); assert.match(no[0], why); };
+const save = (message = 'x') => { sh(copy, 'add', '-A'); sh(copy, 'commit', '-q', '-m', message); };
+const NOT_ACCEPTED = /not accepted this code.*(start|output)/;
+
+test('check by the profile: tests beside the code, documents, "Принимаю" without an installation', () => {
+  elsewhere('gates', NODE, FILES, () => {
+    open(); approve(); assert.match(say('Принимаю').out, /Nothing is accepted.*no copy/); assert.equal(events('approve').at(-1).what, 'plan');
+    work(); assert.match(say('Принимаю').out, /Nothing is accepted.*no code/);
+    build(); lacksOnly(NOT_ACCEPTED);
+    assert.match(say('Принимаю').out, /has accepted/); assert.equal(events('approve').at(-1).code, core.programCode(copy)); checks();
+    write(copy, 'src/more.test.js', '// more\n'); write(copy, 'CHANGELOG.md', 'by private@example.org\n'); checks(); // nothing is published
+    write(copy, 'src/cli.js', 'repaired\n'); lacksOnly(NOT_ACCEPTED); say('Принимаю'); checks();
+    sh(copy, 'checkout', '-q', 'CHANGELOG.md'); lacksOnly(/^CHANGELOG\.md/); write(copy, 'CHANGELOG.md', 'new\n');
+    put('proof.md', proofOf('old_test')); fs.writeFileSync(path.join(copy, 'src/cli.test.js'), FILES['src/cli.test.js']); lacksOnly(/new test.*\*\.test\.js/);
+    put('proof.md', proofOf('hidden')); write(copy, 'out/a.test.js', '// hidden\n'); assert.match(proven().join(), /hidden is not found in \*\.test\.js/);
+    write(copy, 'src/a.test.js', '// hidden\n'); assert.deepEqual(proven(), []); checks();
+
+    connect(root, { ...NODE, checks: [] }); lacksOnly(/profile has no checks/);
+    build(); connect(root, { ...NODE, checks: [] }); sh(copy, 'checkout', '-q', 'src'); put('proof.md', proofOf('old_test')); checks();
+    connect(root, { ...NODE, checks: ['node -e "fs.writeFileSync(process.env.RECORD, JSON.stringify({ ...JSON.parse(fs.readFileSync(process.env.RECORD)), t: new Date() }))"'] });
+    process.env.RECORD = record('profile'); try { lacksOnly(/approved anew/); } finally { delete process.env.RECORD; }
+  });
+});
+
+test('a check older than the profile counts for no commit and no merge', () => {
+  prove(); checked(); const commit = () => bash('git commit -m x', { cwd: copy }), later = t => connect(root, { ...EXAMPLE, checks: [CHECKED] }, t);
+  allowed(commit()); save(); const merge = `gh pr merge 5 --match-head-commit ${sh(copy, 'rev-parse', 'HEAD')}`; allowed(bash(merge));
+  try {
+    later(new Date(Date.now() + 1000).toISOString()); refused(commit(), /profile/); refused(bash(merge), /profile/);
+    later(new Date(Date.now() - 1).toISOString()); checked(); allowed(commit()); allowed(bash(merge));
+  } finally { setChecks(CHECKED); }
+});
+
+test('files a tool writes ask for no agent, no guide, and leave "Принимаю" alone', () => {
+  elsewhere('Пакет Unity', { ...NODE, generated: ['*.meta'], tests: ['Tests~/'], beside: ['Tests~/'], free: ['Documentation~/'], checks: ['node Tests~/run.js', 'echo 3 passed'], start: [], release: [] },
+    { 'Editor/Window.cs': 'class Window {}\n', 'Editor/Window.cs.meta': 'guid: 1\n', 'Tests~/run.js': '\n', 'Tests~/WindowTests.cs': '// Opens\n', 'CHANGELOG.md': 'x\n', '.gitignore': 'bin/\n' }, () => {
+      open(); put('plan.md', GOOD); work(); put('evidence/a.txt', 'x'); put('proof.md', proofOf('Opens'));
+      assert.equal(core.product(root, path.join(root, 'Editor/Window.cs')), 'Editor/Window.cs'); assert.equal(core.product(root, path.join(root, 'Documentation~/a.txt')), null);
+      write(copy, 'Editor/Window.cs.meta', 'guid: 2\n'); write(copy, 'Editor/Icons/a.png.meta', 'guid: 3\n'); write(copy, 'CHANGELOG.md', 'new\n'); checks();
+      write(copy, 'Editor/Window.cs', 'class Window { void Open() {} }\n'); write(copy, 'Tests~/WindowTests.cs', '// Opens, ClosesWithEsc\n'); put('proof.md', proofOf('ClosesWithEsc')); skill('ultra');
+      lacksOnly(NOT_ACCEPTED); say('Принимаю'); checks();
+      write(copy, 'Editor/Window.cs.meta', 'guid: 4\n'); write(copy, 'Tests~/WindowTests.cs', '// Opens, ClosesWithEsc, more\n'); checks();
+      write(copy, 'Editor/New.cs', 'class New {}\n'); lacksOnly(NOT_ACCEPTED);
+    });
+});
+
+// What moves main where it is checked out, and what does it anywhere.
+const HERE = ['git merge other', 'git merge --no-ff feat/x', 'git merge --continue', 'git reset other --', 'git reset src/cli.js', 'git rebase other', 'git reset --hard HEAD~1', 'git cherry-pick other', 'git revert HEAD', 'git pull', 'git am x.patch', 'git branch -m new', 'git update-ref HEAD other', 'git -c a=b reset other'];
+const ANYWHERE = ['git branch -f main other', 'git branch --force main', 'git branch -qf Main other', 'git branch -M other main', 'git branch -m main x', 'git branch -C other main', 'git branch -D main', 'git branch --delete x main', 'git checkout -B main', 'git checkout -qB main other',
+  'git switch -C main', 'git switch --force-create=main other', 'git worktree add -B main ../x', 'git update-ref refs/heads/main other', 'git update-ref -m why refs/heads/main other', 'git update-ref -d refs/heads/main', 'git update-ref --stdin', 'git symbolic-ref HEAD refs/heads/main',
+  'git fetch . other:main', 'git fetch . "+refs/heads/*:refs/heads/*"', 'git pull . other:refs/heads/main', 'git rebase other main', 'git rebase --root main', 'B=main; git branch -f "$B" other', 'git branch -D "$B"'];
+const SAME_LINE = ['git switch main && git reset --hard other', 'git checkout main; git merge other', 'git switch - && git merge other', 'git worktree add ../w main && git -C ../w reset --hard other', 'git worktree add "../main" && git -C "../main" merge other', 'bash -c "git switch main && git merge other"'];
+const FREE = ['git merge main', 'git rebase main', 'git rebase --onto main other', 'git reset --hard HEAD~1', 'git cherry-pick other', 'git revert HEAD', 'git branch -f other main', 'git branch -M other third', 'git branch -C main third', 'git branch -D other', 'git branch --merged main', 'git branch --format=x main',
+  'git checkout -B other main', 'git switch -C other main', 'git switch main', 'git worktree add -B other ../x main', 'git update-ref refs/heads/other refs/heads/main', 'git symbolic-ref HEAD', 'git fetch origin main', 'git fetch origin "refs/heads/*:refs/remotes/origin/*"',
+  'git checkout main -- src/cli.js && git reset other', 'git switch -c third main && git reset --soft HEAD~1', 'git log main', 'git stash'];
+
+test('without GitHub: from the local main branch to the merge and close', () => {
+  elsewhere('local', NODE, FILES, () => {
+    write(root, 'src/late.js', 'x\n'); sh(root, 'add', '-A'); sh(root, 'commit', '-q', '-m', 'second'); sh(root, 'branch', 'other', 'HEAD~1');
+    build(); const own = `feat/${f.name}`, merge = `git merge --ff-only ${own}`, at = { cwd: copy }, only = /git merge --ff-only/;
+    assert.equal(sh(copy, 'rev-parse', 'HEAD'), sh(root, 'rev-parse', 'main'));
+    assert.match(fails('close'), /No check has seen/i); assert.match(go('status').lines.join('\n'), /^Trial build: node src\/cli\.js prints/m);
+    say('Принимаю'); refused(bash(merge), /check/); checks(); refused(bash(merge), /check/); // not committed yet
+    allowed(bash('git commit -m x', at)); save(); assert.match(fails('close'), new RegExp(`not in main.*${merge}`));
+
+    for (const c of [merge, `git merge ${own} --ff-only`, `git -C "${root}" merge --ff-only ${own}`, `cd "${root.replace(/\\/g, '/')}" && ${merge} 2>&1 | tail -3`]) allowed(bash(c));
+    allowed(bash(`git -C "${root}" merge --ff-only ${own}`, at));
+    for (const c of ['git merge --ff-only other', `git merge ${own}`, `git merge --ff-only --no-ff ${own}`, `git merge --ff-only ${own} other`, `git switch main && ${merge}`, `echo x > a; rm b; ${merge}`, `git -C "${copy}" commit -m y && ${merge}`]) refused(bash(c), only);
+    unload(); refused(bash(merge), /projector:ship/); loads(...STAGES); skill('ultra');
+    put('proof.md', proofOf('greets').replace('S1 | pass', 'S1 | fail')); refused(bash(merge), /S1/); put('proof.md', proofOf('greets')); allowed(bash(merge));
+    connect(root, NODE, new Date(Date.now() + 1000).toISOString()); refused(bash(merge), /profile/); connect(root, NODE);
+
+    for (const c of [...HERE, ...ANYWHERE, ...SAME_LINE]) refused(bash(c), only);
+    for (const c of [...ANYWHERE, ...SAME_LINE]) refused(bash(c, at), only);
+    for (const c of [...HERE, ...FREE]) allowed(bash(c, at));
+    for (const c of [`git -C "${root}" reset --hard other`, `cd "${root.replace(/\\/g, '/')}" && git reset --hard other`, `git --git-dir="${root}/.git" merge other`, `GIT_DIR="${root}/.git" git reset --soft other`, 'git -C ../nowhere reset --hard x']) refused(bash(c, at), only);
+    allowed(bash(`git -C "${path.join(base, 'gates')}" reset --hard HEAD`)); allowed(bash(`git -C "${path.join(base, 'gates')}" branch -D main`));
+    refused(bash(merge, CODER), /chat/); refused(bash('git branch -f main other', CODER), only);
+    refused(bash('git push origin main'), /never/i);
+    sh(root, 'tag', 'main', 'other'); refused(bash('git reset --hard other'), only); sh(root, 'tag', '-d', 'main');
+    const mine = chat; chat = 'nobody'; refused(bash(merge), /No feature/); refused(bash('git reset --hard other'), only); chat = mine;
+
+    sh(root, 'switch', '-q', 'other'); allowed(bash('git reset --hard HEAD~1')); sh(copy, 'switch', '-q', 'main');
+    for (const c of [...HERE, merge]) refused(bash(c, at), only);
+    write(copy, 'src/cli.js', fs.readFileSync(path.join(copy, 'src/cli.js'))); checked(); refused(bash('git commit -m x', at), only);
+    sh(copy, 'switch', '-q', own); sh(root, 'switch', '-q', 'main');
+
+    sh(root, 'merge', '-q', '--ff-only', own); assert.match(go('close').lines.join('\n'), /merged/); assert.deepEqual(events('close').map(e => [e.branch, e.merged]), [[own, true]]);
+    sh(root, 'worktree', 'remove', '--force', copy); allowed(bash(`git branch -d ${own}`)); sh(root, 'branch', '-d', own); assert.match(fails('close'), /gone|no branch/);
+    build(); write(copy, 'src/cli.js', 'never checked\n'); save('unseen'); sh(root, 'merge', '-q', '--ff-only', `feat/${f.name}`); assert.match(fails('close'), /No check has seen/i);
+    say('Сними замки'); for (const c of [...HERE, ...ANYWHERE]) allowed(bash(c));
+  });
+});
+
+test('with GitHub the local main branch is as free as before', () => {
+  open(); for (const c of [...HERE, ...ANYWHERE, ...SAME_LINE, 'git merge --ff-only x']) allowed(bash(c));
+});
+
+test('the main branch has another name', () => {
+  elsewhere('named', { ...NODE, main: 'release/main' }, FILES, () => {
+    build(); say('Принимаю'); checks(); save(); const merge = `git merge --ff-only feat/${f.name}`;
+    allowed(bash(merge)); refused(bash('git reset --hard x'), /release\/main/); refused(bash('git branch -f release/main x'), /release\/main/); allowed(bash('git branch -f main x'));
+    for (const c of ['git push origin release/main', 'git push origin x:refs/heads/release/main']) refused(bash(c), /never.*release\/main/i);
+    sh(root, 'merge', '-q', '--ff-only', `feat/${f.name}`); assert.ok(go('close').ok);
+  });
+  elsewhere('master', { ...NODE, main: 'master', remote: 'github' }, FILES, () => {
+    sh(base, 'init', '-q', '--bare', 'master.git'); sh(root, 'remote', 'add', 'origin', path.join(base, 'master.git')); sh(root, 'push', '-q', 'origin', 'master');
+    build(); say('Принимаю'); checks(); save(); allowed(bash(`git push origin feat/${f.name}`)); refused(bash('git push origin master'), /never.*master/i);
+    write(copy, 'CHANGELOG.md', 'by private@example.org\n'); lacksOnly(/personal data/);
+  });
+});
+
+test('each project has a private history of its own', () => {
+  open(); const log = () => sh(root, `--git-dir=${history()}`, 'log', '-1', '--name-status', '--format='), files = () => sh(root, `--git-dir=${history()}`, 'ls-files'), first = f.name;
+  elsewhere('Второй проект', NODE, FILES, () => { open(); assert.match(files(), new RegExp(f.name)); assert.doesNotMatch(files(), new RegExp(`${first}/`)); assert.doesNotMatch(log(), /^D/m); });
+  open(); assert.match(files(), new RegExp(`${first}/`)); assert.doesNotMatch(log(), /^D/m);
+});
+
+test('an empty new project: connected without checks, the first code waits for a second approval', () => {
+  elsewhere('empty', null, {}, () => {
+    const connects = () => { tries(); assert.match(say(YES).out, /profile is approved/); };
+    draft({ checks: [], free: [], tests: [], beside: [], documents: [], start: [], release: [], trial: '' }); connects();
+    open(); put('plan.md', GOOD); work(); skill('ultra'); put('evidence/a.txt', 'x'); put('proof.md', proofOf('greets'));
+    for (const [name, text] of Object.entries({ ...FILES, 'src/cli.test.js': '// greets\n', 'AGENTS.md': 'x\n', 'CLAUDE.md': '@AGENTS.md\n', 'src/AGENTS.md': 'x\n', 'src/CLAUDE.md': '@AGENTS.md\n' })) write(copy, name, text);
+    say('Принимаю'); assert.match(fails('check'), /profile has no checks/); refused(bash('git commit -m x', { cwd: copy }), /check|proven/);
+    draft({}); assert.match(tries(), /Tried in .*worktrees/); assert.match(say(YES).out, /profile is approved/);
+    say('Принимаю'); checks(); allowed(bash('git commit -m x', { cwd: copy })); save(); allowed(bash(`git merge --ff-only feat/${f.name}`));
+  });
+});
+
+// ---- What a review got past, or was stopped by
+
+test('an entry of start, install and release that could never match is refused, checks stay free lines', () => {
+  const { hits, lacks } = require('./profile.js');
+  for (const entry of ['NODE_ENV=production npm run deploy', 'cd web && npm run ship', 'powershell -File "scripts/my release.ps1"', '"C:/Program Files/X/deploy.exe" --prod', 'sudo ./install.sh', '/usr/bin/sudo ./install.sh', 'env A=1 x', 'time x', 'timeout 5 x',
+    'deploy $TARGET', 'a; b', 'a | b', 'a > b', '(a)', '`a`', '-x', 'Start-Process a.exe', 'de*ploy', 'npm run dep*', './', '#x'])
+    for (const name of ['start', 'install', 'release']) assert.match(lacks({ ...NODE, [name]: [entry] }).join(), new RegExp(`^"${name}" .*program.*plain words.*sudo`), entry);
+  const good = ['npm run deploy', './install.sh', 'scripts\\deploy.cmd --prod', 'truestart-setup*', 'make deploy ENV=prod', 'cmd /c deploy.bat', 'powershell -File scripts/install.ps1', 'npm run ship -- --now', 'docker compose up'];
+  assert.deepEqual(lacks({ ...NODE, start: good, checks: ['cd web && A="1 2" npm test'] }), []); assert.deepEqual(lacks(EXAMPLE), []);
+  for (const entry of good) assert.ok(core.commandsOf(entry.replace(/\\/g, '/'), true, 'C:/x').some(c => hits([entry], c)), entry);
+});
+
+test('a command of the profile: what is only mentioned, "=" and "--"', () => {
+  const { hits } = require('./profile.js');
+  const times = (pattern, line, isBash = true) => core.commandsOf(line, isBash, 'C:/x').filter(c => hits([pattern], c)).length;
+  const sh_ = 'bash scripts/deploy.sh', ps = 'powershell scripts/install.ps1';
+  for (const [pattern, line, isBash] of [['truestart --install', 'truestart.exe --install=quiet'], ['truestart --install', 'Start-Process truestart.exe -ArgumentList "--install=quiet"', false], ['cargo run --install', 'cargo run -- --install'], ['npm run ship -- now', 'npm run ship -- now'],
+    ['node src/cli.js', 'node -- src/cli.js'], [sh_, 'bash scripts/deploy.sh now'], [sh_, "bash -lc './scripts/deploy.sh now'"], [sh_, "bash -c 'cd x && scripts/deploy.sh now' _"], [sh_, "bash -ec 'scripts/deploy.sh now'"], [sh_, "bash -c 'bash scripts/deploy.sh'"],
+    [ps, 'powershell -Command "& C:/a/scripts/install.ps1 -Force"'], [ps, 'powershell "scripts/install.ps1 -Force"'], [ps, 'powershell -Com "scripts/install.ps1 -Force"'], [ps, 'powershell -ExecutionPolicy Bypass -File scripts/install.ps1']]) assert.equal(times(pattern, line, isBash), 1, line);
+  for (const [pattern, line] of [['truestart --install', 'truestart --installed'], ['npm run deploy', 'npm run test -- deploy'], ['cargo r', 'cargo bench -- r'], [sh_, "bash -lc 'cat scripts/deploy.sh'"], ['bash deploy.sh', "bash -lc 'cat scripts/deploy.sh'"], [ps, 'powershell -Command "Get-Content scripts/install.ps1"'],
+    [sh_, "bash -c 'node scripts/deploy.sh.js'"]]) assert.equal(times(pattern, line), 0, line);
+});
+
+test('"Принимаю" with a broken profile accepts nothing and says why', () => {
+  elsewhere('broken accept', NODE, FILES, () => {
+    build(); fs.writeFileSync(record('profile'), '{');
+    for (let i = 0; i < 2; i++) { const { code, out } = say('Принимаю'); assert.equal(code, 0); assert.match(out, /profile\.json cannot be read.*projector:connect/); assert.match(out, /Nothing is accepted/); assert.doesNotMatch(out, /The lock is broken/); say('Сними замки'); }
+    assert.equal(events('approve').filter(e => e.what === 'result').length, 0);
+  });
+});
+
+test('without GitHub: other repositories, submodules and what moves nothing are free', () => {
+  elsewhere('around', NODE, FILES, () => {
+    sh(base, 'init', '-q', 'module'); write(path.join(base, 'module'), 'm.js', 'x\n'); sh(path.join(base, 'module'), 'add', '-A'); sh(path.join(base, 'module'), 'commit', '-q', '-m', 'm');
+    sh(root, '-c', 'protocol.file.allow=always', 'submodule', '--quiet', 'add', path.join(base, 'module'), 'vendor'); sh(root, 'commit', '-q', '-m', 'module'); sh(root, 'branch', 'other', 'HEAD~1');
+    build(); const only = /git merge --ff-only/, at = { cwd: copy }, z = `${base.replace(/\\/g, '/')}/z`;
+    for (const c of [`mkdir "${z}" && cd "${z}" && git init && git commit -m x`, `git clone . "${z}" && git -C "${z}" reset --hard HEAD~1`, 'git -C vendor reset --hard HEAD~1', 'cd vendor && git branch -f main x', 'git -C vendor commit -m x',
+      'git merge --abort', 'git reset', 'git reset -q', 'git reset --hard', 'git reset --hard HEAD', 'git reset HEAD src/cli.js', 'git reset -- src/cli.js', 'git reset other -- src/cli.js']) allowed(bash(c));
+    allowed(bash('git checkout main src/cli.js && git reset --hard HEAD~1', at)); refused(bash('git checkout main && git reset --hard HEAD~1', at), only);
+    for (const c of ['git -C "$X" reset --hard HEAD~1', `git -C "${z}/$X" reset --hard HEAD~1`, 'git -C nowhere reset --hard HEAD~1', `git worktree add "${z}" main && git -C "${z}" reset --hard HEAD~1`, `git worktree add "${z}" other && git -C "${z}" branch -f main other`, 'git reset --hard other', 'git reset --hard other --'])
+      refused(bash(c), only);
+    assert.equal(fs.existsSync(z), false);
+  });
+});
+
+test('names of the locks end where a path ends, and a commit message is no path', () => {
+  const step = `${plugin.replace(/\\/g, '/')}/locks/step.js`;
+  open(); for (const c of ['rm -r ../projector-assets/x', 'mkdir ../projector-ui', 'touch src/projector/profile.json', 'echo x > src/projector/tried.json', 'rm ../projector.old/x']) allowed(bash(c));
+  for (const c of ['rm -r ../projector', 'rm -r ../projector/', 'rm "../Projector"/x', 'rm ../projector./x', 'rm ../projector;ls', 'rm -r ../projector*', 'rm .claude/settings.local.json', 'touch .git/projector/x', 'cd .git && echo x > projector/profile.json', 'cd .git/hooks; echo x > ../projector/profile.json', `rm "${step}"`]) refused(bash(c), /locks/);
+  elsewhere('messages', null, FILES, () => {
+    const heredoc = (body, before_ = '') => `${before_}git add -A && git commit -m "$(cat <<'EOF'\n${body}\nEOF\n)"`;
+    for (const c of ['git commit -m "docs: what .git/projector/profile.json holds"', "git commit -am '.git/projector/tried.json'", heredoc('docs: x\n\n.git/projector holds the record'), 'touch src/projector/profile.json']) allowed(bash(c));
+    for (const c of ['git commit -m ".git/projector" > .git/projector/profile.json', 'git commit -m ".git/projector/profile.json"; rm .git/projector/profile.json', 'rm -r .git/projector; git commit -m x', 'rm -r .git/projector; git commit -m j', 'git commit -m "$(rm -r .git/projector)"', "bash -c 'rm -r .git/projector'; git commit -m 'rm -r .git/projector'",
+      heredoc('x', 'rm -r .git/projector; '), heredoc('x\nEOF\nrm -r .git/projector\ncat <<\'EOF\''), `bash -c "${heredoc('x; rm -r .git/projector')}"`, 'echo "$(cat <<\'EOF\'\nx\nEOF\n)" > .git/projector/profile.json', 'cd .git && git commit -m x > projector/profile.json']) refused(bash(c), /locks/);
+  });
+});
+
+test('profile names the files a check left by their whole name, and no others', () => {
+  elsewhere('left', null, FILES, () => {
+    write(root, 'CHANGELOG.md', 'changed before\n'); draft({ checks: ['node -e "fs.writeFileSync(\'a.txt\', \'x\')"'] });
+    assert.match(tries(), /can never pass: a\.txt$/m); draft({ checks: ['node -e "fs.writeFileSync(\'.gitignore\', \'\')"'] }); sh(root, 'checkout', '-q', 'CHANGELOG.md');
+    assert.match(tries(), /can never pass: \.gitignore$/m);
+  });
 });

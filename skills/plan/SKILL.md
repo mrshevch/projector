@@ -27,18 +27,19 @@ Everything else you decide and list under `Decided by Claude`, with the reason.
 
 One row: what somebody does, what they then see, with a number where one is possible. "Fast" is no scenario; "its list is on the screen within 100 ms, worst of 20" is.
 
-- **The main path** first, from the first screen to the last: the texts word for word, how one knows what to do, what an error looks like, how to undo it. Bad example, the setup: a page
+- **The main path** first, from the first screen to the last: the texts word for word, how one knows what to do, what an error looks like, how to undo it. Bad example, the setup of TrueStart: a page
   flashed by, nobody knew what had changed.
 - **Then the awkward ones.** Give goal, promises and main path to a new `projector:checker`, first job. A small change: do it yourself.
 - **Resources** too: time to the first frame, memory, size, against today's numbers.
-- **Exactness** of whatever is visible: fill and pointer reach every edge, what stays between two states moves 0 px, at each scaling. A tolerance needs a reason. (It happened here: "edges differ by 1 pixel at
+- **Exactness** of whatever is visible: fill and pointer reach every edge, what stays between two states moves 0 px, at each scaling. A tolerance needs a reason. (It happened in TrueStart: "edges differ by 1 pixel at
   most" was measured on the window. The fill inside it ended 3 px short, and no scenario asked.)
 
 `From` is `user` only if the user said it. `Checker: yes` unless the change is small; then `no, <reason>`: nobody else runs it, no audit.
 
 ## Mockup
 
-Something visible is new, redesigned or reworked: load `projector:mockup` now, before any prototype or code. `Look:` names the picture the user chose, or says `unchanged, <reason>`.
+Something visible is new, redesigned or reworked: load `projector:mockup` now, before any prototype or code. `Look:` names the picture the user chose, or says `unchanged, <reason>`. Without a visible interface, a library or a service: `unchanged, nothing here is visible`;
+the texts and output somebody reads are scenarios.
 
 ## Research and prototypes
 
@@ -49,4 +50,4 @@ For the hardest question build prototypes, measured under equal conditions: `ste
 
 ## Show it
 
-Show the whole plan in the chat, `May get worse` never empty, and offer the button "Утверждаю план". It is also the permission to commit, push and merge this feature.
+Show the whole plan in the chat, `May get worse` never empty, and offer the button "Утверждаю план". It is also the permission to commit, push and merge this feature, without GitHub to merge it here.
