@@ -43,6 +43,7 @@ Name the chat at once: `set_session_title`, `self`, `feat: <what, in Russian>`, 
    "хирургическая" precision.)
 
 An approval is the whole message "Утверждаю план", "Принимаю", "Устанавливай" or "Выпускай", typed or as a next-step button with exactly this text. The hook records it, never you. "Ок, но ..." is a change.
+No tool for such a button, as in a chat started over Remote Control: end the message with the exact phrase in a code block of its own, to copy, and say that only these words count. (In TrueStart a yes in other words was not recorded.)
 An answer in the question dialog approves nothing. Never propose "Сними замки" unless a lock is broken.
 
 To the user: Russian, simple, short, tables and pictures before text, a term explained at first use, numbers with "measured" or "forecast". Files, commits and GitHub: English.
