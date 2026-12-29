@@ -1123,7 +1123,7 @@ const PROOF = `## Added
 |---|---|---|---|
 | S1 | pass | \`evidence/a.txt\` | tests::opens_at_once, MT-7 |
 | S2 | not checked | only the installed program shows it | - |
-| S3 | pass | evidence/a.txt | MT-7 |
+| S3 | pass | evidence/a.txt | tests::opens_at_once |
 `;
 // A feature whose plan is approved, with a copy in which PROOF holds.
 function prove(kind, plan = GOOD) {
@@ -1258,8 +1258,8 @@ test('the proof lacks a single thing', () => {
   lacks('`evidence/a.txt`', 'evidence', /S1.*evidence/);
   lacks('`evidence/a.txt`', '../../../TODOS.md', /TODOS/);
   lacks('only the installed program shows it', '', /S2.*Evidence/);
-  lacks('evidence/a.txt | MT-7', 'evidence/a.txt | -', /S3.*Kept as/);
-  lacks('evidence/a.txt | MT-7', 'evidence/a.txt | ', /S3.*Kept as/);
+  lacks('evidence/a.txt | tests::opens_at_once', 'evidence/a.txt | -', /S3.*Kept as/);
+  lacks('evidence/a.txt | tests::opens_at_once', 'evidence/a.txt | ', /S3.*Kept as/);
   lacks('MT-7 |\n| S2', 'MT-8 |\n| S2', /MT-8/);
   lacks('tests::opens_at_once', 'tests::opens', /opens /);
   const left = ['| S2 | not checked', '| S2 | left by user', /S2/];
@@ -1270,7 +1270,7 @@ test('the proof lacks a single thing', () => {
   answer('S2 again?', 'Доделать');
 
   put('proof.md', PROOF.replace(/\| S3 .*\n/g, '')); assert.deepEqual(proven(), [], 'nothing was added');
-  put('proof.md', PROOF);
+  put('proof.md', PROOF.replace('evidence/a.txt | tests::opens_at_once', 'evidence/a.txt | MT-7 (by hand: only the real key shows it)')); assert.deepEqual(proven(), []);
   fs.rmSync(path.join(copy, 'docs/manual-checks.md')); assert.equal(proven().length, 2, 'MT-7 twice'); assert.match(proven()[0], /MT-7/);
   write(copy, 'tests/manual/list.md', 'MT-7\n'); assert.deepEqual(proven(), []);
   fs.rmSync(path.join(copy, 'tests/manual/list.md')); write(copy, 'docs/manual-checks/list.md', 'MT-7\n'); assert.deepEqual(proven(), [], 'one file for each part');
@@ -1287,6 +1287,28 @@ test('the bug itself is kept as a test', () => {
   assert.deepEqual(proven(), []);
   put('proof.md', PROOF.replace('tests::opens_at_once, MT-7', '-'));
   assert.equal(proven().length, 1); assert.match(proven()[0], /S1.*Kept as/);
+  put('proof.md', PROOF.replace('tests::opens_at_once, MT-7', 'MT-7'));
+  assert.equal(proven().length, 1); assert.match(proven()[0], /^proof\.md: S1 is a bug: .*MT-7/);
+});
+
+test('a bug kept only as text needs the reason why only a person can check it', () => {
+  prove(); write(copy, 'tests/list.TXT', 'MT-9\n');
+  const row = { S1: 'tests::opens_at_once, MT-7', S2: 'only the installed program shows it | -', S3: 'evidence/a.txt | tests::opens_at_once' };
+  const kept = (id, cell, ...whys) => {
+    put('proof.md', PROOF.replace(row[id], row[id].replace(/[^|]*$/, () => ` ${cell}`)));
+    const m = proven(); assert.equal(m.length, whys.length, `${cell}: ${m.join(' / ')}`); whys.forEach((why, i) => assert.match(m[i], why));
+  };
+  const text = /^proof\.md: S3 is a bug: .*\.md or \.txt.*"MT-\d \(by hand: <reason>\)"$/, needs = /^proof\.md: S3 is a bug: "Kept as" needs/, lost = /^proof\.md: S3: MT-8 is not found/;
+  kept('S3', 'MT-7', text); kept('S3', 'MT-9', text); kept('S3', 'MT-7, MT-9', text);
+  kept('S3', 'MT-7 (by hand: only the real Win key shows it)'); kept('S3', '`MT-9` (By Hand: только глазами)');
+  kept('S3', 'MT-7 (by hand: )', text); kept('S3', 'MT-7 (by hand:)', text);
+  kept('S3', 'MT-7, tests::opens_at_once');
+  kept('S1', 'MT-7'); kept('S2', 'MT-7'); // ordinary scenarios
+
+  kept('S3', 'MT-7 (by hand: the real key (Win), nothing else), tests::opens_at_once');
+  kept('S3', 'MT-7 (by hand: the real key (Win), nothing else), tests::none', /S3: none is not found/);
+  kept('S3', '- (by hand: the real key (Win), opens_at_once)', needs); // a reason is no name
+  kept('S3', 'MT-8 (by hand: the real key (Win), nothing else)', lost); kept('S3', 'MT-8', lost); kept('S3', 'MT-7, MT-8', lost); // one fault, one message
 });
 
 test('the checker has reported, and what it saw failing is proven again', () => {
@@ -1327,7 +1349,7 @@ test('what check tells without refusing', () => {
     touch(path.join(copy, 'src/app.rs'), -10); touch(path.join(copy, 'README.md'), -10);
     is(...readme);
     assert.doesNotMatch(tells().join(), /README\.md/);
-    touch(path.join(f.dir, 'evidence/a.txt'), -20); is(/older.*S1, S3/, ...readme);
+    touch(path.join(f.dir, 'evidence/a.txt'), -20); is(/older.*S1, S3\. After repairs the scripts run whole.* Name the others in the pull request\.$/, ...readme);
     touch(path.join(f.dir, 'evidence/a.txt'), 0);
     add({ type: 'review', failed: [], unseen: ['S1', 'S2'] }); is(/^The checker has not seen: S1, S2\. Say so to the user and in the pull request\.$/, ...readme);
     add({ type: 'review', failed: [] }); is(...readme);
@@ -1336,6 +1358,9 @@ test('what check tells without refusing', () => {
     write(copy, 'README.ru.md', 'new\n'); touch(path.join(copy, 'README.ru.md'), -10); is();
     put('proof.md', checked.replace('| S2 | pass', '| S2 | not checked')); is(/not checked.*S2/);
     put('proof.md', checked.replace('evidence/b.txt | MT-7', 'evidence/b.txt | -')); is(/test.*S2/);
+    put('proof.md', checked.replace('evidence/b.txt | MT-7', 'evidence/b.txt | MT-7 (by hand: )')); is();
+    put('proof.md', checked.replace('evidence/b.txt | MT-7', 'evidence/b.txt | MT-7 (by hand: the real key (Win), nothing else), opens_at_once'));
+    is(/^Kept by hand, at least in part: S2\. No script runs that part\. Say so to the user and in the pull request\.$/);
   }
 });
 

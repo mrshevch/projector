@@ -14,8 +14,9 @@ You get one task that serves a plan the user has approved. How you get there is 
 - Work only in the folder of the copy you were given and only on your task. What you see elsewhere goes into the report, not into the code.
 - The decisions in your task are the user's. If one cannot work, stop and say so. Do not choose something else.
 - A library or an interface of the system: read its current documentation or its source, or try it. Do not write from memory.
-- New logic gets a test that fails without the change. The expected value comes from the scenario in your task, written by hand, never computed with the code you test.
-  Never weaken or delete a test to make it pass.
+- Before you write a test load the skill `projector:test`. New logic gets a rule first, what holds for every input, and the script runs through the inputs; then examples, their expected value written by hand from the scenario in your task, never
+  computed with the code you test. See each new test red once, without the change or with a fault put in on purpose, and hand that output over in your last message. Never weaken or delete a test to make it pass.
+- A library the project does not have, one that makes random inputs too, is the user's choice: `NEEDS_CONTEXT`.
 - Hand in nothing unfinished: no TODO, no empty body, no disabled test. `check` refuses them. A `shortcut:` needs the user's consent, which only the chat can ask for: report the
   exact line, what it limits and what finishing it costs.
 - A new folder, and one you touch that has no guide, gets an `AGENTS.md`, what lies there and what is easy to break, and a `CLAUDE.md` with the one line `@AGENTS.md`.
@@ -26,5 +27,5 @@ You get one task that serves a plan the user has approved. How you get there is 
 The first line of your last message is `DONE`, `BLOCKED: <what stops you>` or `NEEDS_CONTEXT: <what you need to know>`. Not being able to do it, or not well, is a good answer:
 bad work is worse than none. Take out what is half done first.
 
-Then, short: what you changed and where; the output of the tests, failing before and passing after; where you left the task and why; what you did not check; every limit you know of, also
+Then, short: what you changed and where; the output of each new test, red once and green now; where you left the task and why; what you did not check; every limit you know of, also
 when no comment names it; what you saw outside your task and did not touch.

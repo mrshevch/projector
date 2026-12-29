@@ -8,6 +8,7 @@
 - The hook knows the checker by its name, `checker` or `<something>:checker`, and reads the table `Id | Verdict | Evidence | Note` of its last message. The table stands in
   `checker.md`, in `locks/core.js` and in [docs/contract.md](../docs/contract.md): change all three. Do not rename it.
 - Whoever changes product code must first have started `ponytail:ponytail` with `ultra`; a lock checks it for each agent and for the chat. That is why it is the coder's first action.
+- Both load `projector:test` before they write, propose or judge a test. How tests are described stands there, not here.
 - An agent knows nothing of the chat that starts it. What holds for every task stands here; what belongs to one task is given with the task
   ([skills/work/SKILL.md](../skills/work/SKILL.md)).
 - The checker has Bash, so only its text keeps it from changing the project. Keep that sentence.

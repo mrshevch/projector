@@ -196,7 +196,7 @@ While a merge is under way the merge base is that of the merge about to be made,
 Then `check {tree}`: the tree id of all files as they are, through a temporary index, so that the real one is not touched.
 
 It also tells, passed or not, without refusing, in lines that begin with `Noticed:`: evidence older than the newest change of product code; scenarios the checker has not seen; files changed since the checker's report; READMEs in the root that have not changed (feature only); scenarios
-`not checked`; scenarios not kept as a test. "Older" compares the times of the files.
+`not checked`; scenarios not kept as a test; scenarios with a reason `(by hand: ...)` in `Kept as`, no script runs that part. "Older" compares the times of the files.
 
 ### Unfinished
 
@@ -256,7 +256,7 @@ Refused with a placeholder anywhere, or with words that stand in place of a deci
 | `## Proof` | Table `Id \| Result \| Evidence \| Kept as`: a row for each scenario and for nothing else |
 | `Result` | `pass`, `not checked` or `left by user`. `fail` is refused |
 | `Evidence` | Filled; for `pass` a file in the feature folder. For `left by user` the last question with the id was answered exactly "Оставить" |
-| `Kept as` | `-`, or names divided by commas; of `a::b` the last part. Each is found as a word in a file under `tests` of the copy that git lists. `From: bug`, and `S1` of a bug, need one |
+| `Kept as` | `-`, or names divided by commas; of `a::b` the last part. Each is found as a word in a file under `tests` of the copy that git lists. `From: bug`, and `S1` of a bug, need one that stands in a file which is not `.md` and not `.txt`, or a reason in the cell: `MT-7 (by hand: only the real Win key shows it)`. The reason is not empty, may hold commas and one level of brackets, and is never taken for a name; the name before it is looked for like the others. Not seen: whether anything runs the file in which a name stands, a comment in code is enough; whether the reason is true |
 | The checker | With `Checker: yes` there is a `review` event since the last work. A scenario it saw failing is `left by user`, or `pass` with evidence newer than the report |
 
 ### The report of the checker

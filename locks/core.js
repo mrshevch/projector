@@ -907,8 +907,11 @@ function report(f, text) {
 }
 
 const unreviewed = f => /^yes$/i.test(label(f, 'Checker')) && !latest(f, 'review');
+// Why only a person can check it, `MT-7 (by hand: the real key (Win), nothing else)`: commas and one level of brackets are part of the reason.
+const BY_HAND = /\(by hand:((?:[^()]|\([^()]*\))*)\)/gi;
+const byHand = row => [...row['Kept as'].matchAll(BY_HAND)].some(([, why]) => /\p{L}/u.test(why));
 // The names of the tests that keep a scenario, `tests::opens` as `opens`; "-" is none.
-const kept = row => row['Kept as'].split(',').map(name => name.split('::').pop().replace(/`/g, '').trim()).filter(name => /\w/.test(name));
+const kept = row => row['Kept as'].replace(BY_HAND, '').split(',').map(name => name.split('::').pop().replace(/`/g, '').trim()).filter(name => /\w/.test(name));
 const modified = file => fs.statSync(file).mtimeMs;
 
 // What keeps the plan from being proven. It runs in the hook, so it reads files and asks git once for their list.
@@ -918,10 +921,11 @@ function proven(f) {
   const table = rows(section(text, 'Proof'), PROOF, missing, { filled: ['Evidence', 'Kept as'] });
   const places = profileOf(f.root).tests;
   // Only what git lists: a name in node_modules keeps nothing.
-  const tests = copy && table.some(r => kept(r).length) && git(copy, ['ls-files', '-z', '-c', '-o', '--exclude-standard']).split('\0')
-    .filter(name => name && matches(places, name)).map(name => path.join(copy, name)).filter(file => fs.statSync(file, { throwIfNoEntry: false })?.isFile()).map(file => fs.readFileSync(file, 'utf8')).join('\n');
+  const files = !copy || !table.some(r => kept(r).length) ? [] : git(copy, ['ls-files', '-z', '-c', '-o', '--exclude-standard']).split('\0')
+    .filter(name => name && matches(places, name)).map(name => path.join(copy, name)).filter(file => fs.statSync(file, { throwIfNoEntry: false })?.isFile());
+  const [code, prose] = [false, true].map(is => files.filter(file => /\.(md|txt)$/i.test(file) === is).map(file => fs.readFileSync(file, 'utf8')).join('\n'));
   for (const r of table) {
-    const scenario = all.find(s => s.Id === r.Id), result = r.Result.toLowerCase(), file = ownFile(f, r.Evidence);
+    const scenario = all.find(s => s.Id === r.Id), result = r.Result.toLowerCase(), file = ownFile(f, r.Evidence), names = kept(r);
     if (!scenario) {
       missing.push(`"${r.Id}" is no scenario of plan.md or "## Added"`);
       continue;
@@ -932,8 +936,11 @@ function proven(f) {
     if (result === 'left by user' && !answered(f, q => named(q, r.Id), 'оставить')) missing.push(`only the user leaves ${r.Id}: ask in the question dialog with its id, the last answer is exactly "Оставить"`);
     if (review?.failed.includes(r.Id) && (result === 'not checked' || (result === 'pass' && file && modified(file) <= Date.parse(review.t))))
       missing.push(`${r.Id}: the checker saw it fail, it needs evidence newer than review.md`);
-    if (scenario.From.toLowerCase() === 'bug' && r['Kept as'] && !kept(r).length) missing.push(`${r.Id} is a bug: "Kept as" needs the test that keeps it`);
-    if (copy) missing.push(...kept(r).filter(name => !named(tests, name)).map(name => `${r.Id}: ${name} is not found in ${places.join(', ') || 'any place, the profile names none under "tests",'} of the copy`));
+    const bug = scenario.From.toLowerCase() === 'bug', lost = copy ? names.filter(name => !named(code, name) && !named(prose, name)) : [];
+    if (bug && r['Kept as'] && !names.length) missing.push(`${r.Id} is a bug: "Kept as" needs the test that keeps it`);
+    missing.push(...lost.map(name => `${r.Id}: ${name} is not found in ${places.join(', ') || 'any place, the profile names none under "tests",'} of the copy`));
+    if (bug && copy && names.length && !lost.length && !byHand(r) && !names.some(name => named(code, name)))
+      missing.push(`${r.Id} is a bug: only .md or .txt files hold ${names.join(', ')}, and nothing runs them. Keep it as a test that runs, or say why only a person can check it: "${names[0]} (by hand: <reason>)"`);
   }
   missing.push(...all.filter(s => !table.some(r => r.Id === s.Id)).map(s => `${s.Id} has no row in "## Proof"`));
   return [
@@ -982,12 +989,13 @@ function tells(f, seen) {
   const old = r => { const file = ownFile(f, r.Evidence); return file && modified(file) < code; };
   const readmes = f.kind === 'bug' ? [] : fs.readdirSync(copy).filter(name => /^readme.*\.md$/i.test(name) && !seen.files.includes(name));
   return [
-    ['The evidence is older than the code', ids(old), 'After repairs only what failed runs again. Name the others in the pull request.'],
+    ['The evidence is older than the code', ids(old), 'After repairs the scripts run whole, by hand and by eye only what failed runs again. Name the others in the pull request.'],
     ['The checker has not seen', review?.unseen ?? [], 'Say so to the user and in the pull request.'],
     ['Changed since the report of the checker', review ? seen.files.filter(name => time(name) > Date.parse(review.t)) : [], 'It has not seen this.'],
     ['Not changed', readmes, 'Right only if a reader of them learns nothing new.'],
     ['Result "not checked"', ids(r => r.Result.toLowerCase() === 'not checked'), 'Say so to the user and in the pull request.'],
     ['Not kept as a test', ids(r => !kept(r).length), 'Keep what somebody could break later.'],
+    ['Kept by hand, at least in part', ids(byHand), 'No script runs that part. Say so to the user and in the pull request.'],
   ].filter(([, names]) => names.length).map(([what, names, hint]) => `${what}: ${names.join(', ')}. ${hint}`);
 }
 

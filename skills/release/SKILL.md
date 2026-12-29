@@ -19,13 +19,16 @@ The chat is named `release: <version>`, for example `release: 0.2.0`, not `feat:
 3. **Audit:** the Skill tool, `ponytail:ponytail-audit`, for the whole project. Keep the report word for word in the feature's folder, `audit.md`.
 4. **Every test:** the `checks` of the profile, then every part of the manual checks where `tests` in the profile says they lie. The user asked for the
    whole set by asking for a release. The result of each check goes into `tests-before.md`: passed, failed, or not checked and why. What only the installed program or its host shows is not checked.
+5. **What `check` leaves out** because it takes long, as `projector:test` says: speed and memory against the last release, both built here and run in turns; more random inputs with new seeds, a seed that turns red is kept as an example. The first release has nothing to be compared with: keep its numbers.
+6. **The tests themselves:** faults put on purpose into the files changed since the last release, in a copy of its own, `step.js work proto/faults`, thrown away then. Which ones did no test notice? That is information for the plan, no lock asks for it. A tool for it is a dependency: ask once, without one put in a few by hand.
 
 ## The plan
 
-- **Must fix** and **Should fix** of the audit, and every test that failed: each a scenario, with the case that shows it. See it happen before you call it a bug.
+- **Must fix** and **Should fix** of the audit, every test that failed, and whatever got slower or grows: each a scenario, with the case that shows it. See it happen before you call it a bug.
 - **Nice to have** goes under `Will not be`, with its number in the audit. So does a repair that is riskier than the fault: say why.
 - A repair that changes what somebody sees, or is hard to undo, is a row in `Your decisions`.
-- **The second round is part of the plan:** one scenario for each part of the manual checks ("run it whole" - "as before or better, nothing new fails"), and one for the audit of the whole
+- A fault no test noticed: a new rule where the code matters, otherwise a line under `Will not be`.
+- **The second round is part of the plan:** one scenario for each part of the manual checks ("run it whole" - "as before or better, nothing new fails"), one for speed and memory against the last release ("not slower, nothing grows"), and one for the audit of the whole
   project ("no Must fix is left"). So the lock asks for their proof after the repairs.
 - `Checker: yes`. `Decided by Claude` names the version and says: "Works by `projector:release`". After a compaction that line brings you back here.
 

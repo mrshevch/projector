@@ -1,6 +1,7 @@
 # The workflow of a project
 
 Status: **frozen 2026-12-22, approved by the user** ("Замораживаем"). A change needs the user's word.
+Tests by rules and whole scripts in every `check` on their word on 2026-12-29 ("разрешаю изменить замороженный `docs/workflow.md`", then "Да, начинай"; D42 to D48 in `decisions.md`): marked **Now** below.
 Opened to every project on their word on 2026-12-25 ("Да", `design-any-project.md`, W1 to W8). Rewritten to four gates on their word on 2026-12-22 ("Утверждаю дизайн", `design-four-gates.md`, where the reasons are). The 21 steps it had before are in the git history.
 `*` marks what Claude proposed and the user approved with the whole; everything else comes from the user (`requirements.md`).
 
@@ -37,7 +38,7 @@ Before the approval every folder gets its `AGENTS.md` and `CLAUDE.md`, and what 
 
 - One page: goal (was, will be), what was promised before, scenarios, the user's decisions, what Claude decided, what may get worse, what will not be. For a bug also the cause, with proof.*
 - **Scenarios** say what somebody does and what they then see, with a number where one is possible.* The main path comes first: every screen, what the user understands, what happens on an error, how to undo it. Then the awkward cases,
-  proposed by an agent that did not plan the feature.*
+  proposed by an agent that did not plan the feature.* **Now:** before the main path stand the rules, what holds whatever somebody does; a script runs through states and inputs. For a bug `S1` stays the bug itself. `projector:test` says how.*
 - **The user decides** what can be seen or felt, is hard to undo, adds a dependency, makes something worse or goes against their word. Everything else Claude decides and lists with the reason; the user sees the list before approving.*
 - Research with a search on the web before every plan, its sources in the plan. Before a technical choice also for the least use of resources and the best speed, measured or called a forecast.* Prototypes in copies of their own, thrown away.*
 - What changes the look goes through a mockup stage before any code: pictures of every changed place, two or three different variants, a question of its own about the look; the same for visible changes after the approval of
@@ -56,9 +57,10 @@ Before the approval every folder gets its `AGENTS.md` and `CLAUDE.md`, and what 
 - The model runs a trial build: an isolated copy of the program with scripted input and pictures.* It belongs to the project. Mouse and keyboard are taken without a question, after one line of warning.*
 - What is visible is exact to the pixel from the first build on, measured before the user sees it. (Asked for by the user on 2026-12-23: "Точность отрисовки элементов должна быть хирургическая", and that the design is built exactly
   from the first minutes.) How it is measured is for the skill to say.*
-- A bug is a scenario that fails. It is seen failing before the repair and kept as a test. After three failed attempts Claude stops and asks.* Only the user leaves a bug open.*
+- A bug is a scenario that fails. It is seen failing before the repair and kept as a test. **Now:** as one that a script runs, with the rule that catches its like; as text alone only with the reason why nobody but a person can check it.* After three failed attempts Claude stops and asks.* Only the user leaves a bug open.*
 - A checker that did not write the code runs the scenarios and the audit (`ponytail-audit`). Not when the approved plan says `Checker: no`.*
 - After repairs only what failed runs again, not every scenario. (Asked for by the user on 2026-12-23: the whole takes too long.) `check` still runs the code tests, linter and build whole.*
+  **Now:** every `check` also runs all kept scripts for what is visible, not only those that failed. (Asked for by the user on 2026-12-29.) By hand, with real input and by eye still only what is new or failed. Speed and memory are measured where the plan touches them and before each release, never in `check`.*
 - The user tries the program before the documents are written: the new version is installed on their PC from the copy, they check it by hand and either leave comments, which are repaired, or confirm that the work goes on.
   (Asked for by the user on 2026-12-23.) They get the version the checker has seen. After repairs it is installed and tried again. The confirmation is the phrase "Принимаю"; a later change of the program's code needs it again. A change
   that does not touch the program, and a release branch, need none.* Where the profile names no installation, Claude starts the program or shows its output, and "Принимаю" accepts the code of the copy at that moment.

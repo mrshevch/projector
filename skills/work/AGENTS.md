@@ -4,5 +4,6 @@ This is about changing the skill. To work by it, read `SKILL.md`: it is the only
 
 - The lock wants it loaded in the chat before product code changes, also when an agent writes it, and before the commit.
 - "The user tries it" is the user's wish (D30 in `docs/decisions.md`). `check` asks for "Принимаю" about the installed code; that no document is written before it, only the skill says.
+- After repairs the scripts run whole, by hand and by eye only what failed: both are the user's words (C13, C18 in `docs/requirements.md`). How tests are described stands in [test/](../test/AGENTS.md); do not copy it here.
 - What holds for every stage skill (length, tone, examples, the frozen workflow) stands in [feature/](../feature/AGENTS.md).
 - `user-invocable: false` keeps it out of the user's `/` menu: a skill the user types is not seen by the lock. Claude can still load it.
