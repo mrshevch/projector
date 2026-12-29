@@ -1,5 +1,6 @@
 ---
 name: mockup
+effort: xhigh
 description: Mockup stage of projector:feature. Load it before the first picture, prototype or code of anything visible that is new, redesigned or reworked, also when the wish comes after the plan was approved.
 user-invocable: false
 ---

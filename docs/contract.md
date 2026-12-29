@@ -144,7 +144,7 @@ Matcher: `(^|:)checker$`. Reads the last message of the checker.
 - Phrases: the whole text, trimmed, without a final `.` or `!`, any case. "Утверждаю профиль", heard in every state: `tried.json` names this chat and the draft as it is now, whose form is right -> `profile.json`; otherwise nothing is written and the context says what is missing. "Утверждаю план": looks at the plan (below) and whether the chat has loaded `plan`; both right -> `approve` with the sha256 of `plan.md`; otherwise nothing is
   written and the context says what is missing. "Устанавливай" -> `approve install`. "Выпускай" -> `approve release`. "Принимаю" -> `approve result` in the feature; the context says whether an installed version is accepted by it. With an empty `install` it gets `code`, the program code of the copy now; without a copy or changed program code nothing is recorded, nor with a broken profile, and the context says why. "Сними замки" -> `unlock`.
 - Every other text: `user {text}` (first 5,000 characters), into the feature or, without one, into the file of the chat.
-- Prints where the feature stands (below). Without a feature: the chat id, that no feature is open, the command to start.
+- Prints where the feature stands (below) and, while it is open, to load the named skill again: the `effort` in its head ends with the turn (D39). Whether that was done no lock checks. Without a feature: the chat id, that no feature is open, the command to start.
 
 ### SessionStart
 

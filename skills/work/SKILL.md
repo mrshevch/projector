@@ -1,5 +1,6 @@
 ---
 name: work
+effort: medium
 description: Gate 2 of projector:feature, from the approved plan through the user's own check of the program to a passed check. Load it before the first change of code, and again when a repair begins. Not on its own.
 user-invocable: false
 ---

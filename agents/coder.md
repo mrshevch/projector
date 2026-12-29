@@ -1,5 +1,6 @@
 ---
 name: coder
+effort: medium
 description: Writes code for one task of an approved plan, in ponytail ultra. Give it the scenarios it serves word for word, the decisions that concern it, its files, and the folder of the feature's copy.
 tools: Skill, Read, Edit, Write, Grep, Glob, Bash, WebFetch, WebSearch
 ---

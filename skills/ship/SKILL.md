@@ -1,5 +1,6 @@
 ---
 name: ship
+effort: medium
 description: Gates 3 and 4 of projector:feature. Load it when check has passed, before the commit, the pull request or local merge, an installation or a release. Not on its own.
 user-invocable: false
 ---

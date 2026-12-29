@@ -39,6 +39,7 @@ All chosen by the user on 2026-12-22, D25 to D30 on 2026-12-23, D31 to D37 on 20
 | D36 | Merge without GitHub | Local, `git merge --ff-only`, under the lock of `gh pr merge`; every other way to move the main branch is refused. Proposed by Claude and approved with the design | A squashed commit, which no check has seen |
 | D37 | Git | Required to connect a project. Said by the user | Projects without git |
 | D38 | Guides and language of a project that existed before | `connect` writes the missing guides and translates before the profile is approved, `profile` names what is left; `check` asks for the guide of a touched folder too. Asked for by the user on 2026-12-26: in Referance `CLAUDE.md` came in Russian with the imported code, and no old folder had a guide. The form is proposed by Claude | `check` asking for every folder at once: it would stop each open feature. A lock on the language: files may quote Russian |
+| D39 | Effort of the stages | Extra (`xhigh`) until the plan is approved, `medium` from then on, as `effort` in the head of the skills and of the coder; the hook asks to load the skill again at every message, because Claude Code drops it at the end of the turn. The levels are the user's, 2026-12-29, the way is proposed by Claude. The gain is not measured | The level of the chat: it does not change by itself after the approval |
 
 D12 to D14 belong to the stopped branch `feat/no-stubs`.
 

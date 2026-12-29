@@ -6,4 +6,5 @@ Today it holds [feature/](feature/AGENTS.md), the base of the workflow, its four
 - Claude Code makes a skill of every folder here with a `SKILL.md`. The hook tells each new chat to load `projector:feature` by this
   name, so do not rename it.
 - A skill that the user starts a chat with (today `feature`, `fix` and `release`) names the chat `<prefix>: <description>` and says its prefix in its `SKILL.md` (D24).
+- `effort` in the head of a skill is the user's choice (D39): `xhigh` in `plan`, `mockup` and `fix`, `medium` in `work` and `ship`. It holds until the end of the turn, so the hook asks at every message to load the skill again. `CLAUDE_CODE_EFFORT_LEVEL` overrides it.
 - The stages are the user's choice (D28 in `docs/decisions.md`), so are `apple-design` (D22), `release` (D23), `fix` (D31) and `connect` (D32). Another skill needs their word.

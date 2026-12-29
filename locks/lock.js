@@ -93,7 +93,8 @@ const notConnected = ({ hook_event_name, session_id }, plugin) => hook_event_nam
 const hear = (chat, f, said) => f ? core.record(f, { type: 'user', ...said }) : core.recordChat(chat, { type: 'user', ...said });
 
 function standing({ plugin, chat, f }) {
-  return f ? core.standing(f, plugin, chat.id)
+  // Claude Code drops the effort of a skill at the end of the turn, only loading it again brings it back.
+  return f ? core.standing(f, plugin, chat.id) + (core.isOpen(f) ? '\nLoad this skill now, also if it was loaded before: its effort holds for one turn.' : '')
     : `No feature is open in this chat (id ${chat.id}). A feature or a bug starts with: node "${core.slash(plugin)}/locks/step.js" start <feature|bug> <short-name> --chat ${chat.id}`;
 }
 

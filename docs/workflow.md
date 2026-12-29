@@ -24,6 +24,7 @@ The gates come in this order. Inside a gate the model chooses the order, the dep
 5. Nothing outside the plan is added or repaired. Findings elsewhere are listed for the user.*
 6. This workflow replaces the S/M/L tiers and the superpowers process skills in this project.*
 7. Each stage has a skill of its own, `plan`, `mockup`, `work`, `ship`, always loaded when the stage begins: the lock asks for it. (Decided by the user on 2026-12-23, "4 подскилла".)
+8. Until the plan is approved Claude works with the effort Extra (`xhigh`), from then on with Medium. (Decided by the user on 2026-12-29.)
 
 ## Connecting, once
 

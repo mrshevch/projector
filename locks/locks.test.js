@@ -573,7 +573,7 @@ test('the line of context', () => {
   const slash = plugin.replace(/\\/g, '/');
   const { out } = say('x'.repeat(6000));
   assert.ok(out.includes(`Feature ${f.name}: the plan is not approved.`) && out.includes('Skill: projector:plan.'), out);
-  assert.match(out.split(`node "${slash}/locks/step.js" `)[1], new RegExp(`--chat ${chat}$`));
+  assert.match(out.split(`node "${slash}/locks/step.js" `)[1], new RegExp(`--chat ${chat}\nLoad this skill now, also if it was loaded before`));
   assert.equal(events('user').at(-1).text.length, 5000);
   chat = 'fresh';
   assert.ok(say('hello').out.includes(`start <feature|bug> <short-name> --chat fresh`));
@@ -752,7 +752,7 @@ test('where a feature stands', () => {
   add({ type: 'work', branch: 'proto/x', dir }); is(good, 'ship');
   add({ type: 'work', branch: 'release/0.2.0', dir }); is(good, 'ship');
   add({ type: 'close', branch: 'release/0.2.0' }); is('merged and closed. Something new gets a new chat', 'ship');
-  assert.equal(core.isOpen(f), false);
+  assert.equal(core.isOpen(f), false); assert.doesNotMatch(say('x').out, /Load this skill/);
   add({ type: 'work', branch: 'proto/y', dir }); assert.equal(core.isOpen(f), false);
   add({ type: 'work', branch: 'fix/later', dir }); assert.equal(core.isOpen(f), true); is(`${good}; no checker's report yet`, 'work');
   put('plan.md', GOOD); is('the plan is not approved', 'plan');

@@ -1,5 +1,6 @@
 ---
 name: plan
+effort: xhigh
 description: Gate 1 of projector:feature, the plan. Load it as soon as a feature or bug is started, and again whenever its plan has to change. Not on its own.
 user-invocable: false
 ---

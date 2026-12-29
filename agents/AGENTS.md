@@ -11,4 +11,5 @@
 - An agent knows nothing of the chat that starts it. What holds for every task stands here; what belongs to one task is given with the task
   ([skills/work/SKILL.md](../skills/work/SKILL.md)).
 - The checker has Bash, so only its text keeps it from changing the project. Keep that sentence.
+- `effort: medium` of the coder is the user's choice (D39). The checker has none: it takes the effort of the stage that starts it.
 - A new agent also needs a line in `.claude-plugin/plugin.json`, otherwise it is not loaded. `hooks`, `mcpServers` and `permissionMode` in its head are ignored in a plugin.

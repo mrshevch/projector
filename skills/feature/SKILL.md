@@ -22,7 +22,7 @@ No profile yet, or it is broken: load `projector:connect` first. The profile has
 ## Start
 
 A question gets no feature. Everything else: `node "<step.js>" start <feature|bug> <short-name> --chat <id>`; path and id stand under each message of the user.
-A bug is whatever the user calls a problem in something that exists, also when it was built as planned or is a matter of taste: load `projector:fix` as well, it says how a bug is researched. The line under each message names the skill of the stage: load it with the Skill tool at once, again after a compaction. Every chat loads its own; without it the lock refuses the approval, the first change of code, the commit. A second feature gets a new chat. One that is given up: a question with its name, answered exactly "Закрыть", then `close`.
+A bug is whatever the user calls a problem in something that exists, also when it was built as planned or is a matter of taste: load `projector:fix` as well, it says how a bug is researched. The line under each message names the skill of the stage: load it with the Skill tool first, at every message: it sets the effort, Extra (`xhigh`) before the plan is approved, `medium` after, and that ends with the turn. Every chat loads its own; without it the lock refuses the approval, the first change of code, the commit. A second feature gets a new chat. One that is given up: a question with its name, answered exactly "Закрыть", then `close`.
 
 Name the chat at once: `set_session_title`, `self`, `feat: <what, in Russian>`, for a bug `fix: <the problem as the user described it>`.
 

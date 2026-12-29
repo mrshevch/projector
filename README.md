@@ -82,7 +82,7 @@ Your own `CLAUDE.md` prescribes a way of working for all projects? Add a line to
 
 1. **Open a new chat in the folder of the project** and say what you want, in your own words. One chat takes one feature or one bug. A question gets an answer and starts nothing.
 2. **Answer the questions.** Usually three to five, about what you will see or feel, what is hard to undo, what gets worse. The rest Claude decides and lists for you.
-3. **Read the plan and approve it:** "Утверждаю план". This is also the permission to commit, push and merge this feature.
+3. **Read the plan and approve it:** "Утверждаю план". This is also the permission to commit, push and merge this feature. Until then Claude thinks with the effort Extra, afterwards with Medium; the level in the menu of the chat holds only until the skill is loaded.
 4. **Let it work.** Mouse and keyboard may move by themselves for a while; Claude says so before. You can write at any time: something new becomes one more scenario.
 5. **"Устанавливай"** puts the new version on your PC, before anything is documented or merged. Where nothing is installed, Claude starts it for you, tells you how to open it, or shows what it prints. You see each scenario with "passed" or "not checked", and what the checker found.
 6. **Try it yourself,** first what is marked "not checked": only a person can. Write what you do not like; it is repaired and you try again. **"Принимаю"** lets Claude go on: documents, commit, merge.

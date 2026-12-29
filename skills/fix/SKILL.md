@@ -1,5 +1,6 @@
 ---
 name: fix
+effort: xhigh
 description: Use when the user calls something that already exists in a project connected to Projector, its code, interface or site a problem - it does not work, looks wrong, is confusing, or they simply no longer like it, also when it was built exactly as planned. Triggers - "fix", "баг", "проблема", "не нравится", "не могу", "неудобно", "почему до сих пор". Not for something entirely new, not for plain questions.
 ---
 
