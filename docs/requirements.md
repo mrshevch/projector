@@ -93,7 +93,7 @@ invented facts, no skipped step. **[user]**
 - C15. What is visible is drawn with surgical precision, from the first minutes and not only after the user complains. **[user]** Said 2026-12-23, in the chat of `power-menu` and after it. How: exactness as scenarios, states drawn before and after,
   pixels measured before anything is shown (D29 in `decisions.md`). **[assumption]**
 - C16. Before the documents are updated the new version is installed, the user checks it by hand and leaves comments to repair or confirms that the work goes on. **[user]** Said 2026-12-23. The phrase "Принимаю", and that `check` asks for it: D30 in
-  `decisions.md`. **[assumption]**
+  `decisions.md`. **[assumption]** **Now:** a demo in place of the installation (C26).
 - C17. `ponytail` is named as a dependency and comes by itself when this plugin is installed. **[user]** Said 2026-12-24 (D40 in `decisions.md`). **Now:** Projector checks for it at the start of a chat and names the command. **[user]** Said 2026-12-29 (D41).
 - C18. Every `check` runs all kept scripts for what is visible, not only those that failed. **[user]** Said 2026-12-29 (D42 in `decisions.md`). Those that need no mouse, keyboard, foreign window or network; the others belong to the checker. **[assumption]**
 
@@ -106,6 +106,9 @@ C19 to C25 were proposed by Claude and accepted by the user on 2026-12-29 with t
 - C23. Speed and memory are measured where the plan touches them and before each release, not in `check`: it would become long and raise false alarms (D46). **[assumption]**
 - C24. The tests themselves are tried with faults put in on purpose, before a release, on the files that changed. Information for the plan, no lock (D47). **[assumption]**
 - C25. In projects already connected the new holds for new features and bugs. Old manual checks are turned into scripts when a change touches them (D48). **[assumption]**
+
+- C26. In place of the installation and the check by hand Claude shows a demo, everywhere; after it the user decides whether they accept. **[user]** Said 2026-12-29: while an application is not written as a whole, it is hard for them to test. What a demo is,
+  that "Принимаю" stays the phrase, and that an installation the user asks for still needs "Устанавливай": D49 in `decisions.md`. **[assumption]**
 
 - C12. Manual tests are divided into files, so that an agent does not read one big one. **[user]** (2026-12-22)
 - C9. Descriptions and scripts of manual tests are public in the repository; plans stay in `specs/`. **[user]** They are part of the
@@ -122,4 +125,4 @@ C19 to C25 were proposed by Claude and accepted by the user on 2026-12-29 with t
   green checks. The merge uses the noreply address. **[assumption]**
 - D3. A release is proposed and needs the user's approval. First number: only when the user says so; second: a new
   feature; third: fixes. **[user]**
-- D4. Before the release question the new version is offered for installation on the user's PC. **[assumption]** **Now:** it is installed before the documents (C16), again only if something was added since.
+- D4. Before the release question the new version is offered for installation on the user's PC. **[assumption]** **Now:** no installation is offered (C26).

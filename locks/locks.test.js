@@ -86,8 +86,6 @@ function work() {
   reload();
   copy = core.copyOf(f);
 }
-// The user has the version in the copy installed, tries it and accepts it.
-const accept = () => { say('Устанавливай'); allowed(bash('./target/release/truestart.exe --install')); return say('Принимаю').out; };
 // What `check` writes when it passes.
 const checked = (tree = core.treeOf(copy)) => { reload(); add({ type: 'check', tree }); };
 const post = (tool_name, tool_input, more) => handle({ hook_event_name: 'PostToolUse', session_id: chat, cwd: root, tool_name, tool_input, ...more }, { root, plugin });
@@ -848,7 +846,7 @@ function ready() {
 }
 // `check` with the code as it is accepted by the user; the test of the acceptance itself turns this off.
 let accepts = true;
-const check = () => { if (accepts) add({ type: 'install', code: core.programCode(copy) }, { type: 'approve', what: 'result' }); return go('check'); };
+const check = () => { if (accepts) add({ type: 'approve', what: 'result', code: core.programCode(copy) }); return go('check'); };
 const passes = () => { const { ok, lines } = check(); assert.ok(ok, lines.join('\n')); return lines.join('\n'); };
 // What it refuses, without what it only tells.
 const refuses = (...whys) => {
@@ -955,22 +953,23 @@ test('check: main has moved on and is being merged with a conflict', () => {
   fs.rmSync(path.join(copy, 'src/mine.rs')); sh(copy, 'add', '-A'); sh(copy, 'commit', '-q', '--no-edit'); passes();
 });
 
-test('check: the user has tried and accepted the very code of the program', () => {
+test('check: the user has accepted the very code of the program, whether it was installed or not', () => {
   prove(); skill('ultra'); write(copy, 'CHANGELOG.md', 'new\n'); put('proof.md', `${PROOF}\n## Guides\n\n- src: x\n- tests: x\n- docs: x\n`);
   const not = /user has not accepted this code/;
   accepts = false;
   refuses(not);
-  assert.match(say('Принимаю').out, /Nothing is accepted/); refuses(not);
+  assert.match(say('Принимаю').out, /has accepted the code the copy holds now\. Next/); passes(); // a demo, nothing was installed
+  write(copy, 'src/app.rs', 'fn opens_at_once() { /* commented on */ }\n'); refuses(not);
   say('Устанавливай'); allowed(bash('./target/release/truestart.exe --install')); refuses(not);
   say('Принимаю, но поправь отступ'); refuses(not);
-  assert.match(say('Принимаю').out, /has accepted/); passes();
+  assert.match(say('Принимаю').out, /has accepted the code the copy holds now\. Next/); passes();
   say('Устанавливай'); allowed(bash('./target/release/truestart.exe --install')); passes(); // the same code once more
   write(copy, 'docs/a.md', 'x\n'); write(copy, 'docs/AGENTS.md', 'x\n'); write(copy, 'docs/CLAUDE.md', '@AGENTS.md\n');
   write(copy, 'tests/x.rs', 'x\n'); write(copy, 'tests/AGENTS.md', 'x\n'); write(copy, 'tests/CLAUDE.md', '@AGENTS.md\n');
   passes(); // documents and tests change nothing the user could try
   write(copy, 'src/app.rs', 'fn opens_at_once() { /* repaired */ }\n'); refuses(not);
-  say('Принимаю'); refuses(not); // the repair was never installed
-  assert.match(accept(), /has accepted/); passes();
+  add({ type: 'install', code: core.programCode(copy) }, { type: 'approve', what: 'result' }); refuses(not); // as it was recorded before D49
+  assert.match(say('Принимаю').out, /has accepted/); passes();
   fs.rmSync(path.join(copy, 'src/old.rs')); refuses(not); // deleted code counts
   accepts = true; chat = 'without-feature-2'; assert.match(say('Принимаю').out, /no feature/);
 });
@@ -1594,9 +1593,9 @@ function build(kept = 'greets') {
 const checks = () => { const { ok, lines } = go('check'); assert.ok(ok, lines.join('\n')); reload(); };
 const lacksOnly = why => { const no = fails('check').split('\n').filter(l => !/^(Noticed|The whole output)/.test(l)); assert.equal(no.length, 1, no.join(' / ')); assert.match(no[0], why); };
 const save = (message = 'x') => { sh(copy, 'add', '-A'); sh(copy, 'commit', '-q', '-m', message); };
-const NOT_ACCEPTED = /not accepted this code.*(start|output)/;
+const NOT_ACCEPTED = /not accepted this code.*demo/;
 
-test('check by the profile: tests beside the code, documents, "Принимаю" without an installation', () => {
+test('check by the profile: tests beside the code, documents, "Принимаю"', () => {
   elsewhere('gates', NODE, FILES, () => {
     open(); approve(); assert.match(say('Принимаю').out, /Nothing is accepted.*no copy/); assert.equal(events('approve').at(-1).what, 'plan');
     work(); assert.match(say('Принимаю').out, /Nothing is accepted.*no code/);

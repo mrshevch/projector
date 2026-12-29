@@ -49,7 +49,7 @@ Every field is there, a list may be empty. [truestart.json](truestart.json) is t
 | `documents` | What every feature changes, usually `CHANGELOG.md` |
 | `trial` | How to start the program for a try, or how the user opens it: one or two sentences. Empty if there is no way yet |
 | `start` | Commands that start the program itself: agents may not use them |
-| `install` | Commands that put a new version where the user tries it. A deployment for others belongs under `release` |
+| `install` | Commands that put the program on the user's PC or take it away: they wait for "Устанавливай". A deployment for others belongs under `release` |
 | `release` | Commands that publish or deploy. Tags and `gh release` are known anyway |
 
 - A path that ends in `/` is a folder, `*.test.ts` is a file name in any folder, anything else is one file from the root.
@@ -62,7 +62,7 @@ Every field is there, a list may be empty. [truestart.json](truestart.json) is t
 
 Look at the output, not only at "passed": a command that ran no test passes too, and no lock sees that. Files the checks leave behind belong in `.gitignore`, otherwise `check` never passes.
 
-Show the user the table in Russian, in words a layman understands: what will be guarded, what stays free, which commands ran with which result and how many tests, how they will try a version, what is installed or published. Say what you were not sure of. Then offer the
+Show the user the table in Russian, in words a layman understands: what will be guarded, what stays free, which commands ran with which result and how many tests, what a demo of a version will show them, what is installed or published. Say what you were not sure of. Then offer the
 button "Утверждаю профиль". Any change of the draft after that has to be tried and shown again.
 
 ## A project without code

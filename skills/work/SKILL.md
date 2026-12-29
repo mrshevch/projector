@@ -1,7 +1,7 @@
 ---
 name: work
 effort: medium
-description: Gate 2 of projector:feature, from the approved plan through the user's own check of the program to a passed check. Load it before the first change of code, and again when a repair begins. Not on its own.
+description: Gate 2 of projector:feature, from the approved plan through the demo for the user to a passed check. Load it before the first change of code, and again when a repair begins. Not on its own.
 user-invocable: false
 ---
 
@@ -25,7 +25,7 @@ Use the trial build early and often: a copy of the program with scripted input, 
 - **Input only into your own windows.** The one function that sends it first checks the window in front, for a click the one under the pointer: the trial build's or the script's own, else it
   stops with an error. "Outside" is a window the script opened. No blind Esc. (It happened in TrueStart: one hit Claude's window and stopped the chat like the user.)
 - Log each input and result at once, with its time. After "interrupted by user" compare: if the script did it, say so and ask whether to go on.
-- What only the real program or its host shows (in TrueStart the real Win key, in a plugin the editor it runs in) is `not checked` until the user tries it.
+- What only the real program or its host shows (in TrueStart the real Win key, in a plugin the editor it runs in) is `not checked`, and the demo says so.
 - Numbers: the build of the main branch and the new one in turns, as `projector:test` says; median and worst also against the limit of the scenario. `step.js work proto/before` gives a copy of the main branch to build; has that moved on since your branch began, merge it into yours first, otherwise you see other people's changes.
 - A script that measured or compared something and caught a fault stays in the project's tests, not in `evidence/`: there nobody runs it again.
 
@@ -58,18 +58,19 @@ A bug needs one that a script runs; a line in a `.md` or `.txt` passes only with
 
 **After repairs the scripts run whole:** they need nobody, and a repair can break its neighbours. By hand, with real input and by eye only what failed, not every scenario again, and no new checker: the user waits too long. The other rows keep their evidence. After `work fix/<name>` a new checker is due: name the failed and new scenarios, the rest it reports as `not seen`, "passed before".
 
-## The user tries it
+## The demo
 
-Before any document is written the user tries the new version by hand. (It happened in TrueStart: in `design-consistency` they had to stop the work and ask for it.) Skip it only when the program itself has not changed.
+Before any document is written the user sees the new version at work and decides whether they accept it. (Asked for by the user in place of an installation: while a program is not whole, there is little to try by hand.) Skip it only when the program itself has not changed.
 
 1. First make it worth their time: code tests, linter and the checker are done, its findings repaired.
-2. **The profile names an installation:** offer it: what changes, how long the program is away, how to go back, and what to try, the `not checked` scenarios first. After "Устанавливай": the release build in the copy, the command once, then see that the
-   installed version is the built one and that it runs.
-   **It names none:** start the version of the copy for the user, or tell them how to open it (`trial`), or show its output; say what to try. Nothing in the copy changes from then until they have answered: "Принимаю" accepts the code the copy holds at that moment.
-3. Stop and wait, with the button "Принимаю". Do not go on with documents meanwhile.
-4. **Comments:** each one a row in `Added`, repaired as above. When all are in, offer the new version again the same way and say what to look at. As many rounds as they want.
-5. **"Принимаю"** holds for that code: a later change of the program, also from the main branch, needs it again. A new test, or a file the profile calls `generated` or `beside`, does not. What they confirmed becomes `pass`, with their words in a file of `evidence/`; what they did not
-   mention stays `not checked`.
+2. Show it in the chat: the main path from its first step to its last, then what else is new, with an error among it. For each step what was done and what is then seen, taken from the program in the copy as it is now: pictures in order, a recording,
+   or what it prints. Never a drawing, never a picture older than the code. Beneath it by name: every `not checked` scenario and what is not built yet. What only their own machine can show: say how to open it (`trial`).
+3. Stop and wait, with the button "Принимаю". Nothing in the copy changes until they have answered: the phrase accepts the code the copy holds at that moment, and no lock sees which code the demo showed.
+4. **Comments:** each one a row in `Added`, repaired as above. When all are in, show what has changed in a new demo. As many rounds as they want.
+5. **"Принимаю"** holds for that code: a later change of the program, also from the main branch, needs a demo and the phrase again. A new test, or a file the profile calls `generated` or `beside`, does not. What they tried themselves and confirmed becomes `pass`, with their words in a file of `evidence/`;
+   what the demo did not show stays `not checked`.
+
+Offer no installation. The user asks for one: `projector:ship`, "Installation".
 
 ## Documents, then `check`
 

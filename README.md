@@ -9,9 +9,9 @@ It works in any project that has git: any language, new or old, with GitHub or w
 | Gate | Opens with | What must be true |
 |---|---|---|
 | 1. Plan | You say **"Утверждаю план"** | The plan is complete: web research with links, scenarios, your decisions, what may get worse |
-| 2. Commit | You try the program and say **"Принимаю"**, then `step.js check` passes | Every scenario has a result with evidence; tests, linter and build pass; nothing is left unfinished |
+| 2. Commit | You see a demo and say **"Принимаю"**, then `step.js check` passes | Every scenario has a result with evidence; tests, linter and build pass; nothing is left unfinished |
 | 3. Merge | The pull request holds exactly what was checked; without GitHub a local merge of exactly that | The same proof. Never a direct or forced push to the main branch |
-| 4. Installation, release | You say **"Устанавливай"** or **"Выпускай"** | One approval for each installation and each release. A project that installs or publishes nothing has no such step |
+| 4. Release | You say **"Выпускай"** | One approval for each release. A project that publishes nothing has no such step |
 
 Between the gates Claude is free: it chooses the order, tries prototypes, writes code itself or with agents. The locks are hooks, so they hold even when Claude forgets a rule.
 
@@ -104,8 +104,8 @@ Your own `CLAUDE.md` prescribes a way of working for all projects? Add a line to
 2. **Answer the questions.** Usually three to five, about what you will see or feel, what is hard to undo, what gets worse. The rest Claude decides and lists for you.
 3. **Read the plan and approve it:** "Утверждаю план". This is also the permission to commit, push and merge this feature. Until then Claude thinks with the effort Extra, afterwards with Medium; the level in the menu of the chat holds only until the skill is loaded.
 4. **Let it work.** Mouse and keyboard may move by themselves for a while; Claude says so before. You can write at any time: something new becomes one more scenario.
-5. **"Устанавливай"** puts the new version on your PC, before anything is documented or merged. Where nothing is installed, Claude starts it for you, tells you how to open it, or shows what it prints. You see each scenario with "passed" or "not checked", and what the checker found.
-6. **Try it yourself,** first what is marked "not checked": only a person can. Write what you do not like; it is repaired and you try again. **"Принимаю"** lets Claude go on: documents, commit, merge.
+5. **Watch the demo.** Before anything is documented or merged Claude shows you the new version at work: pictures step by step, a recording, or what it prints. You install nothing. You also see what is "not checked" or not built yet, and what the checker found.
+6. **Decide.** Write what you do not like; it is repaired and shown again. **"Принимаю"** lets Claude go on: documents, commit, merge.
 7. **"Выпускай"** publishes a release.
 
 ### What you can say
@@ -116,8 +116,8 @@ A phrase counts only as the whole message, or as a button with exactly this text
 |---|---|
 | "Утверждаю профиль" | This project is connected, or its changed profile holds from now on. Counts only in the chat that has just shown it to you |
 | "Утверждаю план" | The plan holds from now on. If it is incomplete, you see what is missing and nothing is approved. A changed plan needs it again |
-| "Устанавливай" | One installation on this PC |
-| "Принимаю" | You have tried the version and it is good, where nothing is installed the code as it is at this moment: documents, commit and merge follow. If the program changes after that, you are asked again |
+| "Устанавливай" | One installation on this PC. Claude does not ask for it; say so if you want to try the program yourself |
+| "Принимаю" | The demo is good, and the code as it is at this moment is accepted: documents, commit and merge follow. If the program changes after that, you are asked again |
 | "Выпускай" | One release |
 | "Оставить" | Only as the answer to a question: this shortcut, or this bug, may stay |
 | "Закрыть" | Only as the answer to a question: this feature is given up |
