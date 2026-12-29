@@ -1,6 +1,6 @@
 # Decisions about the skill and its locks
 
-All chosen by the user on 2026-12-22, D25 to D30 on 2026-12-23, D40 on 2026-12-24, D31 to D37 on 2026-12-25, D38 on 2026-12-26, D39 on 2026-12-29.
+All chosen by the user on 2026-12-22, D25 to D30 on 2026-12-23, D40 on 2026-12-24, D31 to D37 on 2026-12-25, D38 on 2026-12-26, D39 and D41 on 2026-12-29.
 
 | # | Question | Choice | Rejected |
 |---|---|---|---|
@@ -41,6 +41,7 @@ All chosen by the user on 2026-12-22, D25 to D30 on 2026-12-23, D40 on 2026-12-2
 | D38 | Guides and language of a project that existed before | `connect` writes the missing guides and translates before the profile is approved, `profile` names what is left; `check` asks for the guide of a touched folder too. Asked for by the user on 2026-12-26: in Referance `CLAUDE.md` came in Russian with the imported code, and no old folder had a guide. The form is proposed by Claude | `check` asking for every folder at once: it would stop each open feature. A lock on the language: files may quote Russian |
 | D39 | Effort of the stages | Extra (`xhigh`) until the plan is approved, `medium` from then on, as `effort` in the head of the skills and of the coder; the hook asks to load the skill again at every message, because Claude Code drops it at the end of the turn. The levels are the user's, 2026-12-29, the way is proposed by Claude. The gain is not measured | The level of the chat: it does not change by itself after the approval |
 | D40 | How `ponytail` gets to a new user | As a dependency that is installed together with the plugin, asked for by the user on 2026-12-24. Proposed by Claude: the marketplace of this repository lists `ponytail` with its GitHub repository, always the latest version. Who has `ponytail` already gets a second copy and switches one off in the project | A dependency on the marketplace `ponytail`: it is not installed unless the user adds that marketplace first; a copy of its files here |
+| D41 | A missing `ponytail`, in place of D40 | The hook looks for it at the start of a chat, from any marketplace, and Claude names the command. Chosen by the user on 2026-12-29. The entry in the marketplace stays | The dependency of D40: Nocord, Opti-windows and Referance have `ponytail` from its own marketplace, so Projector would not have loaded there and its locks would have been gone without a word. The price: a new user runs one more command |
 
 D12 to D14 belong to the stopped branch `feat/no-stubs`.
 

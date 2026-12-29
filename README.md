@@ -34,7 +34,7 @@ You need, on Windows:
 - For projects on GitHub: GitHub CLI in `C:\Program Files\GitHub CLI\`, signed in.
 - What the project itself needs to build and test.
 
-The plugin [ponytail](https://github.com/DietrichGebert/ponytail) by Dietrich Gebert holds the rules for writing code, and the locks wait for its level `ultra`. It is a dependency: **it is installed together with Projector**, you do not have to add it.
+The plugin [ponytail](https://github.com/DietrichGebert/ponytail) by Dietrich Gebert holds the rules for writing code, and the locks wait for its level `ultra`. **You need it too;** the marketplace of Projector offers it. If you have it already, from wherever, skip its command below.
 
 Open PowerShell **in the folder of your project** and put Projector beside it:
 
@@ -52,11 +52,11 @@ claude plugin marketplace add "../Projector" --scope local
 claude plugin install projector@projector --scope local
 ```
 
-The answer must end with `(+ 1 dependency: ponytail)`. If you had `ponytail` from its own marketplace before, you now have it twice. Switch the older one off here, in other projects it stays:
-
 ```powershell
-claude plugin disable ponytail@ponytail --scope local
+claude plugin install ponytail@projector --scope local
 ```
+
+At the start of each chat Projector looks whether `ponytail` is there, and Claude tells you if it is not.
 
 **Better `--scope local`,** once in each project. With `user` it would be on everywhere: silent in projects that are not connected, but a mistake in a lock or a missing Node would then stop all of them. `project` would write this plugin into the project's own repository.
 
@@ -80,7 +80,7 @@ Read two lines of the table with care: what stays **free**, because no lock look
 
 A test command, a folder or the main branch changes later? "Измени профиль: ...", then the phrase again.
 
-Ask "Что сейчас в работе?" in a new chat to see that it holds: Claude names the skill `projector:feature` and says whether a feature is unfinished. If it does not, run `claude plugin list` in that folder: `projector@projector` and `ponytail@projector` have to be `enabled`.
+Ask "Что сейчас в работе?" in a new chat to see that it holds: Claude names the skill `projector:feature` and says whether a feature is unfinished. If it does not, run `claude plugin list` in that folder: `projector@projector` and a `ponytail` have to be `enabled`.
 
 Your own `CLAUDE.md` prescribes a way of working for all projects? Add a line to it: "In a project connected to Projector its workflow replaces the tiers S, M and L."
 
@@ -89,7 +89,7 @@ Your own `CLAUDE.md` prescribes a way of working for all projects? Add a line to
 | Get a new version | `git -C ../Projector pull`. It is loaded in place: the locks change at once, also in a running chat; for a new or changed skill open a new chat, or type `/reload-plugins` |
 | Switch it off for a while | `claude plugin disable projector@projector --scope local` |
 | Switch it on again | `claude plugin enable projector@projector --scope local` |
-| Remove it | `claude plugin uninstall projector@projector --scope local --prune`, which takes `ponytail@projector` with it, then `claude plugin marketplace remove projector` |
+| Remove it | `claude plugin uninstall projector@projector --scope local`, the same for `ponytail@projector` if you installed it, then `claude plugin marketplace remove projector` |
 
 ## Using it
 
@@ -173,8 +173,8 @@ It says what happens, what should happen, what must not get worse and what is no
 | What you see | What to do |
 |---|---|
 | "The plan is NOT approved" | The lines below say what is missing. Claude repairs it and shows the plan again |
-| `Dependency "ponytail@projector" is not installed` in `claude plugin list` | Projector is not loaded and **nothing is locked**. It was installed before it had a dependency. In the folder of the project: `claude plugin install ponytail@projector --scope local`, then a new chat |
-| "First call the Skill tool ... ponytail" | Claude does this itself. If it cannot, `ponytail` is switched off: `claude plugin enable ponytail@projector --scope local` |
+| "The plugin ponytail is not installed" or "switched off" | The locks hold, but no code can be changed. Run the command Claude names, then open a new chat |
+| "First call the Skill tool ... ponytail" | Claude does this itself. If it cannot, `ponytail` is missing or switched off: see the line above |
 | The chat got long or was closed | Open a new one and say "Продолжай <name>". The plan and the results are kept; the approval still holds |
 | "The lock is broken" | A mistake of the plugin. Open a chat in this folder and paste the message. If you cannot wait: "Сними замки" |
 | "This project is not connected" | Say "Подключи проект", or go on without the workflow |

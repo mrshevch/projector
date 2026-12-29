@@ -47,6 +47,8 @@ before(() => {
   sh(root, 'add', '-A');
   sh(root, 'commit', '-q', '-m', 'first');
   sh(root, 'push', '-q', 'origin', 'main');
+  process.env.CLAUDE_CONFIG_DIR = path.join(base, 'claude');
+  write(base, 'claude/settings.json', '{"enabledPlugins":{"ponytail@ponytail":true}}');
   setChecks(CHECKED);
   core.programs.gh = ['no-such-program'];
 });
@@ -601,6 +603,20 @@ test('review focus 4: a compacted, reopened or new chat', () => {
   }
   reload(); add({ type: 'close', branch: `feat/${f.name}` });
   assert.doesNotMatch(start('startup', 'n1'), new RegExp(`resume ${folder} `));
+});
+
+test('a new chat says when ponytail is missing, wherever it may come from', () => {
+  const start = (cwd = root, more = { root }) => handle({ hook_event_name: 'SessionStart', session_id: 'p', cwd, source: 'startup' }, { ...more, plugin }).out;
+  const user = text => write(base, 'claude/settings.json', text), here = text => write(root, '.claude/settings.local.json', text);
+  const has = 'ponytail@ponytail', set = value => JSON.stringify({ enabledPlugins: { [has]: value } });
+  const free = path.join(base, 'no ponytail'); fs.mkdirSync(free);
+  try {
+    assert.doesNotMatch(start(), /ponytail/); assert.doesNotMatch(start(free, {}), /ponytail/);
+    here(set(false)); assert.match(start(), /switched off.*claude plugin enable ponytail@ponytail --scope local$/);
+    user('{}'); here(set(true)); assert.doesNotMatch(start(), /ponytail/);
+    here('{ broken'); assert.match(start(), /projector:feature[^]*not installed.*claude plugin install ponytail@projector --scope local$/);
+    assert.match(start(free, {}), /not connected.*not installed/);
+  } finally { user(set(true)); fs.rmSync(path.join(root, '.claude/settings.local.json')); }
 });
 
 test('review focus 5: two chats, two features', () => {

@@ -150,6 +150,7 @@ Matcher: `(^|:)checker$`. Reads the last message of the checker.
 
 - `startup`, `clear`, or a chat without a feature: this project works by the skill `projector:feature`; load it first; only a plain
   question needs no feature; the chat id; the open features with the command to resume them.
+- No `ponytail@<any marketplace>` is `true` in `enabledPlugins` of the settings of the user, of the project and its local ones, the later winning: also that it is missing and the command that brings it, in a project that is not connected too. It refuses nothing (D41).
 - `resume`, `compact` in a chat with a feature: where it stands, and "load `projector:feature` and the skill named here again".
 
 ## step.js
