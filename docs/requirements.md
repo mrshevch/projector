@@ -24,15 +24,23 @@ invented facts, no skipped step. **[user]**
 - G7. Everything the user says about behaviour goes into the requirements at once. **[assumption]**
 - G8. Research is a step of the workflow, done in the feature's chat. No research on today's TrueStart is wanted now.
   **[user]**
-- G9. The plugin serves every project, not only TrueStart. **[user]** Said 2026-12-22, how is not decided yet.
+- G9. The plugin serves every project, not only TrueStart: any language, new or empty, with GitHub or without; git is required. **[user]** Said 2026-12-22 and 2026-12-25. How: `design-any-project.md`, D32 to D37 in `decisions.md`.
 - G10. A folder that is created in the project gets an `AGENTS.md` and a `CLAUDE.md` that points to it. When the work is done and before the
   commit, these files are brought in line with what the folder holds and what was done there. **[user]** Said 2026-12-22. The name is
-  `AGENTS.md` everywhere, also where a project says `AGENT.md` today. **[user]**
+  `AGENTS.md` everywhere, also where a project says `AGENT.md` today. **[user]** Every folder has both files, not only new ones; the guides are in English like everything else, only the chat is in Russian. **[user]** Said 2026-12-26,
+  after Referance. When an old folder gets them (at connecting, or when it is touched): D38 in `decisions.md`. **[assumption]**
 - G11. Apple's guidelines for graphics and design are part of the plugin, after the example of https://github.com/dickwu/apple-design-skill, as a skill of
   their own. **[user]** Said 2026-12-22. In the panel Windows wins where the two disagree, speed goes before decoration, no lock checks design. **[assumption]**
   They are part of `feature`: applied at the mockup stage to whatever visible is new, redesigned or reworked, before the main work. **[user]** Said 2026-12-23 (D26 in `decisions.md`).
 - G12. A release has a skill of its own: it runs the audit of ponytail and all tests, makes the changes, checks again and raises the version. Work with the repository and the documents is
   taken from `feature`. **[user]** Said 2026-12-22. Must fix and Should fix are repaired, Nice to have is only listed; the second round is one round. **[assumption]**
+- G13. A fix has a skill of its own, and its chat is named `fix: <the user's description of the problem>`. A bug lies not only in the code but also in what one sees; the latter only the user may recognise, because it depends on
+  taste, sometimes days later. What they mark as a problem is studied more deeply by the rules of UI, UX and design, documentation and statistics. Research gets more time, attention and quality than development: understand why
+  it is so, describe it, propose solutions. Ordinary bugs go the same way: find it, understand why it happened, look for the best solution. The questions go to the present solution, not to the user. Such a session may take up to
+  5 hours. **[user]** Said 2026-12-25. That it runs as a bug through the four gates, the file `research.md`, the list of questions, and that no lock checks it: D31 in `decisions.md`. **[assumption]**
+
+- G14. A project is connected once. Claude prepares the profile, tries it and shows it as a table; without "Утверждаю профиль" it neither holds nor changes. Not connected and broken are two different things: the first lets all work through, the second refuses. **[user]** Said 2026-12-25.
+- G15. TrueStart works as before, its values are the first profile, and the change never leaves it without locks unnoticed. **[user]** Said 2026-12-25.
 
 ## Step 1. Brainstorm: the most important step, the quality of the code comes from it [user]
 
@@ -82,7 +90,7 @@ invented facts, no skipped step. **[user]**
   pixels measured before anything is shown (D29 in `decisions.md`). **[assumption]**
 - C16. Before the documents are updated the new version is installed, the user checks it by hand and leaves comments to repair or confirms that the work goes on. **[user]** Said 2026-12-23. The phrase "Принимаю", and that `check` asks for it: D30 in
   `decisions.md`. **[assumption]**
-- C17. `ponytail` is named as a dependency and comes by itself when this plugin is installed. **[user]** Said 2026-12-24 (D31 in `decisions.md`).
+- C17. `ponytail` is named as a dependency and comes by itself when this plugin is installed. **[user]** Said 2026-12-24 (D40 in `decisions.md`).
 - C12. Manual tests are divided into files, so that an agent does not read one big one. **[user]** (2026-12-22)
 - C9. Descriptions and scripts of manual tests are public in the repository; plans stay in `specs/`. **[user]** They are part of the
   project and lie in the project, not in the skill. **[user]**

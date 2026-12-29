@@ -1,6 +1,6 @@
 # templates: guide for coding agents
 
-The documents of a feature. `step.js start` copies them into `specs/features/<date>-<name>/` of TrueStart.
+The documents of a feature. `step.js start` copies them into `specs/features/<date>-<name>/` of the project.
 
 | File | What it is |
 |---|---|

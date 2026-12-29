@@ -1,0 +1,17 @@
+{
+  "main": "main",
+  "remote": "github",
+  "free": ["docs/", "site/", "assets/", "LICENSE", "THIRD-PARTY-NOTICES.txt"],
+  "generated": ["Cargo.lock"],
+  "beside": ["tests/", ".github/"],
+  "tests": ["src/", "tests/", "docs/manual-checks/", "docs/manual-checks.md"],
+  "checks": ["cargo test --lib", "cargo clippy --all-targets -- -D warnings", "cargo build --release", "cargo test --test *"],
+  "documents": ["CHANGELOG.md"],
+  "trial": "",
+  "start": ["truestart", "cargo run", "cargo r"],
+  "install": [
+    "truestart --install", "truestart --uninstall", "cargo run --install", "cargo run --uninstall", "cargo r --install", "cargo r --uninstall",
+    "truestart-setup*", "unins000"
+  ],
+  "release": []
+}
