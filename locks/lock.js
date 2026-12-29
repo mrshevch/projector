@@ -12,9 +12,6 @@ const EVENTS = {
   PreToolUse(input, state) {
     const { refuse, uses } = core.decide(input, state);
     if (refuse) throw Object.assign(Error(refuse), { refusal: true });
-    // Which code the user is about to try. After the merge the copy is gone and nothing is left to accept.
-    const copy = uses.includes('install') && state.f && core.copyOf(state.f);
-    if (copy) core.record(state.f, { type: 'install', code: core.programCode(copy) });
     // shortcut: an approval is used up even if the command then fails or the user declines it, they have to say the word again.
     for (const what of uses) core.recordChat(state.chat, { type: 'used', what });
   },
@@ -121,16 +118,11 @@ function approvePlan(f, chat) {
 function acceptResult(f, profile) {
   if (!f) return 'Nothing is accepted: no feature is open in this chat.';
   if (!profile) return 'Nothing is accepted: the profile of this project cannot be used.'; // why stands before it
-  if (!profile.install.length) {
-    // Nothing to install: the code of this minute is what the user was shown.
-    const copy = core.copyOf(f), code = copy && core.programCode(copy);
-    if (!code) return `Nothing is accepted: ${copy ? 'the copy changes no code of the program' : 'there is no copy, step.js work makes one'}.`;
-    core.record(f, { type: 'approve', what: 'result', code });
-    return 'The user has accepted the code the copy holds now. Next: the documents, then check.';
-  }
-  core.record(f, { type: 'approve', what: 'result' });
-  if (core.accepted(f)) return 'The user has accepted the installed version. Next: the documents, then check.';
-  return 'Nothing is accepted: since the last step.js work no version with changed code was installed from the copy. Offer the installation, then ask again.';
+  // Which code a demo has shown no lock sees, so the code of this minute counts.
+  const copy = core.copyOf(f), code = copy && core.programCode(copy);
+  if (!code) return `Nothing is accepted: ${copy ? 'the copy changes no code of the program' : 'there is no copy, step.js work makes one'}.`;
+  core.record(f, { type: 'approve', what: 'result', code });
+  return 'The user has accepted the code the copy holds now. Next: the documents, then check.';
 }
 
 // The answer to one hook call: { code, out, err }, and `block` when the checker may not stop yet.

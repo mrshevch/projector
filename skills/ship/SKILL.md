@@ -1,11 +1,11 @@
 ---
 name: ship
 effort: medium
-description: Gates 3 and 4 of projector:feature. Load it when check has passed, before the commit, the pull request or local merge, an installation or a release. Not on its own.
+description: Gates 3 and 4 of projector:feature. Load it when check has passed, before the commit, the pull request or local merge, a release, or an installation the user asks for. Not on its own.
 user-invocable: false
 ---
 
-# Gates 3 and 4. Merge, installation, release
+# Gates 3 and 4. Merge, release
 
 ## Commit and merge
 
@@ -27,9 +27,12 @@ user-invocable: false
 
 Never: a check switched off, a comment in the user's name.
 
-## Installation on the user's PC
+## Installation
 
-Only if the profile names one. The version the user accepted is already there (`projector:work`, "The user tries it"). Offer another installation only when the main branch or the release holds more than that: the same way, built from the main branch. A bug: `work fix/<name>`, a new row in `Added`.
+No step of the workflow, never offered: the user sees a demo (`projector:work`). They ask for it, and the profile names a command: say what changes, how long the program is away, how to go back. After "Устанавливай": the release build, from the copy or after the merge from the main branch, the command once, then see that the
+installed version is the built one and that it runs.
+
+A bug found after the merge: `work fix/<name>`, a new row in `Added`.
 
 ## Release
 

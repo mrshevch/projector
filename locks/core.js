@@ -120,11 +120,8 @@ const isOpen = f => f.events.findLast(e => e.type === 'close' || isWork(e))?.typ
 // Where the work on the code last began, -1 for never: a release adds none, a removed copy that came back goes on.
 const since = f => f.events.findLastIndex(e => e.type === 'work' && !e.again && !/^(proto|release)\//.test(e.branch));
 const latest = (f, type) => f.events.slice(since(f) + 1).findLast(e => e.type === type);
-// The code the user has accepted: what their last "Принимаю" names, otherwise what was installed last before it.
-function accepted(f) {
-  const own = f.events.slice(since(f) + 1), at = own.findLastIndex(e => e.type === 'approve' && e.what === 'result');
-  return own[at]?.code ?? own.slice(0, Math.max(at, 0)).findLast(e => e.type === 'install')?.code;
-}
+// The code the user has accepted with their last "Принимаю".
+const accepted = f => f.events.slice(since(f) + 1).findLast(e => e.type === 'approve' && e.what === 'result')?.code;
 // A check with an older profile may have run other commands.
 const lastCheck = f => f.events.findLast(e => e.type === 'check' && Date.parse(e.t) >= Date.parse(profileOf(f.root).t))?.tree;
 // The last work whose copy still exists.
@@ -971,9 +968,7 @@ function unready(f, seen) {
     ...(news !== false && !rows(section(text, 'Proof'), PROOF).flatMap(kept).some(name => named(news, name))
       ? [`proof.md: product code has changed, so this branch brings at least one new test: a name under "Kept as" stands in a line it adds in ${where}`] : []),
     ...(program && !release && accepted(f) !== program
-      ? [!profile.install.length ? 'the user has not accepted this code: start the program for them, or show its output, repair what they say. "Принимаю" accepts the code the copy then holds, a later change of the program needs it again'
-        : 'the user has not accepted this code: offer the installation of the version in the copy ("Устанавливай"), let them try it, repair what they say. "Принимаю" accepts what was installed last, '
-        + 'a later change of the program needs both again'] : []),
+      ? ['the user has not accepted this code: show them a demo of the version in the copy, repair what they say. "Принимаю" accepts the code the copy then holds, a later change of the program needs both again'] : []),
     ...unfinished(f, seen),
     ...bare.map(dir => `${dir}: a new or touched folder needs an AGENTS.md, and a CLAUDE.md with the line "@AGENTS.md"`),
     ...stale.filter(dir => !still.includes(dir)).map(dir => `${dir}: files have changed here, the guide (AGENTS.md or AGENT.md) has not. Bring it in line, or write "- ${dir}: <reason>" under "## Guides" of proof.md`),
@@ -1013,6 +1008,6 @@ function standing(f, plugin, chatId) {
   return `Feature ${f.name}: ${state(f)} Skill: projector:${name}${missing ? ', not loaded in this chat yet, load it now' : ''}. Commands: node "${dir}/locks/step.js" status|work|check|close${chatId ? ` --chat ${chatId}` : ''}`;
 }
 
-module.exports = { TEXTS, accepted, added, answered, approved, baseOf, changes, chat, commandsOf, connected, copyOf, decide, feature, features, featuresDir, findRoot, foldersOf, git, gitDir, guides, hollow, inside, isOpen, isWork, lastWork,
+module.exports = { TEXTS, added, answered, approved, baseOf, changes, chat, commandsOf, connected, copyOf, decide, feature, features, featuresDir, findRoot, foldersOf, git, gitDir, guides, hollow, inside, isOpen, isWork, lastWork,
   load, loaded, named, onlyStep, personal, phrase, planHash, planLacks, product, programCode, programs, proven, readEvents, record, recordChat, repairs, report, results, scenarios, sha, shown, since, slash, standing, state, stub, tells, toPath, treeOf, unfinished,
   unguided, unlocked, unready };

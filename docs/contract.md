@@ -15,7 +15,7 @@ What `locks/lock.js` (the hook) and `locks/step.js` (the command line) do, and t
 - **Last work**: the last `work` event that is neither `proto/` nor `release/` and has no `again`.
 - **Product code**: every file under the root or a copy, but not `free`, `*.md`, `.gitignore`, `.gitattributes`, `.claude/`, `specs/features/`, `specs/project.json`, and what git ignores. Git is asked only when a file tool would be refused, in the copy the file lies in; its error is no "ignored".
 - **Program code**: product code without `generated` and `beside`. `code` is one hash over the files of it that the branch changes, deleted ones too, `null` if there are none.
-- **Accepted code**: since the last work, the `code` of the last `approve result`; if it has none, that of the last `install` before it.
+- **Accepted code**: since the last work, the `code` of the last `approve result`.
 - **Last check**: the last `check` event that is not older than the approved profile.
 - **Checker**: `agent_type` is `checker` or ends with `:checker`. **Agent**: a call with an `agent_id`.
 - Paths are compared without regard to case and slash direction, after resolving `..`; shell commands may also hold `/c/Users/...`.
@@ -36,7 +36,7 @@ Claude writes the draft `<root>/specs/project.json`, one JSON object in UTF-8, a
 | `documents` | paths | `check` asks that each has changed |
 | `trial` | text | `status` prints it |
 | `start` | commands | Agents may not use them |
-| `install` | commands | Need "Устанавливай". Empty: "Принимаю" accepts the code of the copy |
+| `install` | commands | Need "Устанавливай" |
 | `release` | commands | Need "Выпускай", beside the tags and `gh` commands below |
 
 - **Path**: from the root, with `/`. Ends in `/`: everything in that folder. Holds a `*` and no `/`: a file name in any folder. Otherwise one file. No `*` beside a `/`, no `..`, `./`, `\`. Letter case does not matter.
@@ -66,7 +66,7 @@ refuse and name the file and line.
 
 `<feature folder>/events.jsonl`:
 `start {kind: feature|bug, name}` · `user {text, q?, shown?}`, `shown`: `{"mockups/a.png": <sha256>}` · `approve {what: plan, hash}` · `work {branch, dir, again?}`, `again: true` for a removed copy that was brought back · `ponytail {agent}`, the id of the agent or, for the chat itself, of the chat · `skill {name, agent}`, a skill of this plugin was loaded, `agent` as in `ponytail` ·
-`review {failed: [ids], unseen: [ids]}` · `install {code}`, an installation was allowed while the copy existed, with the program code it then held · `approve {what: result, code?}`, `code` only where the profile names no installation · `check {tree}` · `close {branch, merged}`
+`review {failed: [ids], unseen: [ids]}` · `approve {what: result, code}`, `code` being the program code of the copy at that moment; one without it, from before D49, accepts nothing · `check {tree}` · `close {branch, merged}`
 
 `<feature folder>/review.md`: the last report of the checker, word for word. `<feature folder>/check.log`: what the last `check` printed.
 
@@ -95,7 +95,7 @@ Always, also after "Сними замки":
 5. Publishing: a push of a tag (`--tags`, `--follow-tags`, `refs/tags/`, a name like `v1.2.3`), `gh release create|edit|delete|upload`,
    `gh workflow run`, a command of `release` -> only with an unused `approve release`; allowing it writes `used`, one approval for each command, also when the
    command then fails.
-6. A command of `install` -> only with an unused `approve install`; allowing it writes `used` and, if the feature has a copy, `install`. Mentioning the
+6. A command of `install` -> only with an unused `approve install`; allowing it writes `used`. Mentioning the
    names (checksum, download, grep) is allowed.
 
 Unless the chat is unlocked:
@@ -142,7 +142,7 @@ Matcher: `(^|:)checker$`. Reads the last message of the checker.
 - Not the user's words, nothing is recorded: the text is "Tool loaded." or contains `<agent-message`, `<cross-session-message`,
   `<ci-monitor-event`, `<side-sessions-event`, `<task-notification`.
 - Phrases: the whole text, trimmed, without a final `.` or `!`, any case. "Утверждаю профиль", heard in every state: `tried.json` names this chat and the draft as it is now, whose form is right -> `profile.json`; otherwise nothing is written and the context says what is missing. "Утверждаю план": looks at the plan (below) and whether the chat has loaded `plan`; both right -> `approve` with the sha256 of `plan.md`; otherwise nothing is
-  written and the context says what is missing. "Устанавливай" -> `approve install`. "Выпускай" -> `approve release`. "Принимаю" -> `approve result` in the feature; the context says whether an installed version is accepted by it. With an empty `install` it gets `code`, the program code of the copy now; without a copy or changed program code nothing is recorded, nor with a broken profile, and the context says why. "Сними замки" -> `unlock`.
+  written and the context says what is missing. "Устанавливай" -> `approve install`. "Выпускай" -> `approve release`. "Принимаю" -> `approve result` in the feature with `code`, the program code of the copy now; without a copy or changed program code nothing is recorded, nor with a broken profile, and the context says why. "Сними замки" -> `unlock`.
 - Every other text: `user {text}` (first 5,000 characters), into the feature or, without one, into the file of the chat.
 - Prints where the feature stands (below) and, while it is open, to load the named skill again: the `effort` in its head ends with the turn (D39). Whether that was done no lock checks. Without a feature: the chat id, that no feature is open, the command to start.
 
@@ -184,7 +184,7 @@ In the copy of the feature, everything into `check.log`. It refuses, all in one 
 2. What is missing from the **proof** (below).
 3. Product code has changed, deleted files too (`generated` does not count), and no `ponytail` event is later than the last work, or no name in `Kept as` stands in a line the branch adds under `tests` (not asked of a
    `release/` branch).
-4. Program code has changed and is not the accepted code (not asked of a `release/` branch). Not seen: whether the installed file was built from the copy, and whether the installation succeeded.
+4. Program code has changed and is not the accepted code (not asked of a `release/` branch). Not seen: whether there was a demo, and whether it showed this code.
 5. Something **unfinished** (below).
 6. A new folder without its guide, a touched folder whose guide has not changed (below).
 7. One of `documents` does not differ from the merge base with the base.
