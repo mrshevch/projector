@@ -17,9 +17,16 @@ Between the gates Claude is free: it chooses the order, tries prototypes, writes
 
 `/feature` is a base with four parts that Claude loads by itself, you do not see them in the menu: `plan`, `mockup`, `work`, `ship`. A lock makes sure of it: without `plan` no approval, without `work` no change of code, without `ship` no commit, push or merge.
 
+Beside them stands `test`, which Claude loads whenever it plans or writes tests. A usual test says "do A, see B" and finds the mistake somebody thought of. Here the tests begin with rules, "whatever somebody does, X holds", and a script goes through the states, inputs and failures. This is what you will notice:
+
+- **Every check runs all scripts that were kept,** also those for the look, not only what failed. It takes longer. Beyond five minutes Claude tells you the time and how it could be faster.
+- **A bug stays repaired by a script.** A line in a list of manual checks no longer passes the lock, unless it says why only a person can see it.
+- **Slower than before is a fault,** not only slower than a limit: the old and the new version run in turns, where the plan touches speed or memory, and before every release.
+- **One question in each project:** Claude may ask for a library that makes random inputs. "No" is a possible answer.
+
 A second skill, `projector:apple-design`, holds the design rules: Apple's guidelines translated to the platform a thing lives on. It is part of `feature` and plays no role in a project without a visible interface: Claude loads it before it draws the first mockup of anything visible that is new or reworked, and a plan whose picture you were asked about without these rules is not approved. You can also ask for a review: "Проверь дизайн сайта". Whether the design is good no lock checks, you judge it.
 
-A third skill, `projector:release`, gets the whole project ready for a release: "Подготовь релиз". Claude audits all of the code, runs every test, shows you in a plan what it wants to repair, repairs it, runs everything again and raises the version. The gates and phrases are the same.
+A third skill, `projector:release`, gets the whole project ready for a release: "Подготовь релиз". Claude audits all of the code, runs every test, compares speed and memory with the last release, puts mistakes in on purpose to see whether the tests notice, shows you in a plan what it wants to repair, repairs it, runs everything again and raises the version. The gates and phrases are the same.
 
 A fourth skill, `projector:fix`, is for a problem: `/projector:fix` and what bothers you. You alone say what a problem is, also when it was built exactly as you once approved and you only see it now. Most of the time goes into research, not into code: Claude questions the present solution, reads rules, documentation and studies, looks how others do it, then tells you why it is a problem and which solutions there are. A fault in the code goes the same way. Give it time, such a chat may take hours. The gates and phrases are the same.
 
@@ -140,6 +147,7 @@ Claude calls the commands of `step.js` (`profile`, `start`, `resume`, `work`, `c
 
 - Is everything there that would annoy me if it were missing?
 - Does each row say what I will *see*, with a number where speed or size matters?
+- What must *always* be true, whatever I do? "Nothing I typed is ever lost" is worth more than ten examples.
 - What about twice quickly, cancelled halfway, nothing there, very many, two monitors, another language?
 
 **Say what must not break,** also things that seem obvious. Claude knows what is written down, not what you are used to.
@@ -183,7 +191,8 @@ It says what happens, what should happen, what must not get worse and what is no
 
 ## Limits
 
-- A lock sees that something was proven, not that the proof is good. That is what the checker and your own look are for.
+- A lock sees that something was proven, not that the proof is good. That is what the checker and your own look are for. It sees that a bug has a name in a test file, not that anybody runs that file.
+- That tests by rules find more was measured on one menu and one project in Rust. For sites, servers and phones it is a forecast. A slowdown nobody thought of shows only before a release.
 - Which rules a project has beside these, such as files that belong to somebody else, no lock knows. Claude reads them when it connects the project.
 - Shell commands are read, not run: a script that hides a forbidden command is not seen. The locks stop haste, not bad intent.
 - That this way gives better results than the 21 steps before it is a forecast, based on published research. It has not been measured here yet.

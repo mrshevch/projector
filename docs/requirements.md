@@ -19,6 +19,7 @@ invented facts, no skipped step. **[user]**
 - G3. Claude must follow the workflow strictly. Plain instructions may not be enough: it has to work like a skill. **[user]** Chosen form: a skill with locks
   (hooks that refuse an action out of order), built only after the user has seen the whole workflow. **[user]** **Now:** the locks hold the four gates, not the way between them.
 - G4. Every new bug = a new described manual test. **[user]** **Now:** or a code test: the bug has a name in `Kept as`, and `check` looks for it in `src`, `tests` and `docs/manual-checks.md`. Approved with `design-four-gates.md`.
+  **Now:** a test that a script runs; as text alone only with the reason why nobody but a person can check it (C20). **[assumption]**
 - G5. All work with GitHub goes through GitHub CLI (`gh`). **[user]**
 - G6. A feature lives in its own branch and reaches `main` through a pull request. **[user]**
 - G7. Everything the user says about behaviour goes into the requirements at once. **[assumption]**
@@ -41,6 +42,8 @@ invented facts, no skipped step. **[user]**
 
 - G14. A project is connected once. Claude prepares the profile, tries it and shows it as a table; without "Утверждаю профиль" it neither holds nor changes. Not connected and broken are two different things: the first lets all work through, the second refuses. **[user]** Said 2026-12-25.
 - G15. TrueStart works as before, its values are the first profile, and the change never leaves it without locks unnoticed. **[user]** Said 2026-12-25.
+- G16. When Projector leads a feature, a bug or a release, fewer bugs reach the user and no slowdown goes unnoticed, in any project: a site, a server, a library, a command line, a program for desktop or phone, a game. No bugs and high performance count both. For this
+  the frozen `workflow.md` may change. **[user]** Said 2026-12-29. How: C18 to C25.
 
 ## Step 1. Brainstorm: the most important step, the quality of the code comes from it [user]
 
@@ -51,7 +54,7 @@ invented facts, no skipped step. **[user]**
 - B4. Questions one at a time, the most decisive first, until no important unknown is left. Claude goes through the
   neighbouring cases itself: again, past it, cancel, empty, very many, keyboard, touch. **[assumption]**
 - B5. Golden path: every screen the user meets, what they see, understand and do, and what happens on an error. The setup
-  is the bad example: it finishes so fast that nobody understands what happened. **[user]** **Now:** these are the first rows of the table of scenarios.
+  is the bad example: it finishes so fast that nobody understands what happened. **[user]** **Now:** these are the first rows of the table of scenarios, after the rules (C19). **[assumption]**
 - B6. Whatever is visible is shown as a mockup first, before any prototype. **[user]** Said 2026-12-23, after a feature skipped the stage; until then an [assumption]. Every changed place with its states, two or three clearly different
   variants, a question of its own, the same for visible changes after the approval: proposed by Claude, agreed by the user. **Now:** the lock compares the file in `Look:` with the answers (D25 in `decisions.md`).
 - B7. Research before any technical choice. The tools must give the least use of resources and the best speed, and this
@@ -72,13 +75,13 @@ invented facts, no skipped step. **[user]**
 - C1. Only agents write code, one or several, always with ponytail ultra. **[user]** Several at once only on different
   files. **[assumption]** **Now:** the chat may write code too. Ponytail ultra holds for everybody.
 - C2. New manual tests and new code tests (regression and so on). **[user]** At least one test per requirement.
-  **[assumption]** **Now:** every bug and at least one scenario of each change stays as a test, manual or code; the model chooses which others.
-- C3. Manual tests run for this feature only; the whole set only when the user asks. **[user]**
+  **[assumption]** **Now:** every bug and at least one scenario of each change stays as a test, manual or code, a bug as one that a script runs (C20); the model chooses which others.
+- C3. Manual tests run for this feature only; the whole set only when the user asks. **[user]** **Now:** that holds for what is done by hand, with real input or by eye. The kept scripts run whole in every `check` (C18). **[user]** Said 2026-12-29.
 - C4. A test that needs mouse or keyboard takes them without asking. **[user]** One line of warning before; a run the user
   disturbed is repeated. **[assumption]**
 - C5. "Passed" needs the output or a screenshot from this chat; otherwise "not checked" and why. **[assumption]**
 - C6. Bugs are collected in a list, each with its own manual test. **[user]** The test shows the bug before the fix.
-  **[assumption]** **Now:** a bug is a scenario that fails, a row in the same table.
+  **[assumption]** **Now:** a bug is a scenario that fails, a row in the same table, and its test one that a script runs (C20).
 - C7. `ponytail-audit` runs, its findings join the bug list. **[user]** Scope: the feature's files and the code connected
   to them; the rest is only shown. **[assumption]** **Now:** the checker runs it. Not when the approved plan says `Checker: no`.
 - C8. Fixes, again only with ponytail ultra; then the bugs are checked by hand again, and what is left is fixed again.
@@ -86,11 +89,24 @@ invented facts, no skipped step. **[user]**
 - C14. The skill `feature` is split into subskills that it always runs, so that the pipeline is never cut to fit a number of characters. **[user]** Said 2026-12-23, four of them chosen (D28 in `decisions.md`). That a lock asks for them: proposed by Claude, agreed by
   the user.
 - C13. In the second round, after the fixes, only the failed tests run again: the whole takes too long. **[user]** Said 2026-12-23. `check` stays whole, it takes seconds (D27 in `decisions.md`). **[assumption]**
+  **Now:** the scripts run whole after every repair, those for what is visible too. **[user]** Said 2026-12-29. By hand and by eye still only what is new or failed.
 - C15. What is visible is drawn with surgical precision, from the first minutes and not only after the user complains. **[user]** Said 2026-12-23, in the chat of `power-menu` and after it. How: exactness as scenarios, states drawn before and after,
   pixels measured before anything is shown (D29 in `decisions.md`). **[assumption]**
 - C16. Before the documents are updated the new version is installed, the user checks it by hand and leaves comments to repair or confirms that the work goes on. **[user]** Said 2026-12-23. The phrase "Принимаю", and that `check` asks for it: D30 in
   `decisions.md`. **[assumption]**
 - C17. `ponytail` is named as a dependency and comes by itself when this plugin is installed. **[user]** Said 2026-12-24 (D40 in `decisions.md`). **Now:** Projector checks for it at the start of a chat and names the command. **[user]** Said 2026-12-29 (D41).
+- C18. Every `check` runs all kept scripts for what is visible, not only those that failed. **[user]** Said 2026-12-29 (D42 in `decisions.md`). Those that need no mouse, keyboard, foreign window or network; the others belong to the checker. **[assumption]**
+
+C19 to C25 were proposed by Claude and accepted by the user on 2026-12-29 with the text they stood in. The numbers of the decisions are those of `decisions.md`.
+
+- C19. A skill of its own, `projector:test`, says how tests are described, by rules before examples, and how many are enough: one place instead of repeats in five files (D42). **[assumption]**
+- C20. A bug kept only as text in a `.md` or `.txt` does not pass the lock, unless `Kept as` says why it can only be checked by hand (D43). **[assumption]**
+- C21. A new picture is compared with the build of the main branch, taken beside it under the same conditions. No reference pictures in the repository: they may hold personal data (D44). **[assumption]**
+- C22. A library that makes inputs is a dependency. The question comes once in a project, when it is first needed (D45). The same for a tool that puts faults into code. **[assumption]**
+- C23. Speed and memory are measured where the plan touches them and before each release, not in `check`: it would become long and raise false alarms (D46). **[assumption]**
+- C24. The tests themselves are tried with faults put in on purpose, before a release, on the files that changed. Information for the plan, no lock (D47). **[assumption]**
+- C25. In projects already connected the new holds for new features and bugs. Old manual checks are turned into scripts when a change touches them (D48). **[assumption]**
+
 - C12. Manual tests are divided into files, so that an agent does not read one big one. **[user]** (2026-12-22)
 - C9. Descriptions and scripts of manual tests are public in the repository; plans stay in `specs/`. **[user]** They are part of the
   project and lie in the project, not in the skill. **[user]**

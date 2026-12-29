@@ -67,6 +67,7 @@ Show the user this before any plan, short: what happens, why, the solutions with
 - `Cause`: the root from `research.md`, a line of code, a condition or a decision. `Research`: the sources that carry it.
 - `S1`: the problem the way the user meets it, and what they see instead, `From` `user`. Today's state fails it: keep that picture or output as evidence. Several complaints in one message are a row each. They stay
   together when they concern the same part of the program; one about another part gets a chat of its own, say so. Is another open fix or feature working on the same part? Tell the user before you go on.
+- **What stays is a rule** (`projector:test`), a row after `S1`: it would have caught this bug and its neighbours, the same fault at another edge, in another state, with another input. A script for this one case alone misses the bug that comes back in another form. Only a person can see it: say why in `Kept as`.
 - An earlier decision that falls is named under `Promised before`, with its feature and id, and what it protected stays protected by a scenario.
 - The same cause elsewhere in the program: list the places and let the user decide whether they belong to this fix.
 - `Decided by Claude` says: "Works by `projector:fix`". After a compaction that line brings you back here.

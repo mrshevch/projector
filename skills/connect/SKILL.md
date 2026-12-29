@@ -21,6 +21,9 @@ Before the first connection the locks are silent: repair, commit and push as the
 Manifests, CI, scripts, `README`, `AGENTS.md`, `CLAUDE.md`, the folders git knows. For each field you know the file it comes from; what no file says you ask. The project's own rules stay in force beside this workflow: files that belong to somebody else, a language for
 documents, a way to name commits. No lock knows them. Where one contradicts the workflow (first commit, branches, who writes which file), show the user both and let them decide before you go on.
 
+**What there is to test.** Load `projector:test` and go through its table: which of its kinds does this project have, and which command of `checks` will run a new test of each without a change of the profile? Say so to the user, also where there is none. A visible program without a way to take its own picture, for example, has no eyes yet.
+Build no tools now: the first feature that needs one does.
+
 ## Guides and English
 
 Before the profile is approved, bring the project to what every feature then keeps. (It happened in Referance: its `CLAUDE.md` came in Russian with the imported code and stayed so, and no old folder had a guide.)

@@ -6,5 +6,6 @@ This is about changing the skill. To work by it, read `SKILL.md`: it is the only
   `docs/decisions.md`).
 - It has no lock of its own: a release is a feature, so the locks for one hold it. The second round is held because it stands in the plan as scenarios.
 - It leans on these in `locks/`: `work proto/<x>` needs no approval, a `release/` branch needs no new test and no new report of the checker, a name of a feature has no dots.
-- It names the stage skills `projector:work` and `projector:ship`. Rename both.
+- What `check` leaves out runs here: speed and memory against the last release, new seeds, faults put in to try the tests (D46, D47). `projector:test` says how; what the faults show is information, no lock.
+- It names `projector:test` and the stage skills `projector:work` and `projector:ship`. Rename them here too.
 - `description` in the head of `SKILL.md` decides when Claude loads the skill.

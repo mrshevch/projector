@@ -12,6 +12,7 @@ that ask for the proof at four gates. What is true of one project stands in its 
 | `docs/design-four-gates.md`, `docs/design-any-project.md` | Why it is built this way |
 | `skills/feature/` | The base of the skill, and the templates of a feature's documents |
 | `skills/plan/`, `skills/mockup/`, `skills/work/`, `skills/ship/` | Its stages, skills of their own. The locks ask that each was loaded |
+| `skills/test/` | How tests are described: rules before examples, how many are enough, where they run. The stages and both agents load it |
 | `skills/connect/` | How a project gets its profile, once, and TrueStart's profile as an example |
 | `skills/apple-design/` | The second skill: design rules after Apple, translated to the platform a thing lives on. `feature` applies them at the mockup stage; a lock sees only that they were loaded |
 | `skills/release/` | The third skill: audit, every test, repairs and the new version, through the gates of `feature` |

@@ -16,4 +16,5 @@
 - **[user]** and **[assumption]** in `requirements.md`, `*` in `workflow.md`: they say whose idea it was. Never present an assumption as the
   user's, and never relax what is the user's silently.
 - Ids are permanent. `D1` to `D4` exist twice, in `requirements.md` and in `decisions.md`: name the file with the id.
+- The measurements behind `projector:test` stand below the table of `decisions.md`.
 - A format in `contract.md` also stands in the template and in the check. Change all three.

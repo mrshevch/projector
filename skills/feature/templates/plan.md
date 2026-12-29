@@ -18,7 +18,7 @@ Will be: {{what the user will meet}}
 
 ## Scenarios
 
-`From`: `user` = the user said it; `assumption` = Claude filled it in and the user has only seen it. The main path first, then the awkward ones.
+`From`: `user` = the user said it; `assumption` = Claude filled it in and the user has only seen it. First the rules that hold whatever somebody does, then the main path, then the awkward ones.
 
 | Id | Do | See | From |
 |---|---|---|---|

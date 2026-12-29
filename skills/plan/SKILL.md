@@ -26,12 +26,16 @@ Everything else you decide and list under `Decided by Claude`, with the reason.
 
 ## Scenarios
 
+Load `projector:test` first: it says which rules a change needs and what a script runs through for each.
+
 One row: what somebody does, what they then see, with a number where one is possible. "Fast" is no scenario; "its list is on the screen within 100 ms, worst of 20" is.
 
-- **The main path** first, from the first screen to the last: the texts word for word, how one knows what to do, what an error looks like, how to undo it. Bad example, the setup of TrueStart: a page
+- **Rules first**, what holds whatever somebody does: `Do` names what the script runs through (every state, any input, any order, each call failing once), `See` what is true each time. An example finds the bug somebody thought of, a rule also the others.
+  Only what the change touches. For a bug `S1` stays the bug itself, the rules follow it.
+- **Then the main path**, from the first screen to the last: the texts word for word, how one knows what to do, what an error looks like, how to undo it. Bad example, the setup of TrueStart: a page
   flashed by, nobody knew what had changed.
-- **Then the awkward ones.** Give goal, promises and main path to a new `projector:checker`, first job. A small change: do it yourself.
-- **Resources** too: time to the first frame, memory, size, against today's numbers.
+- **Then the awkward ones.** Give goal, promises, rules and main path to a new `projector:checker`, first job. A small change: do it yourself.
+- **Resources**, where the change can touch them: time to the first frame, memory, size. Beside the limit a row "not slower than now", old and new build measured in turns: under a limit every step gets a little slower and nothing turns red.
 - **Exactness** of whatever is visible: fill and pointer reach every edge, what stays between two states moves 0 px, at each scaling. A tolerance needs a reason. (It happened in TrueStart: "edges differ by 1 pixel at
   most" was measured on the window. The fill inside it ended 3 px short, and no scenario asked.)
 

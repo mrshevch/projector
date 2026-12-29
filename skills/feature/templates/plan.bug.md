@@ -22,7 +22,7 @@ Will be: {{what happens instead}}
 
 ## Scenarios
 
-`S1` is the bug itself: the steps that show it, and what should be seen. `From`: `user` = the user said it; `assumption` = Claude filled it in.
+`S1` is the bug itself: the steps that show it, and what should be seen. Then the rule that would have caught it and its like. `From`: `user` = the user said it; `assumption` = Claude filled it in.
 
 | Id | Do | See | From |
 |---|---|---|---|
