@@ -1,6 +1,7 @@
 'use strict';
 // The hook: refuses what is out of order, records what the user says, which skills were loaded and what the checker reports. See docs/contract.md.
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
 const core = require('./core.js');
 const { draftOf, lacks, profileOf, recordFile, writeWhole } = require('./profile.js');
@@ -59,13 +60,13 @@ const EVENTS = {
   },
 
   SessionStart({ source }, state) {
-    const { root, plugin, chat, f } = state, lost = [];
-    if (f && source !== 'startup' && source !== 'clear') return `${standing(state)}\nLoad the skill projector:feature and the one named here again before going on.`;
+    const { root, plugin, chat, f } = state, lost = [], missing = noPonytail(root);
+    if (f && source !== 'startup' && source !== 'clear') return `${standing(state)}\nLoad the skill projector:feature and the one named here again before going on.${missing}`;
     const step = `node "${core.slash(plugin)}/locks/step.js"`;
     const open = core.features(root, lost).filter(core.isOpen);
     return ['This project works by the skill projector:feature. Load it first; only a plain question needs no feature.',
       `The id of this chat is ${chat.id}. ${open.length ? 'Unfinished features:' : 'No feature is unfinished.'}`,
-      ...open.map(o => `- ${o.name}: ${core.state(o)} ${step} resume ${o.folder} --chat ${chat.id}`), ...lost].join('\n');
+      ...open.map(o => `- ${o.name}: ${core.state(o)} ${step} resume ${o.folder} --chat ${chat.id}`), ...lost].join('\n') + missing;
   },
 };
 
@@ -86,8 +87,19 @@ function approveProfile(root, chatId) {
 }
 
 // A project that is not connected. A new chat is told so, everything else passes.
-const notConnected = ({ hook_event_name, session_id }, plugin) => hook_event_name !== 'SessionStart' ? ''
-  : `This project is not connected to Projector: the locks are silent, ordinary work is free. To connect it, which needs git, load the skill projector:connect. Its command: node "${core.slash(plugin)}/locks/step.js" profile --chat ${session_id}`;
+const notConnected = ({ hook_event_name, session_id, cwd }, plugin, root) => hook_event_name !== 'SessionStart' ? ''
+  : `This project is not connected to Projector: the locks are silent, ordinary work is free. To connect it, which needs git, load the skill projector:connect. Its command: node "${core.slash(plugin)}/locks/step.js" profile --chat ${session_id}${noPonytail(root ?? cwd)}`;
+
+// Not a dependency in plugin.json: a missing one keeps the whole plugin from loading, the locks too, without a word (D41).
+// shortcut: reads the settings of the user and the project, not those of an organisation; read them too when somebody has ponytail from there.
+function noPonytail(dir) {
+  const plugins = {};
+  for (const file of [path.join(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), 'settings.json'), ...['settings.json', 'settings.local.json'].map(name => path.join(dir, '.claude', name))]) {
+    try { Object.assign(plugins, JSON.parse(fs.readFileSync(file, 'utf8')).enabledPlugins); } catch { /* most projects have none, and a broken one is for Claude Code to report */ }
+  }
+  const known = Object.keys(plugins).filter(name => name.startsWith('ponytail@'));
+  return known.some(name => plugins[name]) ? '' : ` The plugin ponytail is ${known.length ? 'switched off' : 'not installed'}, without it no code can be changed. Tell the user at once to run this in the folder of the project and to open a new chat then: claude plugin ${known.length ? `enable ${known[0]}` : 'install ponytail@projector'} --scope local`;
+}
 
 // What the user says. Before a feature is open it waits in the file of the chat, `start` takes it over.
 const hear = (chat, f, said) => f ? core.record(f, { type: 'user', ...said }) : core.recordChat(chat, { type: 'user', ...said });
@@ -131,7 +143,7 @@ function handle(input, { root, plugin }) {
     try { profile = core.connected(root) && profileOf(root); } catch (e) { unusable = e; }
     if (!profile && !unusable) {
       if (event === 'PreToolUse') EVENTS.PreToolUse(input, { root, plugin, free: true });
-      return { code: 0, out: heard || notConnected(input, plugin), err: '' };
+      return { code: 0, out: heard || notConnected(input, plugin, root), err: '' };
     }
     const chat = core.chat(root, input.session_id);
     let f, broken;
