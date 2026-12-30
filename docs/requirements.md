@@ -43,7 +43,7 @@ invented facts, no skipped step. **[user]**
 - G14. A project is connected once. Claude prepares the profile, tries it and shows it as a table; without "Утверждаю профиль" it neither holds nor changes. Not connected and broken are two different things: the first lets all work through, the second refuses. **[user]** Said 2026-12-25.
 - G15. TrueStart works as before, its values are the first profile, and the change never leaves it without locks unnoticed. **[user]** Said 2026-12-25.
 - G16. When Projector leads a feature, a bug or a release, fewer bugs reach the user and no slowdown goes unnoticed, in any project: a site, a server, a library, a command line, a program for desktop or phone, a game. No bugs and high performance count both. For this
-  the frozen `workflow.md` may change. **[user]** Said 2026-12-29. How: C18 to C25.
+  the frozen `workflow.md` may change. **[user]** Said 2026-12-29. How: C18 to C25, for security C27 to C39.
 
 ## Step 1. Brainstorm: the most important step, the quality of the code comes from it [user]
 
@@ -109,6 +109,24 @@ C19 to C25 were proposed by Claude and accepted by the user on 2026-12-29 with t
 
 - C26. In place of the installation and the check by hand Claude shows a demo, everywhere; after it the user decides whether they accept. **[user]** Said 2026-12-29: while an application is not written as a whole, it is hard for them to test. What a demo is,
   that "Принимаю" stays the phrase, and that an installation the user asks for still needs "Устанавливай": D49 in `decisions.md`. **[assumption]**
+
+- C27. One more kind of tests, worked on like those before: penetration testing, by hand and from the side of the code. **[user]** Said 2026-12-30: "Добавляем ещё один вид тестирования и также работаем над ним, как над предыдущими - penetration testing. Оно может быть мануальным и со стороны кода."
+  And for every project, not only TrueStart **[user]**, said 2026-12-29: "Учти что плагин используется для написания любых проектов, а не только TrueStart."
+
+C28 to C37 were proposed by Claude and accepted by the user on 2026-12-30 with the text they stood in, C38 and C39 the same day with the plan. The numbers of the decisions are those of `decisions.md`.
+
+- C28. A skill of its own, `projector:security`, loaded only when a change touches the border of the program (D50). **[assumption]**
+- C29. The user can call it: the code stays as it is, they get a list of holes, each is repaired in a chat of its own (D51). **[assumption]**
+- C30. The map of the border lies in the project beside the tests, in a file a script reads. No new field in the profile (D52). **[assumption]**
+- C31. An agent of its own, `projector:attacker`: one for a feature at the border, three independent ones before a release of a program that takes something from outside (D53). **[assumption]**
+- C32. An open hole is described only in `specs/features/` and in the chat. In a published version merge and release follow at once (D54). **[assumption]**
+- C33. A lock looks for keys and passwords in every commit of a branch, with any `remote`, and prints file, line and kind, never the key (D55). **[assumption]**
+- C34. Dependencies, a scanner of the code and keys in the whole history are looked at before a release, dependencies also when they change. The question about a tool comes once in a project (D56). **[assumption]**
+- C35. Only the project's own program is attacked, on a copy of one's own (D57). **[assumption]**
+- C36. In connected projects the first feature at the border begins the map; whole it is due before the next release (D58). **[assumption]**
+- C37. In the frozen `workflow.md` only the lines change which C31 to C34 touch (D59). **[assumption]**
+- C38. The repair of a hole in a published version is a small release of its own (D60). **[assumption]**
+- C39. A key the user pastes into the chat is replaced in the records too, so there their words are not kept letter for letter (D61). **[assumption]**
 
 - C12. Manual tests are divided into files, so that an agent does not read one big one. **[user]** (2026-12-22)
 - C9. Descriptions and scripts of manual tests are public in the repository; plans stay in `specs/`. **[user]** They are part of the

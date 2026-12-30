@@ -1,5 +1,5 @@
 {
   "name": "projector",
   "description": "A workflow for any project with git: one chat, one feature, four gates, and locks that ask for the proof",
-  "agents": ["./agents/coder.md", "./agents/checker.md"]
+  "agents": ["./agents/coder.md", "./agents/checker.md", "./agents/attacker.md"]
 }

@@ -22,4 +22,6 @@ What they must do is in [docs/contract.md](../docs/contract.md). Change it toget
 - Compare paths with `toPath` and `inside`, never as text: letter case, `/c/...`, `..` and copies of the project all occur.
 - Every refusal has a test, and so has its permitted twin. A lock that refuses too much stops the user's work.
 - The tests run in throwaway repositories and never call `cargo` or `gh`; their profile is `skills/connect/truestart.json` with other `checks`, and `core.programs` is an object so that they can replace `gh`.
+- `leaks` looks for keys and passwords in every commit of a branch. A lock never prints or records one: `hide` stands in `record`, in what `step.js` prints, in `check.log` and in what `lock.js` answers. A new way out needs it too. Cut a text only after `hide`, half a key is not recognised.
+- Made-up keys in the tests are put together from parts, otherwise GitHub may stop the push of this repository.
 - Node.js only, no packages.

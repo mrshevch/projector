@@ -1,6 +1,6 @@
 # Decisions about the skill and its locks
 
-All chosen by the user on 2026-12-22, D25 to D30 on 2026-12-23, D40 on 2026-12-24, D31 to D37 on 2026-12-25, D38 on 2026-12-26, D39 and D41 to D49 on 2026-12-29.
+All chosen by the user on 2026-12-22, D25 to D30 on 2026-12-23, D40 on 2026-12-24, D31 to D37 on 2026-12-25, D38 on 2026-12-26, D39 and D41 to D49 on 2026-12-29, D50 to D61 on 2026-12-30.
 
 | # | Question | Choice | Rejected |
 |---|---|---|---|
@@ -50,6 +50,18 @@ All chosen by the user on 2026-12-22, D25 to D30 on 2026-12-23, D40 on 2026-12-2
 | D47 | Whether the tests are any good | Before a release faults are put on purpose into the files that changed, and the plan gets the list of those no test noticed. Proposed by Claude | A lock with a quota |
 | D48 | Projects already connected | The new holds for new features and bugs, old manual checks are turned into scripts when a change touches them. The lock of D43 cannot tell old from new, so an open feature gets it at once. Proposed by Claude | Turning over all old checks first; a date in the lock |
 | D49 | What the user sees before they accept | A demo of the version in the copy, in every project and at every stage, in place of the installation and the check by hand (D30). Asked for by the user on 2026-12-29: while an application is not whole there is little to test by hand; in Nocord they twice said "Принимаю", then had to have it installed and say it again. Proposed by Claude: the demo comes from the running program, never from drawings; "Принимаю" accepts the code the copy holds at that moment (D34); "Устанавливай" stays as a lock on the commands of `install`, for an installation the user asks for. The price: the lock no longer knows which version the user has seen | The installation as a choice, or by a stage in the profile, before and after the MVP; a lock that asks for a demo: it cannot see whether it shows anything; no lock on installing |
+| D50 | Where penetration tests stand | In a skill of their own, `projector:security`, loaded only when a change touches the border of the program. Asked for by the user on 2026-12-30, the form of D50 to D61 is proposed by Claude and accepted | A part of `projector:test`: it is nearly full, and a new colour would bring the attack with it |
+| D51 | An attack without a feature | The user calls the skill, gets a list of holes, the code stays; each is repaired by `projector:fix`. It runs on the existing `proto/` copy and is closed with "Закрыть", no lock changes | Only before releases |
+| D52 | Where the map of the border lies | In the project beside its tests, in a file a script compares with the program | A `.md`: nobody compares it with the code. A field in the profile |
+| D53 | Who attacks | An agent, `projector:attacker`: one for a feature at the border, three independent ones before a release. The attack is a scenario, the lock sees only that its report exists | The checker: the hook reads its last message as verdicts, so the report is lost or a second table wipes out a `fail` (tried 2026-12-30). A lock for attacks: it cannot see whether one is good |
+| D54 | What is said of an open hole | Nothing in a pull request, commit, changelog, issue or name of a branch. The published diff and test show it all the same, so in a published version merge and release follow at once | A full description in the pull request |
+| D55 | Keys and passwords | `check`, a push and the local merge look at every commit of the branch, with any `remote`, also at what a merge itself brings (`--diff-merges=remerge`, Git 2.35). The lock prints place, kind and a label, the first 8 signs of the SHA-256 of the line; "Оставить" to a question with that label lets it stay. The price: a push takes longer the more it holds | Comparing only the beginning and the end of the branch: a key that was taken out again goes along. The line itself in the question: it would lie in the chat, `events.jsonl` and `history/` |
+| D56 | Scanner, dependencies, keys in the whole history | Once before a release, dependencies also when they change; a tool is asked for once in a project, as in D45 | In every `check` |
+| D57 | What may be attacked | Only the project's own program on a copy of one's own | A live server |
+| D58 | Projects already connected | The first feature at the border begins the map, the next release needs it whole, as in D48 | The whole map at once |
+| D59 | The frozen `workflow.md` | Only the lines that D53 to D56 and D60 touch | Leaving it: text and locks would differ |
+| D60 | A hole in a published version | A small release of its own through `projector:ship`, one attacker, "Выпускай" before the first push. Chosen by the user on 2026-12-30 | The whole round of `projector:release`: the hole would be public for hours before the repair is out |
+| D61 | A key in the records | It is replaced by `[secret]` in `events.jsonl`, `check.log` and all a lock prints, also in the user's own words. Chosen by the user on 2026-12-30. The price: there their words are not letter for letter | Only in the messages about keys: a line with an e-mail or a TODO beside the key was printed whole |
 
 D12 to D14 belong to the stopped branch `feat/no-stubs`.
 
@@ -68,6 +80,22 @@ Facts behind D42 to D47, measured before 2026-12-29 on one drawn menu with 212 f
 | Calls that fail | Examples: 44 % | Each call fails once: 94 % | Calls times 7 kinds of failure |
 | 10 % slower | A limit: 0 % | Two builds in turns: 44 to 100 %, more on a quiet machine | 40 pairs, more than 3 % and p < 0.01 |
 | 100 KB lost with each action | A limit: 0 % | The end against the middle: 100 % | 100 repeats, more than 1 MB |
+
+Facts behind D50 to D58, measured on 2026-12-30 on one small service in Python with 29 addresses, inside the test, without a network; holes and weakened checks were put in one at a time. One service, one author of the rules; holes of memory, browser, server settings and phones were not among them, and how a model searches was not measured:
+
+| Way | 79 holes chosen by the author of the rules | 20 holes from the parts of the OWASP guide the author had not covered | 98 weakened checks, places chosen by a script | 20 back doors put in by the same script |
+|---|---|---|---|---|
+| 40 steps "send A, see B" | 38 % | 0 % | 41 % | 0 % |
+| A scanner of the code | 6 % | 15 % | 0 % | 0 % |
+| 15 rules | 97 % | 10 % | 72 % | 0 % |
+| 18 rules and the map, 1623 runs in 4 seconds | 99 % | 95 %, but added after this list | 74 % | 80 %, but that is what the map is made for |
+
+Reading the code as an attacker found 8 more holes in a version in which all rules and steps were green; the reader was the author of the service. Of the 25 weakened checks the 18 rules missed 10 were holes (the author's judgement): five needed another input (`1.5`, `-1`, `</title>`, a line break, another protocol), four had no rule, one cannot be seen from outside.
+
+Published, about people, read on 2026-12-30: one reader of the code found 2.33 of 7 holes on average, none more than 5 (Edmundson and others, 2013, people.eecs.berkeley.edu/~daw/papers/coderev-essos13.pdf). That three find about two thirds is our calculation, if they search independently. Free search found 2.22 holes an hour, work by a list 0.69 (Elder and others, 2022, arxiv.org/abs/2208.01595);
+in the older study their table 9 compares with, free search was the slower one in all three programs. So neither stands alone here.
+
+The forms of keys found 95 % of 1920 made-up ones. In the added lines of five projects there were 6 false alarms; the forms were then narrowed by 3 of them.
 
 Facts behind the others: a hook's refusal works in every permission mode, but `UserPromptSubmit` also fires on turns that Claude
 Code starts by itself (code.claude.com/docs/en/hooks-guide). Hook input must be read as UTF-8, or the Russian phrases arrive

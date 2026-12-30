@@ -24,7 +24,9 @@ The chat is named `fix: <the problem as the user described it, short, in Russian
 | Built as planned, and wrong all the same | To-dos cannot be renamed in the menu. The approved plan said so under `Will not be` |
 | Looks or feels wrong | Notes and to-dos have a field each. The user had chosen that very picture and saw the problem after living with it |
 
-All three are bugs and get the same care. That they call it a problem is settled; why it is one is your work. An approved plan, a chosen picture or a passed check explains how it came about and is no answer to them.
+A hole in the security is a bug too: load `projector:security`, and describe it nowhere in public until the repair is out, the name of the branch included.
+
+All of these are bugs and get the same care. That they call it a problem is settled; why it is one is your work. An approved plan, a chosen picture or a passed check explains how it came about and is no answer to them.
 
 ## Question the present solution, not the user
 

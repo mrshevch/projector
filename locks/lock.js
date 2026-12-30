@@ -52,7 +52,7 @@ const EVENTS = {
     if (said === 'result') return `${acceptResult(f, state.profile)}\n${standing(state)}`;
     if (said === 'unlock') core.recordChat(chat, { type: 'unlock' });
     else if (said) core.recordChat(chat, { type: 'approve', what: said });
-    else hear(chat, f, { text: prompt.slice(0, 5000) });
+    else hear(chat, f, { text: core.hide(prompt).slice(0, 5000) });
     return standing(state);
   },
 
@@ -148,12 +148,12 @@ function handle(input, { root, plugin }) {
     }
     if (unusable && event === 'PreToolUse' && !core.unlocked(chat) && !core.repairs(input, { root, plugin })) throw unusable;
     if (broken && event === 'PreToolUse' && !core.unlocked(chat) && !core.onlyStep(input, plugin)) throw broken;
-    const out = EVENTS[event](input, { root, plugin, chat, f, profile, heard }) ?? '';
+    const out = core.hide(EVENTS[event](input, { root, plugin, chat, f, profile, heard }) ?? '');
     broken ??= unusable;
     if (broken && event !== 'PreToolUse') throw Object.assign(broken, { out });
     return { code: 0, out, err: '' };
   } catch (e) {
-    const why = e.refusal || e.unusable ? e.message : `The lock is broken: ${e.message}. Repair it in a chat of the Projector folder.`;
+    const why = core.hide(e.refusal || e.unusable ? e.message : `The lock is broken: ${e.message}. Repair it in a chat of the Projector folder.`);
     // Context would keep the checker running, so a broken lock only prints an error.
     if (event === 'SubagentStop') return e.refusal ? { code: 0, out: '', err: '', block: why } : { code: 1, out: '', err: why };
     return event === 'PreToolUse' ? { code: 2, out: '', err: why } : { code: 0, out: e.out ? `${why}\n${e.out}` : why, err: '' };
