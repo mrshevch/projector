@@ -1857,6 +1857,19 @@ test('9. push: no key in any commit of the branch', () => {
   } finally { sh(root, 'update-ref', 'refs/remotes/origin/main', 'main'); }
 });
 
+test('no file hides a key from the lock by what it holds', () => {
+  prove(); const push = `git push -u origin feat/${f.name}`, at = { cwd: copy }, not = why => { const r = bash(push, at); refused(r, why); silent(r.err); }, again = () => sh(copy, 'reset', '-q', '--hard', 'origin/main');
+  const found = () => core.leaks(f, core.commits(copy, 'origin/main..HEAD')).join('\n'), gone = name => { fs.rmSync(path.join(copy, name)); save('gone'); checked(); };
+  for (const text of [`hello\rdiff --git x\n${KEY}\n`, `x\u2028diff --git y\n${KEY}\n`, `${'some text\n'.repeat(960)}\0abc def\nq\0\n${KEY}\n`]) { write(copy, 'src/k.txt', text); save('one'); assert.match(found(), /src\/k\.txt:\d+, a key/); gone('src/k.txt'); not(/src\/k\.txt:\d+, a key/); again(); }
+  write(copy, 'src/m.rs', 'a\rdiff --git x\n// TODO: later\n'); assert.match(core.unfinished(reload()).join(), /src\/m\.rs:2, marker/); fs.rmSync(path.join(copy, 'src/m.rs'));
+
+  // Another body between the same first and last line, in a frame as long as that of a key of 8192 bits.
+  const pem = body => write(copy, 'src/k.pem', `x\n${PEM}\n${`${body.repeat(16)}\n`.repeat(100)}${PEM.replace('BEGIN', 'END')}\nend\n`);
+  pem('aB3d'); save('one'); checked(); const label = /k\.pem:2, a private key, label (\w+)/.exec(bash(push, at).err)[1]; answer(`label ${label}`, 'Оставить'); allowed(bash(push, at));
+  write(copy, 'src/k.pem', `${fs.readFileSync(path.join(copy, 'src/k.pem'))}more\n`); save('beside'); checked(); allowed(bash(push, at));
+  pem('xY9z'); save('two'); gone('src/k.pem'); not(/src\/k\.pem:3, a private key/); again();
+});
+
 test('without GitHub: no key passes check or the merge', () => {
   elsewhere('local key', NODE, FILES, () => {
     build(); say('Принимаю'); checks(); const merge = `git merge --ff-only feat/${f.name}`, not = why => { const r = bash(merge); refused(r, why); silent(r.err); };

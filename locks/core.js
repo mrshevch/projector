@@ -203,39 +203,54 @@ const secret = line => KEYS.find(([, form]) => line.search(form) >= 0)?.[0] ?? (
 // For whatever a lock prints or writes down.
 const hide = text => KEYS.reduce((t, [, form]) => t.replace(form, '[secret]'), text).replace(NAMED, (all, quoted, bare) => mixed(quoted ?? bare) ? all.replace(quoted ?? bare, () => '[secret]') : all);
 
+// So many lines around a change show the first and last line of a private key of which only the middle is new.
+const AROUND = '-U120';
 // The commits of a range, each { hash, tree, message, patch }, with one call of git: two take the hook too long. Of a merge only what it holds beyond its two sides.
 function commits(dir, range) {
-  const [, ...parts] = git(dir, ['-c', 'core.quotePath=false', 'log', '-p', '-U0', '--diff-merges=remerge', '--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '--no-prefix', '--format=%x00%h %T%n%B%x00', range]).split(/\0(\w+) (\w+)\n([^\0]*)\0/);
-  return Array.from({ length: parts.length / 4 }, (_, i) => { const [hash, tree, message, patch] = parts.slice(4 * i); return { hash, tree, message, patch }; });
+  const mark = crypto.randomBytes(16).toString('hex'); // no file can hold it
+  const [, ...parts] = git(dir, ['-c', 'core.quotePath=false', 'log', '-p', AROUND, '--diff-merges=remerge', '--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '--no-prefix', `--format=${mark}%h %T%n%B${mark}`, range]).split(mark);
+  return Array.from({ length: parts.length / 2 }, (_, i) => { const [, hash, tree, message] = /^(\w+) (\w+)\n([^]*)$/.exec(parts[2 * i]); return { hash, tree, message, patch: parts[2 * i + 1] }; });
 }
+// All the branch changes, committed or not, as if it were one commit without a name.
+const uncommitted = (copy, { from, tree }) => ({ message: '', patch: diff(copy, from, tree, AROUND) });
 
-// The keys and passwords in the added lines `now` and in each of the commits, but those of which the user says that they are none. Never the line itself: what is printed stays in the chat.
-function leaks(f, all, now = []) {
-  const places = [...now.map(({ file, line, text }) => [`${file}:${line}`, text, file]), ...all.flatMap(({ hash, message, patch }) => [...message.split('\n').map(text => [`commit ${hash}, its message`, text, hash]),
-    ...patched(patch).filter(l => l.line).map(({ file, line, text }) => [`commit ${hash}, ${file}:${line}`, text, `${hash} ${file}`])])];
-  const found = places.flatMap(([where, text, source], i) => {
-    const what = secret(text), rest = what === 'a private key' ? places.slice(i + 1, i + 200).filter(p => p[2] === source).map(p => p[1].trim()) : []; // its first line is the same in every such file
-    const label = what && crypto.createHash('sha256').update([text.trim(), ...rest.slice(0, rest.findIndex(l => l.startsWith('-----END')) + 1 || undefined)].join('\n')).digest('hex').slice(0, 8);
-    return !what || answered(f, q => named(q, label), 'оставить') ? [] : [`${where}, ${what}, label ${label}`];
+// The keys and passwords the commits add, but those of which the user says that they are none. Never the line itself: what is printed stays in the chat.
+function leaks(f, all) {
+  const places = all.flatMap(({ hash, message, patch }) => [...message.split('\n').map(text => ({ where: `commit ${hash}, its message`, text, added: true, source: hash })),
+    ...patched(patch).filter(l => l.line).map(({ file, line, text, around }) => ({ where: `${hash ? `commit ${hash}, ` : ''}${file}:${line}`, text, added: !around, source: `${hash} ${file}` }))]);
+  const found = places.flatMap(({ text, added, source }, i) => {
+    const what = secret(text);
+    let block = [places[i]];
+    if (what === 'a private key') { // its first line is the same in every such file, so all of them count
+      const rest = places.slice(i, i + 200).filter(p => p.source === source), end = rest.findIndex(p => p.text.includes('-----END'));
+      if (end < 0 && !added) return [];
+      block = end < 0 ? rest : rest.slice(0, end + 1);
+    }
+    const label = what && crypto.createHash('sha256').update(block.map(p => p.text.trim()).join('\n')).digest('hex').slice(0, 8), fresh = block.find(p => p.added);
+    return !what || !fresh || answered(f, q => named(q, label), 'оставить') ? [] : [`${fresh.where}, ${what}, label ${label}`];
   });
   return !found.length ? [] : [`${found.join('\n')}\nNever repeat the line itself, in the chat neither. A real one: the user revokes it first, then take it out; out of a commit with git reset --soft to the one before it and a new commit. None? The user answers "Оставить" to a question that names the place and the label`];
 }
 
 // ---- What is unfinished
 
-// The lines a patch of git adds, and without a number those it takes away.
-function patched(diff) {
+const diff = (copy, from, tree, around) => git(copy, ['-c', 'core.quotePath=false', 'diff', '--no-ext-diff', '--no-color', '--no-renames', '--no-prefix', around, from, tree]);
+
+// The lines of a patch of git: those it adds, those `around` them, and without a number those it takes away.
+function patched(patch) {
   const all = [];
   // Every line of a file stands behind "+" or "-", so only git itself begins one with "diff" or "@@".
-  for (const part of diff.split(/^diff --git /m)) {
+  // Not with ^ and $ of a RegExp: for them a line ends at \r and U+2028 too, which a file may hold.
+  for (const part of `\n${patch}`.split('\ndiff --git ')) {
     const [head, ...hunks] = part.split('\n@@ ');
-    const file = /^(?:---|\+\+\+) (?!\/dev\/null)(.+?)\t?$/m.exec(head)?.[1];
+    const file = head.split('\n').map(l => /^(?:---|\+\+\+) (?!\/dev\/null)([^]+?)\t?$/.exec(l)?.[1]).find(Boolean);
     if (!file) continue;
     for (const hunk of hunks) {
       let line = +/\+(\d+)/.exec(hunk)[1];
       for (const text of hunk.split(/\r?\n/).slice(1)) {
         if (text[0] === '+') all.push({ file, line: line++, text: text.slice(1) });
         else if (text[0] === '-') all.push({ file, text: text.slice(1) });
+        else if (text[0] === ' ') all.push({ file, line: line++, text: text.slice(1), around: true });
       }
     }
   }
@@ -246,7 +261,7 @@ function patched(diff) {
 function added(copy, { from, tree } = changes(copy), fits) {
   const profile = profileIn(copy);
   fits ??= file => written(profile, file);
-  const all = patched(git(copy, ['-c', 'core.quotePath=false', 'diff', '--no-ext-diff', '--no-color', '--no-renames', '--no-prefix', '-U0', from, tree])).filter(l => fits(l.file));
+  const all = patched(diff(copy, from, tree, '-U0')).filter(l => fits(l.file));
   return { lines: all.filter(l => l.line), gone: all.filter(l => !l.line).map(l => l.text) };
 }
 
@@ -1050,5 +1065,5 @@ function standing(f, plugin, chatId) {
 }
 
 module.exports = { TEXTS, added, answered, approved, baseOf, changes, chat, commandsOf, commits, connected, copyOf, decide, feature, features, featuresDir, findRoot, foldersOf, git, gitDir, guides, hide, hollow, inside, isOpen, isWork, lastWork,
-  leaks, load, loaded, named, onlyStep, personal, phrase, planHash, planLacks, product, programCode, programs, proven, readEvents, record, recordChat, repairs, report, results, scenarios, secret, sha, shown, since, slash, standing, state, stub, tells, toPath, treeOf, unfinished,
+  leaks, load, loaded, named, onlyStep, personal, phrase, planHash, planLacks, product, programCode, programs, proven, readEvents, record, recordChat, repairs, report, results, scenarios, secret, sha, shown, since, slash, standing, state, stub, tells, toPath, treeOf, uncommitted, unfinished,
   unguided, unlocked, unready };

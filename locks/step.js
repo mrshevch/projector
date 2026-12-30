@@ -106,7 +106,7 @@ const COMMANDS = {
     const log = path.join(f.dir, 'check.log'), profile = profileOf(f.root);
     fs.writeFileSync(log, '');
     const seen = core.changes(copy), told = core.tells(f, seen).map(t => `Noticed: ${t}`), lines = core.added(copy, seen, () => true).lines, commits = core.commits(copy, `${seen.from}..HEAD`);
-    const missing = [...core.proven(f), ...core.unready(f, seen), ...core.leaks(f, commits, lines), ...(profile.remote === 'github' ? core.personal(copy, [...seen.files, ...lines.map(l => l.text), ...commits.flatMap(c => c.message.split('\n'))]) : [])];
+    const missing = [...core.proven(f), ...core.unready(f, seen), ...core.leaks(f, [core.uncommitted(copy, seen), ...commits]), ...(profile.remote === 'github' ? core.personal(copy, [...seen.files, ...lines.map(l => l.text), ...commits.flatMap(c => c.message.split('\n'))]) : [])];
     for (const line of profile.checks) {
       const { failed, printed } = runCheck(line, copy);
       fs.appendFileSync(log, `\n$ ${core.hide(line)}\n${printed.join('\n')}\n`);
