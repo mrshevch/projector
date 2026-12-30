@@ -95,7 +95,7 @@ Reading the code as an attacker found 8 more holes in a version in which all rul
 Published, about people, read on 2026-12-30: one reader of the code found 2.33 of 7 holes on average, none more than 5 (Edmundson and others, 2013, people.eecs.berkeley.edu/~daw/papers/coderev-essos13.pdf). That three find about two thirds is our calculation, if they search independently. Free search found 2.22 holes an hour, work by a list 0.69 (Elder and others, 2022, arxiv.org/abs/2208.01595);
 in the older study their table 9 compares with, free search was the slower one in all three programs. So neither stands alone here.
 
-The forms of keys found 95 % of 1920 made-up ones. In the added lines of five projects there were 6 false alarms; the forms were then narrowed by 3 of them.
+The forms of keys: in the first version 95 % of 1920 made-up ones, today 98.6 % of 4200 others; those that are missed are passwords, mostly without a digit. In the 89,000 added lines of five projects 3 false alarms.
 
 Facts behind the others: a hook's refusal works in every permission mode, but `UserPromptSubmit` also fires on turns that Claude
 Code starts by itself (code.claude.com/docs/en/hooks-guide). Hook input must be read as UTF-8, or the Russian phrases arrive

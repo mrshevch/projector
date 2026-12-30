@@ -189,18 +189,19 @@ function personal(dir, lines) {
 // ---- Keys and passwords
 
 // All with "g" for `hide`.
-const KEYS = [['a private key', /-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\w+/=:,\\-]*/g], ['a password in an address', /\b\w+:\/\/[^\s:/@]+:[^\s:/@{}$<]{6,}@[\w.-]+/g],
-  ...[/\bAKIA[0-9A-Z]{16}\b/g, /\bgh[pousr]_[A-Za-z0-9]{36,}/g, /\bgithub_pat_\w{60,}/g, /\bglpat-[\w-]{20,}/g, /\bxox[abprs]-[\w-]{20,}/g, /\b[rs]k_live_\w{20,}/g, /\bAIza[\w-]{35,}/g, /\bnpm_[A-Za-z0-9]{36,}/g, /\bpypi-AgE[\w-]{50,}/g,
-    /\bsk-(?:proj|ant)-[\w-]{40,}/g, /\b\d{8,10}:AA[\w-]{33,}/g, /\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{20,}/g].map(form => ['a key', form])];
-// A name that says "secret" with a value beside it; the value counts when it holds a letter and a digit, and without quotes is no type `Vec<u8>` and no `parts[1]`.
-const NAMED = /(?:password|passwd|secret|api_?key|access_?key|auth_?token)\w{0,40}["']?\s*[:=]\s*(?:["']|(?![\w:.]*[<[]))(?!["'${<]|env|process|os\.|std::|None|null|true|false)([^\s"',;(){}]{10,})/gi;
+const KEYS = [['a private key', /-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----(?:[^]{0,20000}?-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----|(?:(?:\s|\\[rn])+[A-Za-z0-9+/=]{20,})*)/g], ['a password in an address', /\b\w+:\/\/[^\s:/@]*:[^\s:/@{}$<]{6,}@[\w.-]+/g],
+  ...[/\bA[KS]IA[0-9A-Z]{16}\b/g, /\bgh[pousr]_[A-Za-z0-9]{36,}/g, /\bgithub_pat_\w{60,}/g, /\bglpat-[\w-]{20,}/g, /\bxox[abprs]-[\w-]{20,}/g, /\b[rs]k_live_\w{20,}/g, /\bAIza[\w-]{35,}/g, /\bnpm_[A-Za-z0-9]{36,}/g, /\bpypi-AgE[\w-]{50,}/g,
+    /\bsk-(?:(?:proj|ant|svcacct|admin)-[\w-]{40,}|[A-Za-z0-9]{40,})/g, /\b\d{8,10}:AA[\w-]{33,}/g, /\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{20,}/g].map(form => ['a key', form])];
+// A name that says "secret", perhaps a type, and a value: in quotes all of it, without them no type, call, index or `a.b`. The value counts when it holds a letter and a digit.
+const NAMED = new RegExp(/(?:password|passwd|secret|api_?key|access_?key|auth_?token)\w{0,40}\\?["']?[ \t]*(?:=>|:=|={1,3}|:|:[\w \t.:<>[\]&'|?]{1,40}=)[ \t]*/.source
+  + /(?:[a-z]{0,2}\\?["'`](?![${<])([^\s"'`]{10,2000})["'`]|(?!\$|[\w$]+(?:\??\.[\w$]+)+(?:[\s,;)}]|$))([^\s"'`,;(){}<>[\]]{10,2000})(?=[\s"'`,;)}\]]|$)(?![ \t]*=))/.source, 'gi');
 const mixed = value => /[a-z]/i.test(value) && /\d/.test(value);
 
 // What the line gives away, undefined for nothing.
 // shortcut: known forms and names only, a password in a sentence is not seen; add the form when one slips through.
-const secret = line => KEYS.find(([, form]) => line.search(form) >= 0)?.[0] ?? ([...line.matchAll(NAMED)].some(([, value]) => mixed(value)) ? 'a password or key by its name' : undefined);
+const secret = line => KEYS.find(([, form]) => line.search(form) >= 0)?.[0] ?? ([...line.matchAll(NAMED)].some(([, quoted, bare]) => mixed(quoted ?? bare)) ? 'a password or key by its name' : undefined);
 // For whatever a lock prints or writes down.
-const hide = text => KEYS.reduce((t, [, form]) => t.replace(form, '[secret]'), text).replace(NAMED, (all, value) => mixed(value) ? `${all.slice(0, -value.length)}[secret]` : all);
+const hide = text => KEYS.reduce((t, [, form]) => t.replace(form, '[secret]'), text).replace(NAMED, (all, quoted, bare) => mixed(quoted ?? bare) ? all.replace(quoted ?? bare, () => '[secret]') : all);
 
 // The commits of a range, each { hash, tree, message, patch }, with one call of git: two take the hook too long. Of a merge only what it holds beyond its two sides.
 function commits(dir, range) {
@@ -210,10 +211,11 @@ function commits(dir, range) {
 
 // The keys and passwords in the added lines `now` and in each of the commits, but those of which the user says that they are none. Never the line itself: what is printed stays in the chat.
 function leaks(f, all, now = []) {
-  const places = [...now.map(({ file, line, text }) => [`${file}:${line}`, text]), ...all.flatMap(({ hash, message, patch }) => [...message.split('\n').map(text => [`commit ${hash}, its message`, text]),
-    ...patched(patch).filter(l => l.line).map(({ file, line, text }) => [`commit ${hash}, ${file}:${line}`, text])])];
-  const found = places.flatMap(([where, text]) => {
-    const what = secret(text), label = what && crypto.createHash('sha256').update(text.trim()).digest('hex').slice(0, 8);
+  const places = [...now.map(({ file, line, text }) => [`${file}:${line}`, text, file]), ...all.flatMap(({ hash, message, patch }) => [...message.split('\n').map(text => [`commit ${hash}, its message`, text, hash]),
+    ...patched(patch).filter(l => l.line).map(({ file, line, text }) => [`commit ${hash}, ${file}:${line}`, text, `${hash} ${file}`])])];
+  const found = places.flatMap(([where, text, source], i) => {
+    const what = secret(text), rest = what === 'a private key' ? places.slice(i + 1, i + 200).filter(p => p[2] === source).map(p => p[1].trim()) : []; // its first line is the same in every such file
+    const label = what && crypto.createHash('sha256').update([text.trim(), ...rest.slice(0, rest.findIndex(l => l.startsWith('-----END')) + 1 || undefined)].join('\n')).digest('hex').slice(0, 8);
     return !what || answered(f, q => named(q, label), 'оставить') ? [] : [`${where}, ${what}, label ${label}`];
   });
   return !found.length ? [] : [`${found.join('\n')}\nNever repeat the line itself, in the chat neither. A real one: the user revokes it first, then take it out; out of a commit with git reset --soft to the one before it and a new commit. None? The user answers "Оставить" to a question that names the place and the label`];
@@ -895,7 +897,7 @@ function planLacks(f) {
   const promises = items('Promised before'), found = items('Research');
   const wrong = [], choices = rows(part('Your decisions'), DECISIONS, wrong, { none: true });
   const said = f.events.filter(e => e.type === 'user').map(e => plain(e.text));
-  const unsaid = r => r.Chosen && !(plain(r.Chosen) && said.some(s => named(s, plain(r.Chosen))));
+  const unsaid = r => r.Chosen && !(plain(r.Chosen) && said.some(s => named(s, plain(hide(r.Chosen)))));
   return [
     ...empty(part('Goal'), ['Was', 'Will be']),
     ...(f.kind === 'bug' ? bare('Cause') : []),
