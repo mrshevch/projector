@@ -30,12 +30,7 @@ const COMMANDS = {
     const f = chat.feature && core.feature(root, chat.feature.dir), dir = (f && core.copyOf(f)) ?? root;
     // --branch: a first line that core.git may trim.
     const loose = () => core.git(dir, ['status', '--branch', '--porcelain', '-z', '-uall', '--no-renames']).split('\0'), before = loose();
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'projector-')), fd = fs.openSync(path.join(tmp, 'log'), 'a+');
-    let results;
-    try { results = draft.checks.map(line => runCheck(line, dir, fd)); } finally {
-      fs.closeSync(fd);
-      fs.rmSync(tmp, { recursive: true, force: true });
-    }
+    const results = draft.checks.map(line => runCheck(line, dir));
     const output = results.flatMap(({ failed, line, printed }) => [`${failed ? 'failed' : 'passed'}: ${line}`, ...printed.slice(-15)]);
     if (results.some(r => r.failed)) fail(...output, 'Nothing can be approved until every check passes: repair the project, or the draft where it is wrong');
     const files = core.git(dir, ['ls-files', '-z', '-c', '-o', '--exclude-standard']).split('\0');
@@ -110,20 +105,19 @@ const COMMANDS = {
     const copy = core.copyOf(f) ?? fail('there is no copy: step.js work');
     const log = path.join(f.dir, 'check.log'), profile = profileOf(f.root);
     fs.writeFileSync(log, '');
-    const fd = fs.openSync(log, 'a+');
-    try {
-      const seen = core.changes(copy), told = core.tells(f, seen).map(t => `Noticed: ${t}`);
-      const missing = [...core.proven(f), ...core.unready(f, seen), ...(profile.remote === 'github' ? personalData(copy, seen) : [])];
-      for (const { failed, line, printed } of profile.checks.map(line => runCheck(line, copy, fd))) if (failed) missing.push([`failed: ${line}`, ...printed.slice(-60)].join('\n').trimEnd());
-      if (core.treeOf(copy) !== seen.tree) missing.push('files changed while the check ran, one that a tool writes for example: run it again');
-      if (profileOf(f.root).t !== profile.t) missing.push('the profile was approved anew while the check ran: run it again');
-      fs.writeSync(fd, `\n${missing.join('\n') || 'All checks have passed.'}\n`);
-      if (missing.length) fail(...missing, ...told, `The whole output of the commands: ${core.slash(log)}`);
-      core.record(f, { type: 'check', tree: seen.tree });
-      return ['All checks have passed on the files as they are now. Any change makes this worthless.', ...told, ...saveHistory(plugin, f, 'check')];
-    } finally {
-      fs.closeSync(fd);
+    const seen = core.changes(copy), told = core.tells(f, seen).map(t => `Noticed: ${t}`), lines = core.added(copy, seen, () => true).lines, commits = core.commits(copy, `${seen.from}..HEAD`);
+    const missing = [...core.proven(f), ...core.unready(f, seen), ...core.leaks(f, [core.uncommitted(copy, seen), ...commits]), ...(profile.remote === 'github' ? core.personal(copy, [...seen.files, ...lines.map(l => l.text), ...commits.flatMap(c => c.message.split('\n'))]) : [])];
+    for (const line of profile.checks) {
+      const { failed, printed } = runCheck(line, copy);
+      fs.appendFileSync(log, `\n$ ${core.hide(line)}\n${printed.join('\n')}\n`);
+      if (failed) missing.push([`failed: ${line}`, ...printed.slice(-60)].join('\n').trimEnd());
     }
+    if (core.treeOf(copy) !== seen.tree) missing.push('files changed while the check ran, one that a tool writes for example: run it again');
+    if (profileOf(f.root).t !== profile.t) missing.push('the profile was approved anew while the check ran: run it again');
+    fs.appendFileSync(log, core.hide(`\n${missing.join('\n') || 'All checks have passed.'}\n`));
+    if (missing.length) fail(...missing, ...told, `The whole output of the commands: ${core.slash(log)}`);
+    core.record(f, { type: 'check', tree: seen.tree });
+    return ['All checks have passed on the files as they are now. Any change makes this worthless.', ...told, ...saveHistory(plugin, f, 'check')];
   },
 
   close({ root, plugin, f, rest: [branch] }) {
@@ -177,13 +171,18 @@ function onlyMerged(root, f, branch) {
   if (state !== 'MERGED') no(`the pull request of ${branch} is ${state}, not MERGED`);
 }
 
-// One command of the profile through the shell. What it prints goes to the open file `fd`.
-function runCheck(line, cwd, fd) {
-  fs.writeSync(fd, `\n$ ${line}\n`);
-  const at = fs.fstatSync(fd).size, r = spawnSync(line, { shell: true, cwd, stdio: ['ignore', fd, fd], windowsHide: true });
-  const text = Buffer.alloc(fs.fstatSync(fd).size - at);
-  fs.readSync(fd, text, 0, text.length, at);
-  return { failed: Boolean(r.error) || r.status !== 0, line, printed: [...(r.error ? [r.error.message] : []), ...text.toString().trimEnd().split(/\r?\n/)] };
+// One command of the profile through the shell. What it prints lies outside the project until `hide` has seen it: all of specs/ goes into the private history.
+function runCheck(line, cwd) {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'projector-'));
+  try {
+    const file = path.join(tmp, 'log'), fd = fs.openSync(file, 'a');
+    let r;
+    try { r = spawnSync(line, { shell: true, cwd, stdio: ['ignore', fd, fd], windowsHide: true }); } finally { fs.closeSync(fd); }
+    const text = core.hide(fs.readFileSync(file, 'utf8'));
+    return { failed: Boolean(r.error) || r.status !== 0, line, printed: [...(r.error ? [r.error.message] : []), ...text.trimEnd().split(/\r?\n/)] };
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
 }
 
 // The project's own .gitignore stays the user's: what the workflow makes is ignored on this PC only.
@@ -192,11 +191,6 @@ function exclude(root) {
   const more = ['/specs/features/', '/specs/project.json', '/.claude/worktrees/'].filter(line => !lines.includes(line));
   fs.mkdirSync(path.dirname(file), { recursive: true });
   if (more.length) fs.appendFileSync(file, `${text && !text.endsWith('\n') ? '\n' : ''}${more.join('\n')}\n`);
-}
-
-function personalData(copy, { from, tree }) {
-  const added = core.git(copy, ['diff', '--no-ext-diff', '--no-color', '--no-renames', '-U0', from, tree]).split('\n').filter(l => l.startsWith('+'));
-  return core.personal(copy, [...added, ...core.git(copy, ['log', '--format=%B', `${from}..HEAD`]).split('\n')]);
 }
 
 function saveHistory(plugin, f, command) {
@@ -225,9 +219,9 @@ function run(argv, { cwd, plugin }) {
     if (!/^(profile|start)$/.test(name) && !fs.existsSync(core.featuresDir(root))) fail(`no project with features at ${core.slash(root)}: run this in the project's folder`);
     const chat = at >= 0 && core.chat(root, id);
     const f = /^(profile|start|resume)$/.test(name) ? undefined : pick(root, chat, cwd, lost);
-    return { ok: true, lines: [...COMMANDS[name]({ root, plugin, chat, f, lost, rest }), ...lost] };
+    return { ok: true, lines: [...COMMANDS[name]({ root, plugin, chat, f, lost, rest }), ...lost].map(core.hide) };
   } catch (e) {
-    return { ok: false, lines: [...e.lines ?? [e.message], ...lost] };
+    return { ok: false, lines: [...e.lines ?? [e.message], ...lost].map(core.hide) };
   }
 }
 

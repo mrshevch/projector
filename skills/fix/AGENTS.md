@@ -8,5 +8,5 @@ This is about changing the skill. To work by it, read `SKILL.md`: it is the only
   `docs/requirements.md`). Do not relax them.
 - It has no lock of its own: a fix is a feature of the kind `bug`. That the skill was loaded and that `research.md` exists no lock checks.
 - The eight questions are what has to be known, not an order or a quota.
-- It names `projector:apple-design`, `projector:test` and the stage skills `projector:plan`, `projector:mockup`, `projector:work` and `projector:ship`. Rename them here too.
+- It names `projector:apple-design`, `projector:test`, `projector:security` and the stage skills `projector:plan`, `projector:mockup`, `projector:work` and `projector:ship`. Rename them here too.
 - `description` in the head of `SKILL.md` decides when Claude loads the skill. `projector:feature` sends every bug here too.

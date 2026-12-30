@@ -9,7 +9,7 @@ It works in any project that has git: any language, new or old, with GitHub or w
 | Gate | Opens with | What must be true |
 |---|---|---|
 | 1. Plan | You say **"Утверждаю план"** | The plan is complete: web research with links, scenarios, your decisions, what may get worse |
-| 2. Commit | You see a demo and say **"Принимаю"**, then `step.js check` passes | Every scenario has a result with evidence; tests, linter and build pass; nothing is left unfinished |
+| 2. Commit | You see a demo and say **"Принимаю"**, then `step.js check` passes | Every scenario has a result with evidence; tests, linter and build pass; nothing is left unfinished; no key or password in any commit |
 | 3. Merge | The pull request holds exactly what was checked; without GitHub a local merge of exactly that | The same proof. Never a direct or forced push to the main branch |
 | 4. Release | You say **"Выпускай"** | One approval for each release. A project that publishes nothing has no such step |
 
@@ -30,14 +30,16 @@ A third skill, `projector:release`, gets the whole project ready for a release: 
 
 A fourth skill, `projector:fix`, is for a problem: `/projector:fix` and what bothers you. You alone say what a problem is, also when it was built exactly as you once approved and you only see it now. Most of the time goes into research, not into code: Claude questions the present solution, reads rules, documentation and studies, looks how others do it, then tells you why it is a problem and which solutions there are. A fault in the code goes the same way. Give it time, such a chat may take hours. The gates and phrases are the same.
 
-A fifth skill, `projector:connect`, prepares a project for all of this, once: see [Connecting a project](#connecting-a-project).
+A fifth skill, `projector:security`, looks for holes before a stranger finds them. Claude loads it by itself when a change touches the border of the program: who sends it data, rights, secrets, calls outward, updates, money. Then rules run through every entrance, a map lists all the program takes from outside, and an agent with the code in hand attacks a copy of your program, before a release three of them. You can also ask: "Проверь безопасность". Then nothing is changed, you get a list, and each hole is repaired in a chat of its own. An open hole is never described in public. Whether an attack was any good no lock sees.
+
+A sixth skill, `projector:connect`, prepares a project for all of this, once: see [Connecting a project](#connecting-a-project).
 
 ## Installation
 
 You need, on Windows:
 
 - Claude Code (tried with 2.1.351) and a strong model. The gates leave the way open, and a weaker model may need more guidance than they give.
-- Node.js 24 or newer and Git with Git Bash.
+- Node.js 24 or newer and Git 2.35 or newer with Git Bash.
 - For projects on GitHub: GitHub CLI in `C:\Program Files\GitHub CLI\`, signed in.
 - What the project itself needs to build and test.
 
@@ -119,7 +121,7 @@ A phrase counts only as the whole message, or as a button with exactly this text
 | "Устанавливай" | One installation on this PC. Claude does not ask for it; say so if you want to try the program yourself |
 | "Принимаю" | The demo is good, and the code as it is at this moment is accepted: documents, commit and merge follow. If the program changes after that, you are asked again |
 | "Выпускай" | One release |
-| "Оставить" | Only as the answer to a question: this shortcut, or this bug, may stay |
+| "Оставить" | Only as the answer to a question: this shortcut, or this bug, may stay, or this line is no key or password |
 | "Закрыть" | Only as the answer to a question: this feature is given up |
 | "Сними замки" | For emergencies: gates 1 to 3 are open for the rest of this chat. Pushing to the main branch, installing and releasing stay locked. Is the profile itself broken, the lock does not know what installs: then only pushing and GitHub releases do |
 
@@ -193,6 +195,8 @@ It says what happens, what should happen, what must not get worse and what is no
 
 - A lock sees that something was proven, not that the proof is good. That is what the checker and your own look are for. It sees that a bug has a name in a test file, not that anybody runs that file.
 - That tests by rules find more was measured on one menu and one project in Rust. For sites, servers and phones it is a forecast. A slowdown nobody thought of shows only before a release.
+- Keys and passwords are found by their form or by a name such as `password` beside them. A password in a sentence is not seen. Never paste a real one into the chat: the locks keep it out of their records, but not out of the chat itself.
+- "No hole was found" is not "there is none". The numbers behind the security skill come from one small service.
 - Which rules a project has beside these, such as files that belong to somebody else, no lock knows. Claude reads them when it connects the project.
 - Shell commands are read, not run: a script that hides a forbidden command is not seen. The locks stop haste, not bad intent.
 - That this way gives better results than the 21 steps before it is a forecast, based on published research. It has not been measured here yet.

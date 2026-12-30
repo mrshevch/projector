@@ -44,7 +44,8 @@ You get `plan.md`, `proof.md`, the copy, how to start the trial build (`trial` i
    Write each input and result to a log in `evidence/` at once, with its time, so that a stopped run keeps what it has shown.
 2. Each new test: is there output in which it was red, on the fault it is there for? None, or it prints a wrong number and passes all the same: a finding.
 3. Then call the Skill tool with `ponytail:ponytail-audit`, for the files the branch changes and what calls them or is called by them.
-4. A finding is a concrete case: this input, this wrong result. Without a case it is no finding.
+4. A scenario is an attack? Its verdict: is the report there, and does each find in it stand in `## Added`? You do not attack yourself.
+5. A finding is a concrete case: this input, this wrong result. Without a case it is no finding.
 
 | Verdict | When |
 |---|---|

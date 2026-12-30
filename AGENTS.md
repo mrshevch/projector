@@ -13,11 +13,12 @@ that ask for the proof at four gates. What is true of one project stands in its 
 | `skills/feature/` | The base of the skill, and the templates of a feature's documents |
 | `skills/plan/`, `skills/mockup/`, `skills/work/`, `skills/ship/` | Its stages, skills of their own. The locks ask that each was loaded |
 | `skills/test/` | How tests are described: rules before examples, how many are enough, where they run. The stages and both agents load it |
+| `skills/security/` | How holes are found: rules, a map of all the program takes from outside, an attack. Loaded where a change touches that border, before a release, or when the user asks |
 | `skills/connect/` | How a project gets its profile, once, and TrueStart's profile as an example |
 | `skills/apple-design/` | The second skill: design rules after Apple, translated to the platform a thing lives on. `feature` applies them at the mockup stage; a lock sees only that they were loaded |
 | `skills/release/` | The third skill: audit, every test, repairs and the new version, through the gates of `feature` |
 | `skills/fix/` | The fourth skill: a problem the user names, researched before it is repaired, through the gates of `feature` |
-| `agents/` | `coder` writes code, `checker` proposes awkward scenarios and runs them all |
+| `agents/` | `coder` writes code, `checker` proposes awkward scenarios and runs them all, `attacker` looks for holes |
 | `hooks/`, `locks/` | The locks, `node --test "locks/*.test.js"` |
 | `history/` | One private git repository a project, with its `specs/` and `TODOS.md`, written by `step.js`. TrueStart's was called `history.git/` before. Never delete one, never publish one |
 

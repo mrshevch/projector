@@ -7,7 +7,7 @@ What Claude Code reads first: it makes the folder Projector a plugin and a marke
 | `plugin.json` | The plugin: its name, its description, its agents |
 | `marketplace.json` | The marketplace the user installs it from |
 
-- Do not rename `projector`. The name is part of `projector:feature` and its stages, `projector:coder` and `projector:checker`, which the locks and the skill write out.
+- Do not rename `projector`. The name is part of `projector:feature` and its stages, `projector:coder`, `projector:checker` and `projector:attacker`, which the locks and the skill write out.
 - `agents` lists the agents by file. Without it Claude Code takes every `.md` in `agents/` for an agent, the guides too (tried
   2026-12-22). A new agent has to be added there.
 - `ponytail` stands in `marketplace.json` with its GitHub repository, so that one command installs it. Do not rename the entry: the locks wait for `ponytail:ponytail`.

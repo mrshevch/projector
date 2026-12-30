@@ -17,6 +17,8 @@ agent that writes code does the same.
 You or `projector:coder` write it. An agent knows nothing of this chat: give it the copy, the scenarios word for word, decisions and promises. Several at once only on different
 files. "Done" is a claim: read it. The output in which its new tests were red goes into `evidence/`, you put it there: the checker looks for it. After `BLOCKED:` or `NEEDS_CONTEXT:` change the task.
 
+A new entrance, a field that is read from outside, a secret or a call outward goes into the map of the border at once, with who may use it (`projector:security`).
+
 ## See it work
 
 Use the trial build early and often: a copy of the program with scripted input, pictures and times. `trial` in the profile says how, `status` prints it. None yet? Build it first if the change can be seen or timed.
@@ -53,6 +55,8 @@ A bug needs one that a script runs; a line in a `.md` or `.txt` passes only with
   and "Доделать". A TODO never stays.
 
 ## The checker
+
+**An attack in the plan comes first:** start a new `projector:attacker` with the card of that row, its finds become rows in `Added` with `bug` and are repaired. So the checker sees the version that holds.
 
 `Checker: yes`: when done, start a new `projector:checker`, second job, with `plan.md`, `proof.md`, the copy, how to start the trial build, and for something visible or timed the build of the main branch. Do not tell it what you think. Each of its findings becomes a row in `Added`, or you tell the user why not.
 

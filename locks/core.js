@@ -75,7 +75,7 @@ function readEvents(file) {
 
 // `log` is a feature or a chat: { file, events }.
 function record(log, event) {
-  const full = { t: new Date().toISOString(), ...event };
+  const full = JSON.parse(JSON.stringify({ t: new Date().toISOString(), ...event }, (_, value) => typeof value === 'string' ? hide(value) : value));
   fs.appendFileSync(log.file, `${JSON.stringify(full)}\n`);
   log.events.push(full);
 }
@@ -183,31 +183,86 @@ function personal(dir, lines) {
   const secrets = [['the account name', os.userInfo().username], ['the home folder', os.homedir()], ['the home folder', slash(os.homedir())],
     ['the e-mail', git(dir, ['config', '--global', '--get', '--default', '', 'user.email'])]];
   return secrets.filter(([, text]) => text)
-    .flatMap(([what, text]) => lines.filter(l => l.toLowerCase().includes(text.toLowerCase())).map(l => `personal data, ${what}: ${l.slice(0, 160)}`));
+    .flatMap(([what, text]) => lines.filter(l => l.toLowerCase().includes(text.toLowerCase())).map(l => `personal data, ${what}: ${hide(l).slice(0, 160)}`));
+}
+
+// ---- Keys and passwords
+
+// All with "g" for `hide`.
+const KEYS = [['a private key', /-----BEGIN [A-Z ]*PRIVATE KEY(?: BLOCK)?-----(?:[^]{0,20000}?-----END [A-Z ]*PRIVATE KEY(?: BLOCK)?-----|(?:(?:\s|\\[rn])+[A-Za-z0-9+/=]{20,})*)/g], ['a password in an address', /\b\w+:\/\/[^\s:/@]*:[^\s:/@{}$<]{6,}@[\w.-]+/g],
+  ...[/\bA[KS]IA[0-9A-Z]{16}\b/g, /\bgh[pousr]_[A-Za-z0-9]{36,}/g, /\bgithub_pat_\w{60,}/g, /\bglpat-[\w-]{20,}/g, /\bxox[abprs]-[\w-]{20,}/g, /\b[rs]k_live_\w{20,}/g, /\bAIza[\w-]{35,}/g, /\bnpm_[A-Za-z0-9]{36,}/g, /\bpypi-AgE[\w-]{50,}/g,
+    /\bsk-(?:(?:proj|ant|svcacct|admin)-[\w-]{40,}|[A-Za-z0-9]{40,})/g, /\b\d{8,10}:AA[\w-]{33,}/g, /\beyJ[\w-]{10,}\.eyJ[\w-]{10,}\.[\w-]{20,}/g].map(form => ['a key', form])];
+// A name that says "secret", perhaps a type, and a value: in quotes all of it, without them no type, call, index or `a.b`. The value counts when it holds a letter and a digit.
+const NAMED = new RegExp(/(?:password|passwd|secret|api_?key|access_?key|auth_?token)\w{0,40}\\?["']?[ \t]*(?:=>|:=|={1,3}|:|:[\w \t.:<>[\]&'|?]{1,40}=)[ \t]*/.source
+  + /(?:[a-z]{0,2}\\?["'`](?![${<])([^\s"'`]{10,2000})["'`]|(?!\$|[\w$]+(?:\??\.[\w$]+)+(?:[\s,;)}]|$))([^\s"'`,;(){}<>[\]]{10,2000})(?=[\s"'`,;)}\]]|$)(?![ \t]*=))/.source, 'gi');
+const mixed = value => /[a-z]/i.test(value) && /\d/.test(value);
+
+// What the line gives away, undefined for nothing.
+// shortcut: known forms and names only, a password in a sentence is not seen; add the form when one slips through.
+const secret = line => KEYS.find(([, form]) => line.search(form) >= 0)?.[0] ?? ([...line.matchAll(NAMED)].some(([, quoted, bare]) => mixed(quoted ?? bare)) ? 'a password or key by its name' : undefined);
+// For whatever a lock prints or writes down.
+const hide = text => KEYS.reduce((t, [, form]) => t.replace(form, '[secret]'), text).replace(NAMED, (all, quoted, bare) => mixed(quoted ?? bare) ? all.replace(quoted ?? bare, () => '[secret]') : all);
+
+// So many lines around a change show the first and last line of a private key of which only the middle is new.
+const AROUND = '-U120';
+// The commits of a range, each { hash, tree, message, patch }, with one call of git: two take the hook too long. Of a merge only what it holds beyond its two sides.
+function commits(dir, range) {
+  const mark = crypto.randomBytes(16).toString('hex'); // no file can hold it
+  const [, ...parts] = git(dir, ['-c', 'core.quotePath=false', 'log', '-p', AROUND, '--diff-merges=remerge', '--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '--no-prefix', `--format=${mark}%h %T%n%B${mark}`, range]).split(mark);
+  return Array.from({ length: parts.length / 2 }, (_, i) => { const [, hash, tree, message] = /^(\w+) (\w+)\n([^]*)$/.exec(parts[2 * i]); return { hash, tree, message, patch: parts[2 * i + 1] }; });
+}
+// All the branch changes, committed or not, as if it were one commit without a name.
+const uncommitted = (copy, { from, tree }) => ({ message: '', patch: diff(copy, from, tree, AROUND) });
+
+// The keys and passwords the commits add, but those of which the user says that they are none. Never the line itself: what is printed stays in the chat.
+function leaks(f, all) {
+  const places = all.flatMap(({ hash, message, patch }) => [...message.split('\n').map(text => ({ where: `commit ${hash}, its message`, text, added: true, source: hash })),
+    ...patched(patch).filter(l => l.line).map(({ file, line, text, around }) => ({ where: `${hash ? `commit ${hash}, ` : ''}${file}:${line}`, text, added: !around, source: `${hash} ${file}` }))]);
+  const found = places.flatMap(({ text, added, source }, i) => {
+    const what = secret(text);
+    let block = [places[i]];
+    if (what === 'a private key') { // its first line is the same in every such file, so all of them count
+      const rest = places.slice(i, i + 200).filter(p => p.source === source), end = rest.findIndex(p => p.text.includes('-----END'));
+      if (end < 0 && !added) return [];
+      block = end < 0 ? rest : rest.slice(0, end + 1);
+    }
+    const label = what && crypto.createHash('sha256').update(block.map(p => p.text.trim()).join('\n')).digest('hex').slice(0, 8), fresh = block.find(p => p.added);
+    return !what || !fresh || answered(f, q => named(q, label), 'оставить') ? [] : [`${fresh.where}, ${what}, label ${label}`];
+  });
+  return !found.length ? [] : [`${found.join('\n')}\nNever repeat the line itself, in the chat neither. A real one: the user revokes it first, then take it out; out of a commit with git reset --soft to the one before it and a new commit. None? The user answers "Оставить" to a question that names the place and the label`];
 }
 
 // ---- What is unfinished
+
+const diff = (copy, from, tree, around) => git(copy, ['-c', 'core.quotePath=false', 'diff', '--no-ext-diff', '--no-color', '--no-renames', '--no-prefix', around, from, tree]);
+
+// The lines of a patch of git: those it adds, those `around` them, and without a number those it takes away.
+function patched(patch) {
+  const all = [];
+  // Every line of a file stands behind "+" or "-", so only git itself begins one with "diff" or "@@".
+  // Not with ^ and $ of a RegExp: for them a line ends at \r and U+2028 too, which a file may hold.
+  for (const part of `\n${patch}`.split('\ndiff --git ')) {
+    const [head, ...hunks] = part.split('\n@@ ');
+    const file = head.split('\n').map(l => /^(?:---|\+\+\+) (?!\/dev\/null)([^]+?)\t?$/.exec(l)?.[1]).find(Boolean);
+    if (!file) continue;
+    for (const hunk of hunks) {
+      let line = +/\+(\d+)/.exec(hunk)[1];
+      for (const text of hunk.split(/\r?\n/).slice(1)) {
+        if (text[0] === '+') all.push({ file, line: line++, text: text.slice(1) });
+        else if (text[0] === '-') all.push({ file, text: text.slice(1) });
+        else if (text[0] === ' ') all.push({ file, line: line++, text: text.slice(1), around: true });
+      }
+    }
+  }
+  return all;
+}
 
 // What the branch adds to the code, or to the files that fit, and what it takes away, line by line.
 function added(copy, { from, tree } = changes(copy), fits) {
   const profile = profileIn(copy);
   fits ??= file => written(profile, file);
-  const lines = [], gone = [];
-  const diff = git(copy, ['-c', 'core.quotePath=false', 'diff', '--no-ext-diff', '--no-color', '--no-renames', '--no-prefix', '-U0', from, tree]);
-  // Every line of a file stands behind "+" or "-", so only git itself begins one with "diff" or "@@".
-  for (const part of diff.split('\ndiff --git ')) {
-    const [head, ...hunks] = part.split('\n@@ ');
-    const file = /^(?:---|\+\+\+) (?!\/dev\/null)(.+?)\t?$/m.exec(head)?.[1];
-    if (!file || !fits(file)) continue;
-    for (const hunk of hunks) {
-      let line = +/\+(\d+)/.exec(hunk)[1];
-      for (const text of hunk.split(/\r?\n/).slice(1)) {
-        if (text[0] === '+') lines.push({ file, line: line++, text: text.slice(1) });
-        else if (text[0] === '-') gone.push(text.slice(1));
-      }
-    }
-  }
-  return { lines, gone };
+  const all = patched(diff(copy, from, tree, '-U0')).filter(l => fits(l.file));
+  return { lines: all.filter(l => l.line), gone: all.filter(l => !l.line).map(l => l.text) };
 }
 
 // Seen by the line alone: "//" in a string opens a comment too, and the text inside a block comment is only seen on its first line or behind "*".
@@ -229,9 +284,9 @@ function stub(line) {
 // `seen`: the changes of the copy, if the caller has them already.
 function unfinished(f, seen) {
   const { lines, gone } = added(copyOf(f), seen);
-  const old = gone.flatMap(text => stub(text) ?? []).map(s => plain(s.words));
+  const old = gone.flatMap(text => stub(hide(text)) ?? []).map(s => plain(s.words));
   return lines.flatMap(({ file, line, text }) => {
-    const { kind, words } = stub(text) ?? {};
+    const { kind, words } = stub(hide(text)) ?? {};
     if (!kind) return [];
     const said = plain(words), at = old.indexOf(said), may = kind !== 'marker' && said.length >= 10;
     if (at >= 0) old.splice(at, 1); // a line that is gone excuses one that is new, so a copy of a moved line asks
@@ -617,12 +672,9 @@ function decide(input, state) {
   return second.refuse || second.uses.length > first.uses.length ? second : first;
 }
 
-// What a push sends beside main: the tree of its last commit, undefined if git cannot read it, and the messages. One call of git, two take too long.
+// What a push sends beside main, the last commit first; nothing if git cannot read it.
 function sent(dir, src, base) {
-  try {
-    const [tree, ...lines] = git(dir, ['log', '--format=%T%n%B', `${base}..${src}`]).split('\n');
-    return { tree, lines };
-  } catch { return {}; }
+  try { return commits(dir, `${base}..${src}`); } catch { return []; }
 }
 
 const NOT_FOR_AGENTS = 'Not for an agent: commits, branches, GitHub and starting the program belong to the chat, so report what is needed. Somebody else\'s code is read outside this project.';
@@ -721,11 +773,13 @@ function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, commands,
         if (!src && !f.events.some(e => e.type === 'work' && e.branch === name)) return `${name} is no branch of this feature, so it is not deleted. If it has to go, the user does it.`;
         if (!src) continue;
         if ([src, name].some(n => /(^|\/)proto\//i.test(n))) return 'A prototype (proto/) is never pushed. Bring what is worth keeping into the copy of the feature.';
-        const { tree, lines } = sent(dir, src, baseOf(profile));
+        const all = sent(dir, src, baseOf(profile)), tree = all[0]?.tree;
         if (!tree || !f.events.some(e => e.type === 'check' && e.tree === tree))
           return `No check has seen what ${src} holds. Run ${step} check --chat ${chat.id}, commit, then push in a command of its own from the copy.`;
-        const tells = personal(dir, lines);
+        const tells = personal(dir, all.flatMap(c => c.message.split('\n')));
         if (tells.length) return `The messages of the commits would be public for ever:\n${tells.join('\n')}\nRewrite the last one with git commit --amend, an older one after git reset --soft to the commit before it. The files stay the same, so no new check is needed.`;
+        const secrets = leaks(f, all);
+        if (secrets.length) return `Once pushed it is out for good:\n${secrets.join('\n')}`;
       }
       continue;
     }
@@ -736,6 +790,8 @@ function refusal({ tool_name, tool_input = {}, cwd, agent_id }, state, commands,
     if (lacks.length) return `Not everything is proven. Repair this, then ${step} check --chat ${chat.id}\n${lacks.join('\n')}`;
     const [tree, head] = sub === 'commit' ? [treeOf(copy)] : git(copy, ['rev-parse', ...(local ? [`${own}^{tree}`] : ['HEAD^{tree}', 'HEAD'])]).split('\n');
     if (tree !== lastCheck(f)) return `${local ? `The commit ${own} points to does` : 'The files are'} not ${local ? 'hold ' : ''}what passed the last check, or the profile is newer than that check. Run it again: ${step} check --chat ${chat.id}`;
+    const secrets = local ? leaks(f, commits(copy, `${baseOf(profile)}..${own}`)) : [];
+    if (secrets.length) return `The history of ${main} keeps it for good:\n${secrets.join('\n')}`;
     // GitHub then refuses a pull request that holds anything else.
     if (merge && !c.args.some((a, i) => a === `--match-head-commit=${head}` || (a === '--match-head-commit' && c.args[i + 1] === head)))
       return `Merge exactly what the last check has seen: add --match-head-commit ${head} to gh pr merge, written out. If GitHub then refuses, the pull request holds something else: push first.`;
@@ -856,7 +912,7 @@ function planLacks(f) {
   const promises = items('Promised before'), found = items('Research');
   const wrong = [], choices = rows(part('Your decisions'), DECISIONS, wrong, { none: true });
   const said = f.events.filter(e => e.type === 'user').map(e => plain(e.text));
-  const unsaid = r => r.Chosen && !(plain(r.Chosen) && said.some(s => named(s, plain(r.Chosen))));
+  const unsaid = r => r.Chosen && !(plain(r.Chosen) && said.some(s => named(s, plain(hide(r.Chosen)))));
   return [
     ...empty(part('Goal'), ['Was', 'Will be']),
     ...(f.kind === 'bug' ? bare('Cause') : []),
@@ -1008,6 +1064,6 @@ function standing(f, plugin, chatId) {
   return `Feature ${f.name}: ${state(f)} Skill: projector:${name}${missing ? ', not loaded in this chat yet, load it now' : ''}. Commands: node "${dir}/locks/step.js" status|work|check|close${chatId ? ` --chat ${chatId}` : ''}`;
 }
 
-module.exports = { TEXTS, added, answered, approved, baseOf, changes, chat, commandsOf, connected, copyOf, decide, feature, features, featuresDir, findRoot, foldersOf, git, gitDir, guides, hollow, inside, isOpen, isWork, lastWork,
-  load, loaded, named, onlyStep, personal, phrase, planHash, planLacks, product, programCode, programs, proven, readEvents, record, recordChat, repairs, report, results, scenarios, sha, shown, since, slash, standing, state, stub, tells, toPath, treeOf, unfinished,
+module.exports = { TEXTS, added, answered, approved, baseOf, changes, chat, commandsOf, commits, connected, copyOf, decide, feature, features, featuresDir, findRoot, foldersOf, git, gitDir, guides, hide, hollow, inside, isOpen, isWork, lastWork,
+  leaks, load, loaded, named, onlyStep, personal, phrase, planHash, planLacks, product, programCode, programs, proven, readEvents, record, recordChat, repairs, report, results, scenarios, secret, sha, shown, since, slash, standing, state, stub, tells, toPath, treeOf, uncommitted, unfinished,
   unguided, unlocked, unready };

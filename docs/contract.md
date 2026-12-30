@@ -27,7 +27,7 @@ Claude writes the draft `<root>/specs/project.json`, one JSON object in UTF-8, a
 | Field | Form | What the scripts do with it |
 |---|---|---|
 | `main` | name of a branch | The branch that only a merge under the lock moves |
-| `remote` | `github` or `none` | How the merge goes; where a branch begins; personal data is looked for only with `github` |
+| `remote` | `github` or `none` | How the merge goes; where a branch begins; personal data is looked for only with `github`, keys and passwords always |
 | `free` | paths | No product code |
 | `generated` | paths | Product code written by tools: no agent, no guide and no test is asked for, it takes back no acceptance |
 | `beside` | paths | Product code that is not the program: it takes back no acceptance |
@@ -59,7 +59,7 @@ In a chat whose root is the plugin folder itself, and which is not connected, th
 ## Files
 
 Both are append-only, one JSON object a line, each with `t` (ISO time) and `type`. A line that cannot be read makes the lock
-refuse and name the file and line.
+refuse and name the file and line. A key or password (below) in a text is written as `[secret]`, also in the user's own words.
 
 `<root>/specs/features/chats/<session_id>.jsonl`, one chat:
 `feature {dir}` (last one wins) · `user {text, q?}`, what the user said while no feature was open · `unlock` · `approve {what: install|release}` · `used {what}`
@@ -72,8 +72,8 @@ refuse and name the file and line.
 
 ## lock.js
 
-Reads the hook input from stdin as UTF-8 bytes, writes UTF-8. Answers in under 100 ms; a push, `git commit` and `gh pr merge` may take about 300 ms, because the proof is read and the tree is
-computed. An error of its own: PreToolUse refuses with "The lock is broken: ... Repair it in a chat of the Projector folder"; SubagentStop prints that text on stderr with exit code 1 and lets
+Reads the hook input from stdin as UTF-8 bytes, writes UTF-8. Answers in under 100 ms; a push, `git commit` and a merge may take about 300 ms, because the proof is read and the tree is
+computed, a push or local merge of a large branch longer, because every commit of it is read. An error of its own: PreToolUse refuses with "The lock is broken: ... Repair it in a chat of the Projector folder"; SubagentStop prints that text on stderr with exit code 1 and lets
 the agent go, because context would keep it running; the other events print it as context.
 If the folder of the chat's feature is broken or gone, a command that is only a call of `step.js` still runs and "Сними замки" is still recorded; everything else is refused. A broken feature of another chat is left out and named.
 `hooks.json` calls it through the shell with `|| exit 2` for PreToolUse, so that a missing Node or a syntax error refuses too.
@@ -104,12 +104,12 @@ Unless the chat is unlocked:
 8. An agent: no `gh`, no `git push`, no `set_auto_merge`, no command of `start`, `install` or `release`, anywhere; no `git` with `commit tag merge rebase reset checkout switch stash cherry-pick revert pull am restore clean` in the root, in a copy or
    in anything inside.
 9. `git commit` (with `remote: none` not in another repository or a submodule): the chat has loaded `work` and `ship`; in the copy of the feature (its folder or the command names it); nothing is missing from the **proof** (below); the tree of the copy equals the last `check`.
-10. `git push` of a branch: the chat has loaded `ship`; the tree of what is sent is that of some `check` of this feature; nothing called `proto/`; no personal data (as in `check`) in the messages of `<base>..<src>`. Deleting a branch on the remote: only one of this feature's `work` events.
+10. `git push` of a branch: the chat has loaded `ship`; the tree of what is sent is that of some `check` of this feature; nothing called `proto/`; no personal data (as in `check`) in the messages of `<base>..<src>`; no key or password (below) in any of its commits. Deleting a branch on the remote: only one of this feature's `work` events.
 11. `gh pr merge`: the chat has loaded `ship`; nothing is missing from the proof, `HEAD^{tree}` of the copy equals the last `check`, and the command holds `--match-head-commit` with the full sha of that `HEAD`, written out: GitHub is meant to refuse if the pull request
     holds anything else.
 12. `set_auto_merge` with `enabled` other than `false`: refused.
 13. With `remote: none` the main branch moves in one way: `git merge --ff-only <branch of the copy>`, `-q` is fine, in the root with main checked out, in a line whose other commands only read; the chat has loaded `ship`, nothing is missing from the proof, and the tree of the branch
-    equals the last `check`. Refused: where main is checked out, or the same line checks it out, every other `merge`, and `commit rebase reset cherry-pick revert pull am`; anywhere, naming main, `branch` with `-f -m -c -d`, `checkout -B`, `switch -C`, `worktree add -B`, `update-ref`,
+    equals the last `check`, no commit of `<main>..<branch>` holds a key or password (below). Refused: where main is checked out, or the same line checks it out, every other `merge`, and `commit rebase reset cherry-pick revert pull am`; anywhere, naming main, `branch` with `-f -m -c -d`, `checkout -B`, `switch -C`, `worktree add -B`, `update-ref`,
     `symbolic-ref`, `fetch x:<main>`. A name with a variable in it may be main, and with `GIT_DIR` or `GIT_WORK_TREE` in the line every folder may have it checked out. Not seen: scripts, aliases, `subtree`, `fast-import`, `filter-branch`, `rebase --update-refs`, a file written into `.git/refs`.
     Free: `checkout main <file>`, `merge --abort`, `reset` that names no other commit (paths stand behind `--`), and another repository: a submodule, or a folder outside the root, also one that does not exist yet.
     With `remote: github` the local main branch is free.
@@ -189,7 +189,8 @@ In the copy of the feature, everything into `check.log`. It refuses, all in one 
 6. A new folder without its guide, a touched folder whose guide has not changed (below).
 7. One of `documents` does not differ from the merge base with the base.
 8. With `github`, personal data in the added lines and in the commit messages of the branch: the name of the Windows account, the home folder in either slash direction, the global `user.email` of git.
-9. A file that changed while it ran, or a profile approved meanwhile.
+9. A key or password (below), with any `remote`: in the added lines of all files, and in the messages and patches of every commit since the merge base, also one that a later commit takes out again.
+10. A file that changed while it ran, or a profile approved meanwhile.
 
 While a merge is under way the merge base is that of the merge about to be made, so what comes from the main branch is not this branch's.
 
@@ -197,6 +198,16 @@ Then `check {tree}`: the tree id of all files as they are, through a temporary i
 
 It also tells, passed or not, without refusing, in lines that begin with `Noticed:`: evidence older than the newest change of product code; scenarios the checker has not seen; files changed since the checker's report; READMEs in the root that have not changed (feature only); scenarios
 `not checked`; scenarios not kept as a test; scenarios with a reason `(by hand: ...)` in `Kept as`, no script runs that part. "Older" compares the times of the files.
+
+### Keys and passwords
+
+- **Seen**: the known forms of a private key, a password in an address (`x://name:password@host`), and keys of AWS, GitHub, GitLab, Slack, Stripe, Google, npm, PyPI, OpenAI, Anthropic, Telegram, a JWT; and a name that holds `password`, `passwd`, `secret`, `api_key`, `access_key` or `auth_token` with `=`, `:`, `:=` or `=>`, perhaps a type
+  (`const apiKey: string = "..."`), and a value of 10 or more characters with a letter and a digit: in quotes all of it, without quotes only what is no call, index, type or `a.b` (`KEYS` and `NAMED` in `core.js`).
+- **Not seen**: a password in a sentence, with a space in it or without a digit, any other form, the name of a file, a file git takes for binary, a push of a tag (it waits for "Выпускай"), what a merge of three or more branches itself brings, a chat after "Сними замки", a project that is not connected.
+- Of a merge only what it holds beyond its two sides (`--diff-merges=remerge`, Git 2.35 or newer), so nothing that the main branch brings is asked about again.
+- The refusal names the place, `file:line`, `commit <sha>, file:line` or `commit <sha>, its message`, the kind and a **label**: the first 8 signs of the SHA-256 of the line without the space around it, for a private key of all its lines. Never the line. A private key of which only the middle is new counts as new: git shows 120 lines around each change.
+- **Consent**: the last question that holds the label was answered exactly "Оставить". It holds for this line wherever it stands.
+- Nothing a lock prints, writes into `check.log` or records holds a key: it stands as `[secret]`. What a command of `checks` prints reaches `check.log` when the command has ended; until then it lies in the temporary folder of the system. `review.md` is the checker's own text and stays as it is.
 
 ### Unfinished
 

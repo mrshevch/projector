@@ -27,6 +27,7 @@ Everything else you decide and list under `Decided by Claude`, with the reason.
 ## Scenarios
 
 Load `projector:test` first: it says which rules a change needs and what a script runs through for each.
+The change touches the border of the program (somebody sends it data, rights, a secret, a call outward, an installation or update, money or what counts once): load `projector:security` too. Its rules become rows like the others, and the attack is a row of its own.
 
 One row: what somebody does, what they then see, with a number where one is possible. "Fast" is no scenario; "its list is on the screen within 100 ms, worst of 20" is.
 

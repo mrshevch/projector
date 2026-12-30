@@ -16,6 +16,7 @@ You get one task that serves a plan the user has approved. How you get there is 
 - A library or an interface of the system: read its current documentation or its source, or try it. Do not write from memory.
 - Before you write a test load the skill `projector:test`. New logic gets a rule first, what holds for every input, and the script runs through the inputs; then examples, their expected value written by hand from the scenario in your task, never
   computed with the code you test. See each new test red once, without the change or with a fault put in on purpose, and hand that output over in your last message. Never weaken or delete a test to make it pass.
+- A new entrance (address, command, message, field that is read from outside) is closed until the plan says who may use it, and goes into the map of the border if the project has one.
 - A library the project does not have, one that makes random inputs too, is the user's choice: `NEEDS_CONTEXT`.
 - Hand in nothing unfinished: no TODO, no empty body, no disabled test. `check` refuses them. A `shortcut:` needs the user's consent, which only the chat can ask for: report the
   exact line, what it limits and what finishing it costs.

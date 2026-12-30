@@ -24,6 +24,9 @@ documents, a way to name commits. No lock knows them. Where one contradicts the 
 **What there is to test.** Load `projector:test` and go through its table: which of its kinds does this project have, and which command of `checks` will run a new test of each without a change of the profile? Say so to the user, also where there is none. A visible program without a way to take its own picture, for example, has no eyes yet.
 Build no tools now: the first feature that needs one does.
 
+**Where it takes something from outside.** Read the code for it and ask the user what no file says: who sends the program data, who signs in, which secrets it holds, where it goes by itself. The answer goes into the project's `AGENTS.md`, without any value of a secret; the first feature at the border makes the map of `projector:security` from it.
+With `remote: github` propose a `SECURITY.md`, how a stranger tells of a hole, and in a public repository the private reporting of GitHub: Settings, Advanced Security, "Private vulnerability reporting". The user switches it on.
+
 ## Guides and English
 
 Before the profile is approved, bring the project to what every feature then keeps. (It happened in Referance: its `CLAUDE.md` came in Russian with the imported code and stayed so, and no old folder had a guide.)

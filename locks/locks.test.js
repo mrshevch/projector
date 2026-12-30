@@ -872,6 +872,7 @@ test('check: failed command, personal data, the tree', () => {
     assert.match(go('check').lines.join('\n'), /personal data/, secret);
   }
   fs.rmSync(path.join(copy, 'docs/new.md'));
+  write(copy, 'docs/private@example.org.md', 'x\n'); assert.match(go('check').lines.join('\n'), /personal data/, 'in the name of a file'); fs.rmSync(path.join(copy, 'docs/private@example.org.md'));
   passes();
   sh(copy, 'commit', '-q', '-m', 'from private@example.org');
   refuses(/personal data/);
@@ -1792,4 +1793,94 @@ test('profile names the files a check left by their whole name, and no others', 
     assert.match(tries(), /can never pass: a\.txt$/m); draft({ checks: ['node -e "fs.writeFileSync(\'.gitignore\', \'\')"'] }); sh(root, 'checkout', '-q', 'CHANGELOG.md');
     assert.match(tries(), /can never pass: \.gitignore$/m);
   });
+});
+
+// ---- Keys and passwords. The made-up ones are put together here, so that GitHub does not take this file for a leak.
+
+const KEY = ['AKIA', 'ABCDEFGHIJKLMNOP'].join(''), PEM = ['-----BEGIN RSA PRIVATE', ' KEY-----'].join('');
+const labelOf = line => require('node:crypto').createHash('sha256').update(line).digest('hex').slice(0, 8);
+const answer = (q, text) => post('AskUserQuestion', {}, { tool_response: { answers: { [q]: text } } });
+const silent = text => assert.ok(!text.includes(KEY) && !text.includes('hunter2hunter2'), 'the key itself is printed');
+
+test('what counts as a key or a password, and what does not', () => {
+  const long = n => 'a1B2c3D4e5'.repeat(9).slice(0, n);
+  for (const line of [`k = "${KEY}"`, `x ${['ghp', long(36)].join('_')}`, ['github', 'pat', long(70)].join('_'), ['glpat', long(20)].join('-'), ['xoxb', long(24)].join('-'), ['sk', 'live', long(24)].join('_'), ['AIza', long(35)].join(''), ['npm', long(36)].join('_'),
+    ['pypi-AgE', long(50)].join(''), ['sk', 'ant', long(40)].join('-'), ['1234567890:AA', long(33)].join(''), PEM, ['eyJ' + long(12), 'eyJ' + long(12), long(24)].join('.'), `postgres://admin:${long(8)}@db.example.org/x`,
+    `password = "${long(12)}"`, `"DB_PASSWORD": "${long(12)}"`, `apiKey: '${long(12)}'`, `auth_token=${long(12)}`, `password = "ab<${long(8)}[x]"`, `secret: shortwords, password: ${long(12)}`,
+    `const apiKey: string = "${long(12)}"`, `let password: &'static str = "${long(12)}";`, `client_secret: str = "${long(12)}"`, `password := "${long(12)}"`, `password=b'${long(12)}'`, `{\\"password\\": \\"${long(12)}\\"}`, `secret = "Xk3;p9QmLw2(zT7vR4"`, 'password = "TrueNorth2024xyz"',
+    `redis://:${long(12)}@db.example.org/0`, ['ASIA', KEY.slice(4)].join(''), ['sk', 'svcacct', long(40)].join('-'), ['sk', long(48)].join('-'), ['-----BEGIN PGP PRIVATE', ' KEY BLOCK-----'].join('')]) assert.ok(core.secret(line), line);
+  for (const line of [`sha256 ${labelOf('x').repeat(8)}`, 'commit 1c73bcf0a1b2c3d4e5f60718293a4b5c6d7e8f90', 'id = "3f2504e0-4f89-11d3-9a0c-0305e82c3301"', `"integrity": "sha512-${long(80)}=="`, "password = os.environ['DB_PASSWORD_1']", 'password = process.env.PASSWORD_1',
+    'password = "${DB_PASSWORD_12}"', 'let secrets: Vec<Vec<u8>> = [];', 'password: parts[2].clone(),', 'password: "changemeplease"', 'password = hashlib.sha256(x)', 'password = base64.b64encode(raw)', 'accessKey = config.s3.accessKey;', 'let secret: LongTypeName256 = make();', 'passwordHint: "At least 10 characters, 1 digit"', 'https://example.org:8080/a@b', 'the password is asked twice']) assert.equal(core.secret(line), undefined, line);
+  const t = Date.now(); core.secret('password'.repeat(25000)); core.hide('password'.repeat(25000)); assert.ok(Date.now() - t < 1000, 'a long line does not stop the lock');
+  assert.equal(core.hide(`a ${KEY} b, password: ${long(12)}!`), 'a [secret] b, password: [secret]'); assert.equal(core.hide(`password = "${long(12)}(tail;TAIL" x`), 'password = "[secret]" x'); assert.equal(core.hide(`password: ${long(12)} user=${long(12)}`), `password: [secret] user=${long(12)}`);
+  assert.equal(core.hide(`error: bad ${PEM}\ntest foo failed\nexpected 3 got 4`), 'error: bad [secret]\ntest foo failed\nexpected 3 got 4'); assert.equal(core.hide(`${PEM}\n${long(64)}\n${long(64)}\nend`), '[secret]\nend'); assert.equal(core.hide(`x\n${PEM}\nMIIabc+/=\n${PEM.replace('BEGIN', 'END')}\n`), 'x\n[secret]\n');
+});
+
+test('check: no key in a file, a message or a commit in between, and the user may say it is none', () => {
+  ready(); passes(); const line = `let k = "${KEY}"; // private@example.org`, found = /src\/k\.rs:2, .*key.*label [0-9a-f]{8}/;
+  write(copy, 'src/k.rs', `\n  ${line} TODO\n`); const { lines } = check(); assert.match(lines.join('\n'), found); silent(lines.join('\n')); silent(fs.readFileSync(path.join(f.dir, 'check.log'), 'utf8'));
+  write(copy, 'src/k.rs', `\n  let k = "${KEY}";\n`); refuses(found);
+  const label = labelOf(`let k = "${KEY}";`); assert.match(go('check').lines.join('\n'), new RegExp(label));
+  answer(`src/k.rs:2, label ${label}: is it a key?`, 'Убрать'); refuses(found); answer(`src/k.rs:2, label ${label}: is it a key?`, 'Оставить'); passes(); answer(`label ${label}?`, 'Убрать');
+
+  const pem = (name, body) => write(copy, name, `${PEM}\n${body.repeat(16)}\n${PEM.replace('BEGIN', 'END')}\n`), k = fs.readFileSync(path.join(copy, 'src/k.rs')); fs.rmSync(path.join(copy, 'src/k.rs')); pem('src/a.pem', 'aB3d');
+  answer(`src/a.pem, label ${/a\.pem:1, a private key, label (\w+)/.exec(go('check').lines.join('\n'))[1]}?`, 'Оставить'); passes(); pem('src/b.pem', 'xY9z'); refuses(/^src\/b\.pem:1, a private key/); fs.rmSync(path.join(copy, 'src/a.pem')); fs.rmSync(path.join(copy, 'src/b.pem')); write(copy, 'src/k.rs', k);
+
+  save('one'); fs.rmSync(path.join(copy, 'src/k.rs')); save('two'); const between = refuses(/commit [0-9a-f]+, src\/k\.rs:2, .*key.*git reset --soft/s); silent(between);
+  sh(copy, 'reset', '-q', '--soft', 'origin/main'); sh(copy, 'commit', '-q', '-m', `feat: x\n\npassword: hunter2hunter2`); silent(refuses(/commit [0-9a-f]+, its message, .*password/));
+  sh(copy, 'commit', '-q', '--amend', '-m', 'feat: x'); passes();
+});
+
+test('no key goes into the record, the history or the output of a check', () => {
+  ready(); const file = name => fs.readFileSync(path.join(f.dir, name), 'utf8');
+  say(`the key is ${KEY}, take it`); say(`${'x'.repeat(4990)} ${KEY}`); answer(`Is ${KEY} right?`, `yes, ${KEY}`); post('WebSearch', { query: KEY });
+  silent(file('events.jsonl')); assert.doesNotMatch(file('events.jsonl'), /AKIA/); assert.match(file('events.jsonl'), /the key is \[secret\], take it/);
+  put('plan.md', GOOD.replaceAll('Два потока', 'password: argon2id-hash')); say('password: argon2id-hash'); assert.doesNotMatch(core.planLacks(reload()).join('\n'), /has not said/); put('plan.md', GOOD);
+  setChecks(`node -e "console.log('password=hunter2hunter2'); if (fs.readFileSync('${path.join(f.dir, 'check.log').replace(/\\/g, '/')}', 'utf8').includes('hunter' + '2hunter2')) process.exit(1)"`); passes(); silent(file('check.log')); assert.match(file('check.log'), /password=\[secret\]/);
+  setChecks(`echo password=hunter2hunter2&& exit 1`); silent(refuses(/^failed/)); silent(file('check.log')); setChecks(CHECKED);
+  const chat_ = chat; chat = 'no-feature-key'; say(`it is ${KEY}`); silent(fs.readFileSync(path.join(core.featuresDir(root), 'chats', `${chat}.jsonl`), 'utf8')); chat = chat_;
+});
+
+test('9. push: no key in any commit of the branch', () => {
+  prove(); const push = `git push -u origin feat/${f.name}`, at = { cwd: copy }, not = why => { const r = bash(push, at); refused(r, why); silent(r.err); };
+  write(copy, 'src/k.rs', `${KEY}\n`); save('one'); checked(); not(/commit [0-9a-f]+, src\/k\.rs:1, .*key/); fs.rmSync(path.join(copy, 'src/k.rs')); save('two'); checked(); not(/src\/k\.rs:1/);
+  answer(`label ${labelOf(KEY)}`, 'Оставить'); allowed(bash(push, at)); answer(`label ${labelOf(KEY)}`, 'Убрать'); not(/src\/k\.rs:1/);
+  sh(copy, 'reset', '-q', '--soft', 'origin/main'); sh(copy, 'commit', '-q', '-m', 'one'); allowed(bash(push, at));
+  sh(copy, 'commit', '-q', '--allow-empty', '-m', `x\n\ndiff --git a b\n${KEY}`); not(/its message/); sh(copy, 'reset', '-q', '--hard', 'HEAD~1');
+
+  // What only the merge itself holds, and not what the main branch brings.
+  sh(root, 'switch', '-q', '-c', 'their-key'); write(root, 'docs/theirs.md', `${KEY}\n`); sh(root, 'add', '-A'); sh(root, 'commit', '-q', '-m', 'theirs'); sh(root, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+  sh(root, 'switch', '-q', 'main'); sh(root, 'branch', '-q', '-D', 'their-key');
+  try {
+    sh(copy, 'merge', '-q', '--no-ff', '--no-commit', 'origin/main'); sh(copy, 'commit', '-q', '-m', 'merge'); checked(); allowed(bash(push, at));
+    write(copy, 'src/m.rs', `${KEY}\n`); sh(copy, 'add', '-A'); sh(copy, 'commit', '-q', '--amend', '-m', 'merge'); checked(); not(/src\/m\.rs:1/);
+  } finally { sh(root, 'update-ref', 'refs/remotes/origin/main', 'main'); }
+});
+
+test('no file hides a key from the lock by what it holds', () => {
+  prove(); const push = `git push -u origin feat/${f.name}`, at = { cwd: copy }, not = why => { const r = bash(push, at); refused(r, why); silent(r.err); }, again = () => sh(copy, 'reset', '-q', '--hard', 'origin/main');
+  const found = () => core.leaks(f, core.commits(copy, 'origin/main..HEAD')).join('\n'), gone = name => { fs.rmSync(path.join(copy, name)); save('gone'); checked(); };
+  for (const text of [`hello\rdiff --git x\n${KEY}\n`, `x\u2028diff --git y\n${KEY}\n`, `${'some text\n'.repeat(960)}\0abc def\nq\0\n${KEY}\n`]) { write(copy, 'src/k.txt', text); save('one'); assert.match(found(), /src\/k\.txt:\d+, a key/); gone('src/k.txt'); not(/src\/k\.txt:\d+, a key/); again(); }
+  write(copy, 'src/m.rs', 'a\rdiff --git x\n// TODO: later\n'); assert.match(core.unfinished(reload()).join(), /src\/m\.rs:2, marker/); fs.rmSync(path.join(copy, 'src/m.rs'));
+
+  // Another body between the same first and last line, in a frame as long as that of a key of 8192 bits.
+  const pem = body => write(copy, 'src/k.pem', `x\n${PEM}\n${`${body.repeat(16)}\n`.repeat(100)}${PEM.replace('BEGIN', 'END')}\nend\n`);
+  pem('aB3d'); save('one'); checked(); const label = /k\.pem:2, a private key, label (\w+)/.exec(bash(push, at).err)[1]; answer(`label ${label}`, 'Оставить'); allowed(bash(push, at));
+  write(copy, 'src/k.pem', `${fs.readFileSync(path.join(copy, 'src/k.pem'))}more\n`); save('beside'); checked(); allowed(bash(push, at));
+  pem('xY9z'); save('two'); gone('src/k.pem'); not(/src\/k\.pem:3, a private key/); again();
+});
+
+test('without GitHub: no key passes check or the merge', () => {
+  elsewhere('local key', NODE, FILES, () => {
+    build(); say('Принимаю'); checks(); const merge = `git merge --ff-only feat/${f.name}`, not = why => { const r = bash(merge); refused(r, why); silent(r.err); };
+    const log = fs.readFileSync(path.join(copy, 'CHANGELOG.md'), 'utf8'); write(copy, 'CHANGELOG.md', `${log}${KEY}\n`); assert.match(fails('check'), /^CHANGELOG\.md:\d+, .*key/); write(copy, 'CHANGELOG.md', log); checks();
+    save(`x ${KEY}`); not(/its message/); sh(copy, 'commit', '-q', '--amend', '-m', 'x'); allowed(bash(merge));
+    write(copy, 'docs/k.md', `${KEY}\n`); save('one'); fs.rmSync(path.join(copy, 'docs/k.md')); save('two'); not(/docs\/k\.md:1/);
+  });
+});
+
+test('the report of an attacker is no report of the checker', () => {
+  prove(); const stop = agent_type => handle({ hook_event_name: 'SubagentStop', session_id: chat, cwd: root, agent_type, last_assistant_message: 'Found: x' }, { root, plugin });
+  assert.deepEqual(stop('projector:attacker'), { code: 0, out: '', err: '' }); assert.equal(events('review').length, 0); assert.equal(fs.existsSync(path.join(f.dir, 'review.md')), false); assert.match(stop('projector:checker').block, /S1/);
+  const { agents } = JSON.parse(fs.readFileSync(path.join(REAL_PLUGIN, '.claude-plugin/plugin.json'), 'utf8')); assert.ok(agents.includes('./agents/attacker.md')); assert.match(fs.readFileSync(path.join(REAL_PLUGIN, 'agents/attacker.md'), 'utf8'), /^name: attacker$/m);
 });

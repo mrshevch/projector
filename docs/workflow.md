@@ -3,6 +3,7 @@
 Status: **frozen 2026-12-22, approved by the user** ("Замораживаем"). A change needs the user's word.
 Tests by rules and whole scripts in every `check` on their word on 2026-12-29 ("разрешаю изменить замороженный `docs/workflow.md`", then "Да, начинай"; D42 to D48 in `decisions.md`): marked **Now** below.
 A demo in place of the installation on their word on 2026-12-29 ("Давай вместо установки во всех местах будет Демо, после него пользователь решает принимает он или нет"; D49).
+Penetration tests on their word on 2026-12-30 ("Добавляем ещё один вид тестирования", then "Да" to the plan; D50 to D61): the lines with that date.
 Opened to every project on their word on 2026-12-25 ("Да", `design-any-project.md`, W1 to W8). Rewritten to four gates on their word on 2026-12-22 ("Утверждаю дизайн", `design-four-gates.md`, where the reasons are). The 21 steps it had before are in the git history.
 `*` marks what Claude proposed and the user approved with the whole; everything else comes from the user (`requirements.md`).
 
@@ -60,6 +61,7 @@ Before the approval every folder gets its `AGENTS.md` and `CLAUDE.md`, and what 
   from the first minutes.) How it is measured is for the skill to say.*
 - A bug is a scenario that fails. It is seen failing before the repair and kept as a test. **Now:** as one that a script runs, with the rule that catches its like; as text alone only with the reason why nobody but a person can check it.* After three failed attempts Claude stops and asks.* Only the user leaves a bug open.*
 - A checker that did not write the code runs the scenarios and the audit (`ponytail-audit`). Not when the approved plan says `Checker: no`.*
+- A change at the border of the program (data from outside, rights, secrets, calls outward, updates, money) is attacked by an agent that did not write it, before the checker comes. Each find is a bug. `projector:security` says how. (2026-12-30)*
 - After repairs only what failed runs again, not every scenario. (Asked for by the user on 2026-12-23: the whole takes too long.) `check` still runs the code tests, linter and build whole.*
   **Now:** every `check` also runs all kept scripts for what is visible, not only those that failed. (Asked for by the user on 2026-12-29.) By hand, with real input and by eye still only what is new or failed. Speed and memory are measured where the plan touches them and before each release, never in `check`.*
 - Before the documents are written Claude shows the user a demo: the version of the copy at work, what was done and what is then seen. The user decides: comments, which are repaired and shown again, or "Принимаю".
@@ -68,18 +70,20 @@ Before the approval every folder gets its `AGENTS.md` and `CLAUDE.md`, and what 
 - New tests stay in the project, manual ones and code tests: every bug and at least one scenario of each change.*
 - No TODO, no stub, no disabled test. A `shortcut:` stays only with the user's consent, each one.
 - The documents the profile names always, others when needed. Every new or touched folder has a guide (`AGENTS.md`, and a `CLAUDE.md` that loads it), and it is true. (Touched folders without one: asked for by the user on 2026-12-26.)
-- Tests, linter and build pass on this very state. With GitHub no personal data.*
+- Tests, linter and build pass on this very state. With GitHub no personal data.* No keys and passwords in any commit, in any project. (2026-12-30)*
 
 ## Gate 3. The merge
 
 - Only through `gh`: branch, pull request with the scenarios and their results, green checks, one commit with the noreply address.* The approved plan is the permission.*
 - Without GitHub: a local fast-forward merge of exactly the checked commit, under the same lock.
 - Never: a push to `main`, a forced push, a check bypassed.*
+- An open hole is described only in `specs/features/` and in the chat, never in public. Is it in a published version, merge and release follow each other at once. (2026-12-30)*
 
 ## Gate 4. Release
 
 - Installing is no step of the workflow, and Claude does not offer it. The user may ask for it at any time, and it still needs their "Устанавливай".* A bug found after the merge gets a new `fix/` branch.*
 - Claude proposes a release: version, changes, everything not checked. Second number: a new feature; third: fixes only; first: only on the user's word.
+- Before the release of a program that takes something from outside: known holes in its dependencies, a scanner over the code, keys in the whole history, and three independent attackers. The repair of a hole in a published version goes out as a small release of its own, with one. (2026-12-30)*
 - A project that publishes nothing has no release, and none is proposed.
 - One approval is one installation or one release. An approval is the whole message with exactly this phrase, written down by a script that sees the user's message, never by Claude.*
 
